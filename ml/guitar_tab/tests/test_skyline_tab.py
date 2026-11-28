@@ -107,6 +107,24 @@ def test_lead_is_monophonic():
     assert lead[0].end == pytest.approx(0.5)
 
 
+def test_two_notes_over_a_held_rhythm_chord_are_a_lead_double_stop():
+    # power chord held for a bar, then A#4 + C#5 struck together above it (Sweet Child O Mine bar 110)
+    notes = [N(39, 0.0, 2.0), N(46, 0.0, 2.0), N(51, 0.0, 2.0), N(70, 0.0, 0.25),
+             N(70, 0.5, 0.75), N(73, 0.5, 0.75)]
+    lead, rhythm, st = split_and_clean(notes, "half_step_down")
+    assert sorted(n.pitch for n in lead if n.start == 0.5) == [70, 73]
+    assert sorted(n.pitch for n in rhythm) == [39, 46, 51]
+    assert st["lead_double_stops"] == 1
+    assert all(n.end > n.start for n in lead)      # double-stop notes are not cut against each other
+
+
+def test_two_notes_without_a_held_rhythm_chord_stay_split():
+    notes = [N(40, 0.0, 0.5), N(70, 1.0, 1.25), N(73, 1.0, 1.25)]
+    lead, rhythm, st = split_and_clean(notes, "standard")
+    assert [n.pitch for n in lead if n.start == 1.0] == [73]
+    assert st["lead_double_stops"] == 0
+
+
 def test_only_guitar_programs_are_used():
     pm = pretty_midi.PrettyMIDI()
     g = pretty_midi.Instrument(program=29)
