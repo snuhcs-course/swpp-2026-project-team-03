@@ -15,7 +15,7 @@
 4. Intro meters (e.g. a 3/4 intro) and the optional tempo map are applied to the merged file.
 
 Output: <name> - final.mid (all parts), <name> - report.json (beat_fix.py's report + the split),
-and with --tempo-map <name> - final+tempo.mid.
+and with --tempo-map <name> - final+tempo.mid. align_song() is the same as a function, for ml/pipeline/unified.py.
 
 Written with Claude (AI); reviewed by Soobin Jo.
 """
@@ -72,6 +72,91 @@ def merge(keys_path, band_path, out_path):
     out.save(str(out_path))
 
 
+def align_song(beats, out_dir, name="song", midi=None, keys=None, other=None, drums=None, tempo_map=False,
+               compound_as_4=False, align_dir=None):
+    """Run one song (see the module docstring). Returns a summary for the pipeline manifest: final (path),
+    bpm, meter, note_count, drum_sync_moved, beats_per_bar, beat_offset, beat_period, beat_times, intro_bars.
+    Score beat k sits at original beat k - beat_offset, except that the first len(intro_bars) bars have the
+    lengths in intro_bars (then beat_offset is 0)."""
+    align_dir = Path(align_dir) if align_dir else ROOT / "ml" / "beat_align"
+    sys.path.insert(0, str(align_dir))
+    sys.path.insert(0, str(HERE))
+    import align
+    import beat_fix as BF
+
+    out, tmp = Path(out_dir), Path(out_dir) / "_parts"
+    tmp.mkdir(parents=True, exist_ok=True)
+    if midi:
+        full = pretty_midi.PrettyMIDI(str(midi)).instruments
+    else:
+        full = pretty_midi.PrettyMIDI(str(keys)).instruments
+        for extra in (other, drums):
+            if extra:
+                full += pretty_midi.PrettyMIDI(str(extra)).instruments
+    drum_parts = [i for i in full if i.is_drum]
+    key_parts = [i for i in full if not i.is_drum and is_key(i.program)]
+    if sum(len(i.notes) for i in key_parts) < KEYS_MIN:
+        key_parts = []
+    rest = [i for i in full if not i.is_drum and not any(i is k for k in key_parts)]
+    bj = json.load(open(beats))
+
+    cmd = [sys.executable, str(HERE / "beat_fix.py"), "--beats", str(beats), "--name", name,
+           "--out-dir", str(tmp / "beat_fix"), "--align-dir", str(align_dir)]
+    if key_parts:
+        cmd += ["--keys", str(write_parts(key_parts, tmp / "keys.mid"))] + FULL
+        if rest:
+            cmd += ["--other", str(write_parts(rest, tmp / "other.mid"))]
+    else:
+        cmd += ["--keys", str(write_parts(rest, tmp / "guitar_bass.mid"))] + BEATS_ONLY
+    if drum_parts:
+        cmd += ["--drums", str(write_parts(drum_parts, tmp / "drums.mid"))]
+    if compound_as_4:
+        cmd += ["--compound-as-4"]
+    run = subprocess.run(cmd, capture_output=True, text=True)
+    if run.returncode:
+        raise RuntimeError(f"beat_fix.py failed: {run.stderr[-2000:]}")
+    rep = json.load(open(tmp / "beat_fix" / f"{name} - report.json"))
+    beat_list, phase = rep["beat_times"], rep["beats_fix"]["bar_phase"]
+
+    # meter (compound or not) from the raw Beat This! beats and all notes, as align.py decides it
+    sub = BF.grid(align, bj["beats"], bj["downbeats"], [n.start for i in full for n in i.notes])[1]
+    band_in = write_parts(rest + drum_parts, tmp / "band.mid")
+    _, _, bpb, det = BF.grid(align, beat_list, bj["downbeats"],
+                             [n.start for i in rest + drum_parts for n in i.notes])
+    res = align.align_midi(str(band_in), str(tmp / "band_aligned.mid"), beats=beat_list,
+                           downbeats=bj["downbeats"], downbeat_shift=BF._signed((det - phase) % bpb, bpb),
+                           compound=(sub == 6))
+    if res.beat_offset != phase:
+        raise RuntimeError(f"band aligned on bar phase {res.beat_offset}, keyboard on {phase}")
+    band = tmp / "band_aligned.mid"
+    meter = (rep.get("intro_meter") or {}).get("bars")
+    if meter and BF.apply_intro_bars(str(band), str(tmp / "band_meter.mid"), meter, res.beat_offset, bpb):
+        band = tmp / "band_meter.mid"
+    else:
+        meter = None
+
+    final = out / f"{name} - final.mid"
+    if key_parts:
+        key_out = next((tmp / "beat_fix").glob(f"{name} - 9_*.mid"))   # the one beat_fix.py result
+        merge(key_out, band, final)
+    else:
+        final.write_bytes(band.read_bytes())
+    offset = 0 if meter else res.beat_offset
+    if tempo_map:
+        rep["tempo_map"] = BF.add_tempo_map(str(final), str(out / f"{name} - final+tempo.mid"), res.beat_times,
+                                            offset, bpb, res.compound)
+    rep["parts"] = {"beats_from": "keyboard" if key_parts else "guitar/bass",
+                    "keyboard": [i.name for i in key_parts], "aligned_only": [i.name for i in rest],
+                    "drums": len(drum_parts) > 0}
+    json.dump(rep, open(out / f"{name} - report.json", "w"), indent=1, ensure_ascii=False)
+    return {"final": str(final), "bpm": res.bpm, "meter": res.meter,
+            "note_count": sum(len(i.notes) for i in pretty_midi.PrettyMIDI(str(final)).instruments),
+            "drum_sync_moved": res.drum_sync.moved_notes if res.drum_sync else 0,
+            "beats_per_bar": res.beats_per_bar, "beat_offset": int(offset), "beat_period": res.beat_period,
+            "beat_times": list(res.beat_times), "intro_bars": [int(k) for k in meter] if meter else [],
+            "beats_from": rep["parts"]["beats_from"]}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--midi", help="whole MuScriptor MIDI before alignment (all parts, drums included)")
@@ -83,72 +168,12 @@ def main(argv=None):
     ap.add_argument("--name", required=True)
     ap.add_argument("--tempo-map", action="store_true", help="also write <name> - final+tempo.mid")
     ap.add_argument("--compound-as-4", action="store_true", help="passed to beat_fix.py (e.g. Beautiful Things)")
+    ap.add_argument("--align-dir", help="folder with align.py (default: ml/beat_align of this repository)")
     a = ap.parse_args(argv)
-    sys.path.insert(0, str(ROOT / "ml" / "beat_align"))
-    sys.path.insert(0, str(HERE))
-    import align
-    import beat_fix as BF
-
-    out, tmp = a.out_dir, a.out_dir / "_parts"
-    tmp.mkdir(parents=True, exist_ok=True)
-    if a.midi:
-        full = pretty_midi.PrettyMIDI(a.midi).instruments
-    else:
-        full = pretty_midi.PrettyMIDI(a.keys).instruments
-        for extra in (a.other, a.drums):
-            if extra:
-                full += pretty_midi.PrettyMIDI(extra).instruments
-    drums = [i for i in full if i.is_drum]
-    keys = [i for i in full if not i.is_drum and is_key(i.program)]
-    if sum(len(i.notes) for i in keys) < KEYS_MIN:
-        keys = []
-    rest = [i for i in full if not i.is_drum and not any(i is k for k in keys)]
-    bj = json.load(open(a.beats))
-
-    cmd = [sys.executable, str(HERE / "beat_fix.py"), "--beats", a.beats, "--name", a.name,
-           "--out-dir", str(tmp / "beat_fix")]
-    if keys:
-        cmd += ["--keys", str(write_parts(keys, tmp / "keys.mid"))] + FULL
-        if rest:
-            cmd += ["--other", str(write_parts(rest, tmp / "other.mid"))]
-    else:
-        cmd += ["--keys", str(write_parts(rest, tmp / "guitar_bass.mid"))] + BEATS_ONLY
-    if drums:
-        cmd += ["--drums", str(write_parts(drums, tmp / "drums.mid"))]
-    if a.compound_as_4:
-        cmd += ["--compound-as-4"]
-    subprocess.run(cmd, check=True, capture_output=True)
-    rep = json.load(open(tmp / "beat_fix" / f"{a.name} - report.json"))
-    beats, phase = rep["beat_times"], rep["beats_fix"]["bar_phase"]
-
-    # meter (compound or not) from the raw Beat This! beats and all notes, as align.py decides it
-    sub = BF.grid(align, bj["beats"], bj["downbeats"], [n.start for i in full for n in i.notes])[1]
-    band_in = write_parts(rest + drums, tmp / "band.mid")
-    _, _, bpb, det = BF.grid(align, beats, bj["downbeats"], [n.start for i in rest + drums for n in i.notes])
-    res = align.align_midi(str(band_in), str(tmp / "band_aligned.mid"), beats=beats, downbeats=bj["downbeats"],
-                           downbeat_shift=BF._signed((det - phase) % bpb, bpb), compound=(sub == 6))
-    if res.beat_offset != phase:
-        raise RuntimeError(f"band aligned on bar phase {res.beat_offset}, keyboard on {phase}")
-    band = tmp / "band_aligned.mid"
-    meter = (rep.get("intro_meter") or {}).get("bars")
-    if meter and BF.apply_intro_bars(str(band), str(tmp / "band_meter.mid"), meter, res.beat_offset, bpb):
-        band = tmp / "band_meter.mid"
-
-    final = out / f"{a.name} - final.mid"
-    if keys:
-        key_out = next((tmp / "beat_fix").glob(f"{a.name} - 9_*.mid"))   # the one beat_fix.py result
-        merge(key_out, band, final)
-    else:
-        final.write_bytes(band.read_bytes())
-    if a.tempo_map:
-        offset = 0 if rep.get("intro_meter") else res.beat_offset
-        rep["tempo_map"] = BF.add_tempo_map(str(final), str(out / f"{a.name} - final+tempo.mid"), res.beat_times,
-                                            offset, bpb, res.compound)
-    rep["parts"] = {"beats_from": "keyboard" if keys else "guitar/bass",
-                    "keyboard": [i.name for i in keys], "aligned_only": [i.name for i in rest],
-                    "drums": len(drums) > 0}
-    json.dump(rep, open(out / f"{a.name} - report.json", "w"), indent=1, ensure_ascii=False)
-    return final
+    if not (a.midi or a.keys):
+        ap.error("give --midi or --keys")
+    return align_song(a.beats, a.out_dir, a.name, midi=a.midi, keys=a.keys, other=a.other, drums=a.drums,
+                      tempo_map=a.tempo_map, compound_as_4=a.compound_as_4, align_dir=a.align_dir)
 
 
 if __name__ == "__main__":

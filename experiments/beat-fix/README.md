@@ -4,6 +4,7 @@
 
 - `beat_fix.py`: 박·마디 보정과 건반 음 보정 (옵션으로 하나씩 켬)
 - `run_song.py`: 곡 하나의 모든 악기를 최종 설정으로 처리 (건반은 `beat_fix.py` 전체, 기타·베이스 등은 같은 박·마디선에 정렬)
+- 파이프라인(`ml/pipeline/unified.py`)은 `run_song.align_song()`을 align 단계에서 부릅니다. 서버에는 두 파일을 `/data/rocky-unified/ml/beat_fix/`에 둡니다 (`beat_align`과 같은 폴더 아래).
 
 ## 실행
 
