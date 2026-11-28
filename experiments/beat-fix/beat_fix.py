@@ -403,6 +403,75 @@ def intro_downbeat_bars(anchor, b_before, downbeats, m, first_onset, bpb=4):
     return np.asarray(beats), bars
 
 
+SPARSE_RATIO = 1.5    # beat intervals this many times the steady beat before them are a sparse stretch
+SPARSE_MIN = 3        # intervals in a row
+SPARSE_STEADY = 4     # the stretch ends where this many steady intervals in a row begin
+SPARSE_DB_TOL = 0.06  # s; the stretch must start and end on Beat This! downbeats
+
+
+def fix_sparse_bars(beats, downbeats, onsets, bpb=4):
+    """--short-beats: where the music slows down and holds (ritardando, fermata), Beat This! marks only a few
+    beats (흰수염고래 18-30 s: 18.18 19.64 21.52 23.02 29.64 against 0.68 s before), so a few beats hold
+    several bars. In a run of SPARSE_MIN+ intervals over SPARSE_RATIO times the steady beat before it, from
+    one Beat This! downbeat to another (the run is cut at its last downbeat) and with at least one interval of a
+    whole bar or more (a hold; an evenly half-counted ending such as DAY6's stays as it is), the bar lines are the downbeats inside, plus the first note after a
+    bar or more without new notes (the entry after a fermata, 26.91 s). Each span between bar lines gets
+    max(1, round(span without its longest silence / bar)) bars: a held bar counts once however long it is.
+    Every bar gets bpb evenly spaced beats. Returns (beats, fixes)."""
+    b = np.asarray(beats, float)
+    d = np.asarray(downbeats, float)
+    on = np.unique(np.round(np.asarray(onsets, float), 3))
+    iv = np.diff(b)
+    out, fixes, k = [b[0]], [], 0
+    while k < len(iv):
+        if k < 8:
+            out.append(b[k + 1])
+            k += 1
+            continue
+        m = float(np.median(iv[k - 8:k]))
+        j = k
+        while j < len(iv) and iv[j] > SPARSE_RATIO * m:
+            j += 1
+        if j - k >= SPARSE_MIN:      # long gaps scattered just after it belong to the stretch too (흰수염고래 33, 35.8 s)
+            while j < len(iv) and np.any(iv[j:j + SPARSE_STEADY] > SPARSE_RATIO * m):
+                j += 1 + int(np.argmax(iv[j:j + SPARSE_STEADY] > SPARSE_RATIO * m))
+        near = lambda t: len(d) and np.min(np.abs(d - t)) <= SPARSE_DB_TOL
+        after = [e for e in range(j, min(j + bpb, len(b) - 1) + 1) if near(b[e])]
+        ends = [e for e in range(k + SPARSE_MIN, j + 1) if near(b[e])]
+        if j - k >= SPARSE_MIN and after:      # end on the first downbeat at or within a bar after the run
+            j = after[0]
+        elif ends:                             # else on its last downbeat
+            j = ends[-1]
+        a0, a1 = b[k], b[j]
+        if (j - k >= SPARSE_MIN and near(a0) and near(a1)
+                and np.max(iv[k:j]) >= bpb * m):   # a hold of a bar or more: evenly half-counted stretches stay
+            bar = bpb * m
+            lines = [a0] + [x for x in d if a0 + 0.5 * m < x < a1 - 0.5 * m] + [a1]
+            inside = on[(on > a0 + 0.5 * m) & (on < a1 - 0.5 * m)]
+            prev = on[on <= a0 + 0.5 * m]
+            last = prev[-1] if len(prev) else a0
+            for x in inside:                       # first note after a bar or more of no new notes
+                if x - last >= bar:
+                    lines.append(x)
+                last = x
+            lines = sorted(set(round(x, 3) for x in lines))
+            bars = []
+            for s0, s1 in zip(lines[:-1], lines[1:]):
+                seg = np.concatenate([[s0], on[(on > s0) & (on < s1)], [s1]])
+                gap = float(np.max(np.diff(seg)))
+                n = max(1, int(round((s1 - s0 - (gap if gap >= bar else 0.0)) / bar)))
+                bars.append(n)
+                out += list(s0 + (s1 - s0) * np.arange(1, n * bpb + 1) / (n * bpb))
+            fixes.append({"start_s": round(float(a0), 2), "end_s": round(float(a1), 2),
+                          "beats_before": int(j - k), "beats_after": int(sum(bars) * bpb),
+                          "bar_lines": [round(float(x), 2) for x in lines], "bars": bars})
+            k = j
+        else:
+            out.append(b[k + 1])
+            k += 1
+    return np.array(out), fixes
+
+
 def fix_intro_beats(beats, onsets, downbeats=()):
     """Fix A0 (--short-beats): Beat This! often wobbles in the first seconds (beats on the off-beat, a few
     beats at double speed). The beats before the first stretch of INTRO_STABLE steady intervals are replaced
@@ -1663,6 +1732,10 @@ def main():
                                      b["downbeats"])
         nb = list(nb)
         report["intro_beats"] = intro
+        nb, sparse = checked("sparse_bars", lambda x: fix_sparse_bars(
+            x, b["downbeats"], [n.start for i in base.instruments for n in i.notes] + other_onsets,
+            align.estimate_beats_per_bar(np.asarray(x), np.asarray(b["downbeats"]))), nb)
+        report["sparse_bars"] = sparse
         def pulses(x):
             out = []
             for on in (kb_onsets, dr_onsets):   # keyboard and drums separately (their onsets differ by a few ms)
