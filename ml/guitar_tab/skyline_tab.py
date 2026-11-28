@@ -3,7 +3,8 @@
 MuScriptor often merges two guitars into one part. This script
 1. picks a tuning (standard / half step down / drop D) from the lowest notes,
 2. decides whether the part holds two guitars (auto mode, `decide_split`) and, if so, splits it with the
-   skyline rule: the highest note at each onset -> lead, the rest -> rhythm; otherwise keeps one guitar part,
+   skyline rule: the highest note at each onset -> lead, the rest -> rhythm (two notes struck over a held rhythm
+   chord both go to the lead: a double-stop); otherwise keeps one guitar part,
 3. makes chords playable (max 6 notes, fretted notes within 4 frets) in the rhythm part and
    the merged part, by default; --no-chord-reduction turns this off,
 4. chooses string/fret with tuttut (Viterbi over fingerings, b=0.1), then moves notes tuttut put on an
@@ -22,6 +23,7 @@ Input: beat-aligned MIDI from ml/beat_align. --no-merged skips the merged-part T
 Written with Claude (AI); reviewed by Soobin Jo.
 """
 import argparse
+import bisect
 import collections
 import itertools
 import json
@@ -162,15 +164,32 @@ def decide_split(notes, tuning):
     return stats["unplayable"] >= SPLIT_MIN_UNPLAYABLE and stats["wide"] >= SPLIT_MIN_WIDE, stats
 
 
+LEAD_PAIR = 9   # semitones; two notes this close, struck over a held rhythm chord, are a lead double-stop
+
+
 def split_and_clean(notes, tuning, chord_reduction=True):
+    """Skyline split: the highest note at each onset -> lead, the rest -> rhythm.
+
+    One exception (lead double-stop): when exactly two notes start together, no more than LEAD_PAIR semitones
+    apart, both above a rhythm chord that is still sounding, both go to the lead. The rhythm guitar does not
+    restrike while it holds a chord, so the lower of the two belongs to the lead too
+    (Sweet Child O Mine bars 83, 97, 110: D#5+F5, A#4+C#5 over a held power chord).
+    """
     groups = collections.OrderedDict()
     for n in notes:
         groups.setdefault(round(n.start, 4), []).append(n)
     lead, rhythm = [], []
     stats = collections.Counter()
+    held_end, held_top = -1.0, -1       # last rhythm chord: end time and highest pitch
     for t, grp in groups.items():
         grp = sorted(grp, key=lambda n: n.pitch)
         top = grp[-1]
+        pair = (len({n.pitch for n in grp}) == 2 and grp[-1].pitch - grp[0].pitch <= LEAD_PAIR
+                and held_end > t + 1e-3 and grp[0].pitch > held_top)
+        if pair:
+            lead += [pretty_midi.Note(100, fold_range(n.pitch, tuning), n.start, n.end) for n in (grp[0], top)]
+            stats["lead_double_stops"] += 1
+            continue
         lead.append(pretty_midi.Note(100, fold_range(top.pitch, tuning), top.start, top.end))
         rest = grp[:-1]
         if rest:
@@ -180,9 +199,13 @@ def split_and_clean(notes, tuning, chord_reduction=True):
             stats["rhythm_notes_dropped"] += len(set(ps)) - len(kept)
             end = max(n.end for n in rest)
             rhythm += [pretty_midi.Note(100, p, t, end) for p in kept]
-    # lead is monophonic: cut each note at the next lead onset
-    for a, b in zip(lead, lead[1:]):
-        a.end = min(a.end, b.start)
+            held_end, held_top = end, max(n.pitch for n in rest)
+    # lead is monophonic except double-stops: cut each note at the next later lead onset
+    starts = sorted({n.start for n in lead})
+    for n in lead:
+        k = bisect.bisect_right(starts, n.start + 1e-9)
+        if k < len(starts):
+            n.end = min(n.end, starts[k])
     stats["lead_notes"] = len(lead)
     stats["rhythm_notes"] = len(rhythm)
     return lead, rhythm, stats
@@ -395,14 +418,28 @@ def track_events(tab_obj, part_notes, ticks_per_16th):
     return out
 
 
-def write_gp5(path, title, bpm, beats_per_bar, tuning, tracks, denominator=4):
+def meter_changes(pm, ticks_per_16th):
+    """[(start in 16ths, numerator)] of the MIDI's time signatures (beat_fix: an intro in its own meter)."""
+    return [(int(round(pm.time_to_tick(ts.time) / ticks_per_16th)), ts.numerator)
+            for ts in pm.time_signature_changes]
+
+
+def write_gp5(path, title, bpm, beats_per_bar, tuning, tracks, denominator=4, meters=None):
     """tracks: [(name, events)] with events from track_events(). Time signature beats_per_bar/denominator
-    (4/4, 3/4, 12/8 ...); bpm is the MIDI tempo (quarter notes)."""
+    (4/4, 3/4, 12/8 ...); bpm is the MIDI tempo (quarter notes). meters: [(start16, numerator)] from
+    meter_changes() when the meter changes (same denominator); each measure takes the meter in force at its
+    start."""
     import guitarpro as gp
     bar16 = beats_per_bar * 16 // denominator
     beat16 = 6 if denominator == 8 and beats_per_bar % 3 == 0 else 16 // denominator
     last = max((s + L for _, ev in tracks for s, L, _ in ev), default=bar16)
-    n_measures = max(1, -(-last // bar16))
+    changes = sorted(meters) if meters else [(0, beats_per_bar)]
+    starts, lens = [0], []
+    while starts[-1] < last or not lens:
+        num = [n for s0, n in changes if s0 <= starts[-1]][-1] if changes[0][0] <= starts[-1] else beats_per_bar
+        lens.append(num * 16 // denominator)
+        starts.append(starts[-1] + lens[-1])
+    n_measures = len(lens)
     song = gp.Song()
     # GP5 stores text as cp1252: Korean titles are romanized, the file name keeps the original
     roman = {"흰수염고래": "Huinsuyeom Gorae", "한 페이지가 될 수 있게": "Han Page-ga Doel Su Itge"}
@@ -426,8 +463,8 @@ def write_gp5(path, title, bpm, beats_per_bar, tuning, tracks, denominator=4):
         t.channel = gp.MidiChannel(channel=2 * i, effectChannel=2 * i + 1, instrument=29 if i else 30)
     for _ in range(n_measures - 1):
         song.newMeasure()
-    for t in song.measureHeaders:
-        t.timeSignature.numerator = beats_per_bar
+    for t, L in zip(song.measureHeaders, lens):
+        t.timeSignature.numerator = L * denominator // 16
         t.timeSignature.denominator.value = denominator
 
     for gt, (_, ev) in zip(gtracks, tracks):
@@ -443,23 +480,26 @@ def write_gp5(path, title, bpm, beats_per_bar, tuning, tracks, denominator=4):
                     continue
             segs.append((s, L, sf))
             cur = s + L
-        if cur < n_measures * bar16:
-            segs.append((cur, n_measures * bar16 - cur, None))
+        if cur < starts[-1]:
+            segs.append((cur, starts[-1] - cur, None))
         # cut at barlines and into notatable lengths
         per_measure = collections.defaultdict(list)
         for s, L, sf in segs:
             first = True
             while L > 0:
-                m, pos = divmod(s, bar16)
-                take = min(L, bar16 - pos)
-                for piece in beat_pieces(pos, take, beat16, bar16):
+                m = bisect.bisect_right(starts, s) - 1
+                pos = s - starts[m]
+                take = min(L, lens[m] - pos)
+                for piece in beat_pieces(pos, take, beat16, lens[m]):
                     per_measure[m].append((piece, sf, not first))
                     first = False
                 s += take
                 L -= take
         for mi, measure in enumerate(gt.measures):
             voice = measure.voices[0]
-            for (L, v, dotted), sf, tied in per_measure.get(mi, [((bar16, 1, False), None, False)]):
+            empty = [((bar16, 1, False), None, False)] if lens[mi] == bar16 else \
+                [(piece, None, False) for piece in beat_pieces(0, lens[mi], beat16, lens[mi])]
+            for (L, v, dotted), sf, tied in per_measure.get(mi, empty):
                 beat = gp.Beat(voice, duration=gp.Duration(value=v, isDotted=dotted),
                                status=gp.BeatStatus.rest if sf is None else gp.BeatStatus.normal)
                 if sf:
@@ -527,13 +567,15 @@ def main(src, out_dir, merged_tab=True, chord_reduction=True, split="auto", refi
     num, den = (ts.numerator, ts.denominator) if ts else (4, 4)
     title = Path(src).stem.replace("_aligned", "")
     ev = {k: track_events(tabs[k], parts[k], t16) for k in tabs}
+    meters = meter_changes(pm, t16) if len(pm.time_signature_changes) > 1 else None
     if do_split:
         write_gp5(out_dir / f"{title} - skyline lead+rhythm.gp5", title, bpm, num, tuning,
-                  [("Guitar 1 (lead)", ev["lead"]), ("Guitar 2 (rhythm)", ev["rhythm"])], den)
+                  [("Guitar 1 (lead)", ev["lead"]), ("Guitar 2 (rhythm)", ev["rhythm"])], den, meters)
         if merged_tab:
-            write_gp5(out_dir / f"{title} - merged.gp5", title, bpm, num, tuning, [("Guitar (merged)", ev["merged"])], den)
+            write_gp5(out_dir / f"{title} - merged.gp5", title, bpm, num, tuning, [("Guitar (merged)", ev["merged"])],
+                      den, meters)
     else:
-        write_gp5(out_dir / f"{title} - guitar.gp5", title, bpm, num, tuning, [("Guitar", ev["guitar"])], den)
+        write_gp5(out_dir / f"{title} - guitar.gp5", title, bpm, num, tuning, [("Guitar", ev["guitar"])], den, meters)
     return tuning, st, report
 
 

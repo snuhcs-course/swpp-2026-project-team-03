@@ -107,6 +107,24 @@ def test_lead_is_monophonic():
     assert lead[0].end == pytest.approx(0.5)
 
 
+def test_two_notes_over_a_held_rhythm_chord_are_a_lead_double_stop():
+    # power chord held for a bar, then A#4 + C#5 struck together above it (Sweet Child O Mine bar 110)
+    notes = [N(39, 0.0, 2.0), N(46, 0.0, 2.0), N(51, 0.0, 2.0), N(70, 0.0, 0.25),
+             N(70, 0.5, 0.75), N(73, 0.5, 0.75)]
+    lead, rhythm, st = split_and_clean(notes, "half_step_down")
+    assert sorted(n.pitch for n in lead if n.start == 0.5) == [70, 73]
+    assert sorted(n.pitch for n in rhythm) == [39, 46, 51]
+    assert st["lead_double_stops"] == 1
+    assert all(n.end > n.start for n in lead)      # double-stop notes are not cut against each other
+
+
+def test_two_notes_without_a_held_rhythm_chord_stay_split():
+    notes = [N(40, 0.0, 0.5), N(70, 1.0, 1.25), N(73, 1.0, 1.25)]
+    lead, rhythm, st = split_and_clean(notes, "standard")
+    assert [n.pitch for n in lead if n.start == 1.0] == [73]
+    assert st["lead_double_stops"] == 0
+
+
 def test_only_guitar_programs_are_used():
     pm = pretty_midi.PrettyMIDI()
     g = pretty_midi.Instrument(program=29)
@@ -163,6 +181,18 @@ def test_gp5_roundtrip_keeps_frets_and_bar_lengths(tmp_path):
     assert (first[0].notes[0].string, first[0].notes[0].value) == (1, 3)
     tied = song.tracks[0].measures[1].voices[0].beats[0].notes[0]
     assert tied.type == gp.NoteType.tie and tied.value == 5
+
+
+def test_gp5_follows_meter_changes(tmp_path):
+    # beat_fix intro in its own meter: three 3/4 bars, then 4/4 (흰수염고래)
+    path = tmp_path / "m.gp5"
+    ev = [(0, 12, [(1, 0)]), (36, 16, [(2, 1)]), (52, 20, [(3, 2)])]   # last note crosses a 4/4 barline
+    n = write_gp5(path, "meter song", 89, 3, "standard", [("g", ev)], meters=[(0, 3), (36, 4)])
+    song = gp.parse(str(path))
+    assert [h.timeSignature.numerator for h in song.measureHeaders] == [3, 3, 3, 4, 4, 4]
+    assert n == 6
+    for m in song.tracks[0].measures:
+        assert sum(b.duration.time for b in m.voices[0].beats) == m.length
 
 
 def test_gp5_twelve_eight_bars_are_24_sixteenths(tmp_path):

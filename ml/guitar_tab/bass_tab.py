@@ -86,7 +86,8 @@ def main(src, out_dir, tuning="auto", refine=True):
     title = Path(src).stem.replace("_aligned", "")
     gp5 = out_dir / f"{title} - bass.gp5"
     ev = st.track_events(t, bass.instruments[0].notes, pm.resolution // 4)
-    st.write_gp5(gp5, title, pm.get_tempo_changes()[1][0], num, tuning, [("Bass", ev)], den)
+    meters = st.meter_changes(pm, pm.resolution // 4) if len(pm.time_signature_changes) > 1 else None
+    st.write_gp5(gp5, title, pm.get_tempo_changes()[1][0], num, tuning, [("Bass", ev)], den, meters)
     import guitarpro as gp
     song = gp.parse(str(gp5))
     song.tracks[0].channel.instrument = BASS_PROGRAM   # write_gp5 sets a guitar sound
