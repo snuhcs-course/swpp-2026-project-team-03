@@ -12,11 +12,13 @@ sys.path.insert(0, str(PIPELINE))
 sys.path.insert(0, str(PIPELINE / "keyboard_arrangement"))
 
 from soft_chord import arrange  # noqa: E402
+from note_limits import ALLOWED  # noqa: E402
 from unified import (KEYBOARD_PROGRAMS, keyboard_only, merge_stem_midis,
                      mix_keyboard_stem, replace_keyboard, transcription_family)  # noqa: E402
 
 
 def test_all_requested_labels_reach_the_arranger(tmp_path):
+    assert KEYBOARD_PROGRAMS == frozenset(ALLOWED)
     labeled = pretty_midi.PrettyMIDI()
     for program in KEYBOARD_PROGRAMS:
         track = pretty_midi.Instrument(program)

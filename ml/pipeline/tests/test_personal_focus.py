@@ -172,6 +172,7 @@ def test_personal_needs_one_instrument_and_unknown_original(tmp_path, capsys):
 
 
 def test_known_original_without_keyboard_generates_one_keyboard(tmp_path, monkeypatch):
+    monkeypatch.setattr(unified, "KEYBOARD_ARRANGEMENT_FILES", ("not_deployed.py",))
     runner, commands, result, _ = run_personal(
         tmp_path, monkeypatch, "keyboard,bass", personal=False, original="bass,drums")
     assert sorted(transcribed(commands)) == ["bass", "drums"]

@@ -26,7 +26,6 @@ from typing import Callable
 import pretty_midi
 import numpy as np
 from rule_gates import GateConfig, InputRejected, check_input, gate_stem, guitar_stereo
-from keyboard_arrangement.note_limits import ALLOWED as ARRANGEMENT_PROGRAMS
 from separate_bs_roformer import (CHECKPOINT_SHA256, CONFIG_SHA256, NONVOCAL_STEMS,
                                   PACKAGE_VERSION, STEMS, valid_stems)
 
@@ -39,7 +38,7 @@ HINTS = {
     "guitar": "acoustic_guitar,clean_electric_guitar,distorted_electric_guitar",
     "piano": "acoustic_piano,electric_piano,organ,synth_strings,synth_lead,synth_pad,brass_section",
 }
-KEYBOARD_PROGRAMS = frozenset(ARRANGEMENT_PROGRAMS)
+KEYBOARD_PROGRAMS = frozenset((0, 2, 16, 50, 61, 80, 88))
 KEYBOARD_ARRANGEMENT_FILES = ("soft_chord.py", "note_limits.py", "core_base.py",
                               "bar_base.py", "riff_base.py", "onset_base.py", "melody_motifs.py")
 TARGETS = ("piano", "guitar", "bass", "drums")
