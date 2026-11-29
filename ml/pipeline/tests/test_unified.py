@@ -227,12 +227,25 @@ def test_stage_failure_is_recorded_and_resume_checks_same_input(tmp_path):
         runner.stage("broken", [output], lambda: None)
     assert runner.manifest["status"] == "failed"
     assert runner.manifest["stage_seconds"]["broken"] >= 0
+    failed = runner.manifest["stage_times"]["broken"]
+    assert failed["status"] == "failed"
+    assert failed["started_at"] <= failed["finished_at"]
     assert "broken" not in runner.manifest["completed"]
     args.resume = True
     resumed = Runner(args)
-    resumed.stage("broken", [output], lambda: output.write_bytes(b"midi"))
+    def finish():
+        running = json.loads(resumed.manifest_path.read_text(encoding="utf-8"))
+        assert running["stage_times"]["broken"]["status"] == "running"
+        assert running["stage_times"]["broken"]["finished_at"] is None
+        output.write_bytes(b"midi")
+    resumed.stage("broken", [output], finish)
     assert "broken" in resumed.manifest["completed"]
     assert resumed.manifest["stage_seconds"]["broken"] >= 0
+    finished = resumed.manifest["stage_times"]["broken"]
+    assert finished["status"] == "complete"
+    assert failed["finished_at"] <= finished["started_at"] <= finished["finished_at"]
+    resumed.stage("broken", [output], lambda: pytest.fail("completed stage should be skipped"))
+    assert resumed.manifest["stage_times"]["broken"] == finished
     args.seed = 1
     with pytest.raises(ValueError, match="configuration differs"):
         Runner(args)
