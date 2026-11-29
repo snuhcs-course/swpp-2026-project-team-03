@@ -7,7 +7,7 @@ the stems first). For each run it prints the input-check values, and when
 stem_midi/ exists, how loud each transcribed note is relative to its stem's
 playing level:
 
-    python measure_gates.py runs/band14-* runs/nonband-* --json gates.json
+    python measure_gates.py runs/band-* runs/nonband-* --json gates.json
     python measure_gates.py runs/hanpe --rest guitar:212.0-224.5 --rest bass:212.0-224.5
 
 --rest marks a passage (seconds) where the instrument is known to rest, e.g.

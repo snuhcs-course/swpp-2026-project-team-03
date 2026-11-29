@@ -193,7 +193,7 @@ unknown and no band stem keeps any notes, the song is rejected as
 ### Measuring the thresholds
 
 ```bash
-python measure_gates.py /data/output_unified/band14-* /data/output_unified/nonband-* --json gates.json
+python measure_gates.py /data/output_unified/band-* /data/output_unified/nonband-* --json gates.json
 python measure_gates.py /data/output_unified/hanpe --rest guitar:212.0-224.5
 ```
 
