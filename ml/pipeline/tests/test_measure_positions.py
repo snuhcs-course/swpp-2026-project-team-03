@@ -89,6 +89,14 @@ def test_measure_times_follow_the_beats_the_notes_were_placed_on():
     assert measure_times({}, 3) == []
 
 
+def test_measure_times_with_an_intro_in_its_own_meter():
+    # beat_fix 흰수염고래: three 3/4 bars, then 4/4 (beat_offset 0 after the empty pickup is dropped)
+    beats = [round(0.5 * i, 2) for i in range(20)]
+    alignment = {"beat_times": beats, "beats_per_bar": 4, "beat_offset": 0, "beat_period": 0.5,
+                 "intro_bars": [3, 3, 3]}
+    assert measure_times(alignment, 5) == [0.0, 1.5, 3.0, 4.5, 6.5]
+
+
 def publish_two_guitar_song(tmp_path, monkeypatch, calls):
     pytest.importorskip("guitarpro")
     run = tmp_path / "run"
