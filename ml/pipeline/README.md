@@ -22,7 +22,8 @@ Drum sync runs before alignment to Beat This!
 beats. When `modules_root/beat_fix/run_song.py` is deployed (`experiments/beat-fix` of
 `main`), the align stage uses it instead of `align.py` alone: beat and bar fixes from the keyboard parts
 (or guitar/bass when there is little keyboard), keyboard note fixes, and every other part aligned on the
-same beats and bar lines (`--beat-fix off` turns it off). `manifest.json` `alignment.method` says which
+same beats and bar lines (`--beat-fix off` turns it off). If beat_fix fails on a song, the stage falls back
+to `align.py` and records the error in `alignment.beat_fix_error`. `manifest.json` `alignment.method` says which
 one ran; `alignment.intro_bars` lists the lengths of intro bars written in their own meter. Original instruments omitted from the requested output remain in the
 MIDI-GPT context but are removed from the final score.
 MuScriptor may label notes in the piano stem as acoustic piano, electric piano,
@@ -78,7 +79,9 @@ On SGS, model stages used the common Python 3.11
 environment and guitar/bass TAB used the isolated Python 3.10 environment.
 The source paths are `/data/pipeline` and
 `/data/rocky-unified/ml/{beat_align,beat_fix,guitar_tab,midigpt}` (`beat_fix` = `beat_fix.py` and
-`run_song.py` from `experiments/beat-fix`).
+`run_song.py` from `experiments/beat-fix`). Deploy `guitar_tab` with GP5 meter changes (`skyline_tab.meter_changes`)
+before or together with `beat_fix`: otherwise a song whose intro has its own meter gets guitar and bass tabs
+barred in the first meter only, out of step with the score.
 Set `HF_HOME`, `TORCH_HOME` and the uv cache paths to `/data/cache`. The
 command below shows a MIDI/GP5-only run using the current source and the
 existing `/data` layout:

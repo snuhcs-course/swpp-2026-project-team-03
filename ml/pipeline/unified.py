@@ -521,6 +521,36 @@ class Runner:
                 "beat_period": result["beat_period"], "beat_times": result["beat_times"],
                 "intro_bars": result["intro_bars"], "beats_from": result["beats_from"]}
 
+    def align_band(self, raw: Path, beats_file: Path, aligned: Path) -> dict:
+        """The align stage: beat_fix when it is deployed, align.py otherwise. beat_fix is new, so a song it
+        cannot handle (an error, or bar phases that disagree) still gets align.py; the error is kept in
+        alignment.beat_fix_error. Returns the manifest alignment entry."""
+        beat_fix_error = None
+        if self.beat_fix_module() is not None:
+            try:
+                return self.align_with_beat_fix(raw, beats_file, aligned)
+            except Exception as exc:
+                beat_fix_error = f"{type(exc).__name__}: {exc}"[-1000:]
+                print(f"beat_fix failed, aligning with align.py: {beat_fix_error}", file=sys.stderr)
+        sys.path.insert(0, str(self.modules / "beat_align"))
+        from align import align_midi, load_beats
+        beats, downbeats = load_beats(beats_file)
+        result = align_midi(raw, aligned, beats=beats, downbeats=downbeats, drum_sync=True)
+        entry = {"method": "align",
+                 "bpm": result.bpm, "meter": result.meter,
+                 "notes": result.note_count,
+                 "drum_sync_moved": result.drum_sync.moved_notes if result.drum_sync else 0,
+                 # publish_scores.py turns these into scores/measure_times.json so the
+                 # app can follow the original recording measure by measure
+                 # (an older align.py has no beat_times: then nothing is saved)
+                 "beats_per_bar": getattr(result, "beats_per_bar", 0),
+                 "beat_offset": getattr(result, "beat_offset", 0),
+                 "beat_period": getattr(result, "beat_period", 0.0),
+                 "beat_times": getattr(result, "beat_times", [])}
+        if beat_fix_error:
+            entry["beat_fix_error"] = beat_fix_error
+        return entry
+
     def guitar_scores(self, gated_guitar: Path, beats_file: Path,
                       stereo: dict, guitar_code: Path) -> tuple[dict, dict] | None:
         """Extract the four scores from gated guitar MIDI aligned to the song beats.
@@ -788,24 +818,7 @@ class Runner:
 
         aligned = self.out / "aligned.mid"
         def align():
-            sys.path.insert(0, str(self.modules / "beat_align"))
-            from align import align_midi, load_beats
-            if self.beat_fix_module() is not None:
-                self.manifest["alignment"] = self.align_with_beat_fix(raw, beats_file, aligned)
-                return
-            beats, downbeats = load_beats(beats_file)
-            result = align_midi(raw, aligned, beats=beats, downbeats=downbeats, drum_sync=True)
-            self.manifest["alignment"] = {"method": "align",
-                                           "bpm": result.bpm, "meter": result.meter,
-                                           "notes": result.note_count,
-                                           "drum_sync_moved": result.drum_sync.moved_notes if result.drum_sync else 0,
-                                           # publish_scores.py turns these into scores/measure_times.json so the
-                                           # app can follow the original recording measure by measure
-                                           # (an older align.py has no beat_times: then nothing is saved)
-                                           "beats_per_bar": getattr(result, "beats_per_bar", 0),
-                                           "beat_offset": getattr(result, "beat_offset", 0),
-                                           "beat_period": getattr(result, "beat_period", 0.0),
-                                           "beat_times": getattr(result, "beat_times", [])}
+            self.manifest["alignment"] = self.align_band(raw, beats_file, aligned)
         self.stage("align", [aligned], align)
 
         presence = present_parts(pretty_midi.PrettyMIDI(str(aligned)))
