@@ -101,6 +101,10 @@ class UserDatabase(context: Context, name: String? = DB_NAME) :
         writableDatabase.update(T_USERS, values, "$C_ID = ?", arrayOf(id.toString()))
     }
 
+    fun delete(id: Long) {
+        writableDatabase.delete(T_USERS, "$C_ID = ?", arrayOf(id.toString()))
+    }
+
     private fun exists(where: String, arg: String): Boolean =
         readableDatabase.rawQuery("SELECT 1 FROM $T_USERS WHERE $where LIMIT 1", arrayOf(arg))
             .use { it.moveToFirst() }

@@ -370,6 +370,46 @@ class Accounts:
         with self.lock:
             self.db.execute("DELETE FROM sessions WHERE token_hash = ?", (_token_hash(token),))
 
+    def check_password(self, user: User, password: str) -> None:
+        """AccountError 401 (field password) unless the password is the account's own."""
+        row = self._one("SELECT password_hash FROM users WHERE id = ?", user.id)
+        if row is None or not verify_password(str(password or ""), row["password_hash"]):
+            raise AccountError(401, "비밀번호가 맞지 않아요", "password")
+
+    def owned_jobs(self, user: User) -> set[str]:
+        """Job ids in this member's library."""
+        rows = self.db.execute("SELECT job_id FROM works WHERE user_id = ?", (user.id,)).fetchall()
+        return {r["job_id"] for r in rows}
+
+    def delete_account(self, user: User) -> None:
+        """회원 탈퇴. The account, its sessions, library rows and band memberships go.
+        Bands keep going without the member (the earliest member becomes owner, an empty band is deleted),
+        scores the member shared stay in the band under the band owner's name (terms article 5).
+        Ratings, job records and problem reports stay for the beta analysis but no longer point to the account
+        (ratings of songs that stay become anonymous, rater 0, and ratings of the member's own songs are deleted with them; the contact left in a problem report is erased)."""
+        with self.lock, self._tx():
+            bands = [r["band_id"] for r in self.db.execute(
+                "SELECT band_id FROM band_members WHERE user_id = ?", (user.id,)).fetchall()]
+            for band_id in bands:
+                self.db.execute("DELETE FROM band_members WHERE band_id = ? AND user_id = ?", (band_id, user.id))
+                first = self._one("SELECT user_id FROM band_members WHERE band_id = ? ORDER BY joined_at, user_id",
+                                  band_id)
+                if first is None:
+                    self.db.execute("DELETE FROM bands WHERE id = ?", (band_id,))
+                else:
+                    self.db.execute("UPDATE bands SET owner_id = ? WHERE id = ? AND owner_id = ?",
+                                    (first["user_id"], band_id, user.id))
+            # a band the member owned without being a member (should not happen) must not block the delete
+            self.db.execute("DELETE FROM bands WHERE owner_id = ? AND id NOT IN (SELECT band_id FROM band_members)",
+                            (user.id,))
+            self.db.execute("""UPDATE shared_scores SET shared_by = (SELECT owner_id FROM bands b WHERE b.id = band_id)
+                               WHERE shared_by = ?""", (user.id,))
+            self.db.execute("UPDATE OR IGNORE ratings SET rater = 0 WHERE rater = ?", (user.id,))
+            self.db.execute("DELETE FROM ratings WHERE rater = ?", (user.id,))
+            self.db.execute("UPDATE experiment_jobs SET user_id = NULL WHERE user_id = ?", (user.id,))
+            self.db.execute("UPDATE bug_reports SET user_id = NULL, contact = '' WHERE user_id = ?", (user.id,))
+            self.db.execute("DELETE FROM users WHERE id = ?", (user.id,))  # sessions, works cascade
+
     def update_profile(self, user: User, nickname: str, instruments) -> User:
         nickname = nickname.strip()
         if not NICK_RE.match(nickname):

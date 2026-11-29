@@ -239,6 +239,11 @@ object WorkStore {
 
     private fun save(ctx: Context, list: List<Work>) = save(ctx, AuthRepository.currentUserId(ctx), list)
 
+    /** 회원 탈퇴 뒤 이 폰에 남은 그 회원의 보관함을 지운다. 서버로 보내지 않는다. */
+    internal fun forget(ctx: Context, userId: Long) {
+        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().remove(key(userId)).commit()
+    }
+
     /** 동기화가 서버 목록으로 바꿔 쓸 때. 다시 서버로 보내지 않는다. */
     internal fun save(ctx: Context, userId: Long?, list: List<Work>) {
         val raw = list.joinToString("\n") {
