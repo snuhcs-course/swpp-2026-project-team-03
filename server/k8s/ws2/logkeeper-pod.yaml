@@ -1,0 +1,38 @@
+# gpu22: keeps the rocky-api log and the workspace's Kubernetes events on the volume (Beta plan I3).
+# CPU only, stays up. Code: /data/ops/logkeeper.py. Output: /data/logs/{rocky-api,k8s-events}/YYYY-MM-DD.*
+#
+#   k22 cp logkeeper.py rocky-api:/data/ops/logkeeper.py
+#   k22 apply -f logkeeper-pod.yaml
+#   k22 logs -f rocky-logkeeper          # first lines say whether events and the log could be read
+apiVersion: v1
+kind: Pod
+metadata:
+  name: rocky-logkeeper
+  labels:
+    app: rocky-logkeeper
+spec:
+  # same node as the volume rocky-data (see server/k8s/ws2/api-pod.yaml)
+  nodeSelector:
+    kubernetes.io/hostname: ford
+  restartPolicy: Always
+  containers:
+    - name: logkeeper
+      image: python:3.12-slim
+      command: ["python", "-u", "/data/ops/logkeeper.py"]
+      env:
+        - name: LOGKEEPER_INTERVAL
+          value: "60"
+      resources:
+        limits:
+          cpu: "200m"
+          memory: 256Mi
+        requests:
+          cpu: "0"
+          memory: "0"
+      volumeMounts:
+        - name: data
+          mountPath: /data
+  volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: rocky-data
