@@ -362,6 +362,8 @@ fun AccountScreen(
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     var confirm by remember { mutableStateOf(false) }
+    var reporting by remember { mutableStateOf(false) }
+    if (reporting) com.team3.rocky.BugReportDialog(screen = "account", jobId = null, onDismiss = { reporting = false })
     var nickname by remember(user) { mutableStateOf(user.nickname) }
     var parts by remember(user) { mutableStateOf(user.instruments.toSet()) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -486,6 +488,10 @@ fun AccountScreen(
             })
             InfoRow(tr("가입일", "Joined"), SimpleDateFormat("yyyy.MM.dd", Locale.KOREA).format(Date(user.createdAt)))
             Spacer(Modifier.height(8.dp))
+            // 악보 화면이 아닌 곳(업로드·밴드 등)에서 생긴 문제도 여기서 신고한다 (베타 I10).
+            TextButton(onClick = { reporting = true }, modifier = Modifier.testTag("report_problem")) {
+                Text(tr("문제 신고하기", "Report a problem"))
+            }
             TextButton(onClick = { confirm = true }, modifier = Modifier.testTag("logout")) {
                 Text(tr("로그아웃", "Log out"), color = cs.error)
             }
@@ -687,7 +693,7 @@ private fun terms() = tr("서비스 이용약관", "Terms of service") to
 internal fun privacy() = if (AppSettings.lang == Lang.EN) "Privacy policy" to """
     • What we collect
       - At sign-up: email, password (stored encrypted so it can't be recovered), nickname, time of agreement
-      - Optional: profile photo, the instruments you play in a band
+      - Optional: profile photo, the instruments you play in a band, problem reports you send (and a contact if you leave one)
       - While you use the app: a device identifier (stored in a form that can't be turned back, to keep one account on one phone), song titles and job records (processing time, result, failure reason, mode, instruments chosen), ratings and comments, app usage records (screens and features used, and when), device model, OS version and app version, app error reports (crashes and freezes)
     • Why: to identify you and log you in, keep your library and band sharing, keep one account on one phone, and improve the service (analysing job records, ratings, usage and errors)
     • Sent outside ROCKY: app error reports and device details are sent to Google (Firebase Crashlytics) and processed there for error analysis.
@@ -698,7 +704,7 @@ internal fun privacy() = if (AppSettings.lang == Lang.EN) "Privacy policy" to ""
 """.trimIndent() else "개인정보 수집·이용" to """
     • 수집 항목
       - 가입할 때: 이메일, 비밀번호(복원할 수 없는 형태로 암호화해 저장), 닉네임, 약관 동의 시각
-      - 선택: 프로필 사진, 밴드에서 연주하는 악기
+      - 선택: 프로필 사진, 밴드에서 연주하는 악기, 보낸 문제 신고 내용(적은 경우 연락처)
       - 앱을 쓰는 동안: 기기 식별값(되돌릴 수 없는 형태로 바꿔 저장, 한 계정 한 기기 로그인 확인용), 곡 이름과 작업 기록(처리 시간·결과·실패 이유·모드·고른 악기), 별점·의견, 앱 사용 기록(쓴 화면·기능과 시각), 기기 모델·OS 버전·앱 버전, 앱 오류 기록(갑자기 꺼짐·응답 없음)
     • 이용 목적: 회원 식별과 로그인, 보관함·밴드 공유 제공, 한 계정 한 기기 로그인, 서비스 품질 개선(작업 기록·별점·사용 기록·오류 분석)
     • 외부 전송: 앱 오류 기록과 기기 정보는 오류 분석을 위해 Google(Firebase Crashlytics)로 전송되어 처리됩니다.

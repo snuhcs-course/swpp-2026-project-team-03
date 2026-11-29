@@ -215,6 +215,21 @@ CREATE TABLE IF NOT EXISTS experiment_jobs (
     experiment_eligible INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_experiment_jobs_model ON experiment_jobs(assigned_model, state);
+-- Problems reported from the app (score menu and My info, beta plan I10). Feedback on a score itself
+-- goes to ratings; this is for using the app. user_id is null when no login was sent.
+CREATE TABLE IF NOT EXISTS bug_reports (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER,
+    created_at  INTEGER NOT NULL,
+    screen      TEXT NOT NULL DEFAULT '',
+    job_id      TEXT,
+    what        TEXT NOT NULL,
+    steps       TEXT NOT NULL DEFAULT '',
+    contact     TEXT NOT NULL DEFAULT '',
+    app_version TEXT NOT NULL DEFAULT '',
+    device      TEXT NOT NULL DEFAULT '',
+    os          TEXT NOT NULL DEFAULT ''
+);
 """
 
 
@@ -677,6 +692,31 @@ class Accounts:
                      job_id, rater.id if rater else 0))
             saved = self._one("SELECT comment FROM ratings WHERE job_id = ? AND rater = ?", job_id, rater.id if rater else 0)
         return {"job_id": job_id, "stars": stars, "comment": saved["comment"] if saved else ""}
+
+    def report_bug(self, user: User | None, body: dict) -> dict:
+        """Save one problem report from the app. Only `what` is required; everything is cut to a short length."""
+        def text(key: str, limit: int) -> str:
+            value = body.get(key)
+            return value.strip()[:limit] if isinstance(value, str) else ""
+        what = text("what", 2000)
+        if not what:
+            raise AccountError(422, "어떤 문제였는지 적어 주세요", "what")
+        job_id = text("job_id", 12)
+        with self.lock, self._tx():
+            cur = self.db.execute(
+                """INSERT INTO bug_reports (user_id, created_at, screen, job_id, what, steps, contact,
+                                            app_version, device, os)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (user.id if user else None, self.clock(), text("screen", 40),
+                 job_id if re.fullmatch(r"[0-9a-f]{12}", job_id) else None, what, text("steps", 2000),
+                 text("contact", 200), text("app_version", 40), text("device", 80), text("os", 40)))
+        return {"id": cur.lastrowid}
+
+    def bug_reports(self) -> list[dict]:
+        """Every problem report, newest first (for the team's daily triage)."""
+        with self.lock:
+            rows = self.db.execute("SELECT * FROM bug_reports ORDER BY id DESC").fetchall()
+        return [dict(r) for r in rows]
 
     def ratings(self) -> dict:
         """Every rating, newest first, with the count and average (for the team)."""

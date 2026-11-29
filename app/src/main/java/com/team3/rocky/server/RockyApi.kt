@@ -52,6 +52,18 @@ interface ScoreServer {
  * ROCKY 서버(server/) HTTP 클라이언트. 외부 라이브러리 없이 HttpURLConnection만 쓴다.
  * 모든 함수는 네트워크를 쓰므로 Dispatchers.IO에서 부를 것.
  */
+/** 문제 신고 한 건. [screen]은 어디서 보냈는지(result·account), [jobId]는 악보 화면에서 보낸 경우 그 곡. */
+data class BugReport(
+    val what: String,
+    val steps: String = "",
+    val contact: String = "",
+    val screen: String = "",
+    val jobId: String? = null,
+    val appVersion: String = "",
+    val device: String = "",
+    val os: String = "",
+)
+
 /**
  * @param token 로그인 토큰. 있으면 곡을 올릴 때 같이 보내서 서버가 누가 올린 곡인지 기록한다
  *   (베타 I1, 내 곡만 내 보관함에 넣을 수 있음). 없으면 주인 없이 올라간다.
@@ -200,6 +212,25 @@ class RockyApi(baseUrl: String, private val apiKey: String, private val token: S
             conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
         }
         if (c.responseCode == 404) c.disconnect() else c.body()
+    }
+
+    /**
+     * 문제 신고(⋮ 메뉴 '문제 신고하기', 베타 I10). 로그인 토큰이 있으면 누가 보냈는지 같이 남는다.
+     * 서버가 거절하거나 연결이 안 되면 IOException.
+     */
+    fun reportBug(report: BugReport) {
+        val body = org.json.JSONObject()
+            .put("what", report.what).put("steps", report.steps).put("contact", report.contact)
+            .put("screen", report.screen).put("app_version", report.appVersion)
+            .put("device", report.device).put("os", report.os)
+            .apply { if (report.jobId != null) put("job_id", report.jobId) }.toString()
+        val c = send("/bug-reports", "POST") { conn ->
+            conn.doOutput = true
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            if (!token.isNullOrBlank()) conn.setRequestProperty("Authorization", "Bearer $token")
+            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+        }
+        c.body()
     }
 
     override fun delete(jobId: String) {

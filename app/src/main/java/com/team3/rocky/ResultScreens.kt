@@ -346,6 +346,9 @@ fun ResultScreen(
     var guide by remember { mutableStateOf(false) }
     if (autoGuide) ResultGuideDialog(personal = work.personal, auto = true, onDone = { autoGuide = false })
     if (guide) ResultGuideDialog(personal = work.personal, onDone = { guide = false })
+    // ⋮ '문제 신고하기' (베타 I10): 이 곡의 서버 작업 번호를 같이 보낸다.
+    var bugReport by remember { mutableStateOf(false) }
+    if (bugReport) BugReportDialog(screen = "result", jobId = local?.result?.id, onDismiss = { bugReport = false })
     BackHandler(enabled = fullScreen) { fullScreen = false }
     // 처음으로 들을 수 있는 결과를 열면 재생 버튼 위에 '24시간 동안만' 말풍선을 한 번 띄운다 (사용 안내가 닫힌 뒤).
     var audioTip by remember { mutableStateOf(false) }
@@ -537,6 +540,11 @@ fun ResultScreen(
                 DropdownMenuItem(
                     text = { Text(tr("사용법 보기", "How to use")) },
                     onClick = { menuOpen = false; guide = true },
+                )
+                DropdownMenuItem(
+                    text = { Text(tr("문제 신고하기", "Report a problem")) },
+                    onClick = { menuOpen = false; bugReport = true },
+                    modifier = Modifier.testTag("menu_report_problem"),
                 )
             }
         }
