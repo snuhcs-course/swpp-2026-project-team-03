@@ -107,6 +107,30 @@ class AuthRepository(
         if (s != null && s.token.isNotEmpty()) Thread { accounts.logout(s) }.start()
     }
 
+    /**
+     * 회원 탈퇴. 서버에서 지워지면 이 폰에 남은 그 회원의 보관함·동기화 기록·프로필 사진도 지우고 로그아웃한다.
+     * 실패하면 화면에 보여줄 메시지를 돌려준다 (비밀번호 틀림, 서버에 닿지 않음).
+     */
+    suspend fun deleteAccount(context: Context, password: String): Result<Unit> = withContext(Dispatchers.IO) {
+        val s = session() ?: return@withContext Result.failure(IllegalStateException(OFFLINE))
+        if (password.isEmpty()) return@withContext Result.failure(IllegalArgumentException(WRONG_PASSWORD))
+        try {
+            accounts.deleteAccount(s, password)
+        } catch (e: WrongPasswordException) {
+            return@withContext Result.failure(IllegalArgumentException(WRONG_PASSWORD))
+        } catch (e: MemberApiException) {
+            return@withContext Result.failure(IllegalArgumentException(e.message ?: OFFLINE))
+        } catch (e: IOException) {
+            return@withContext Result.failure(IllegalArgumentException(OFFLINE))
+        }
+        val app = context.applicationContext
+        com.team3.rocky.WorkStore.forget(app, s.user.id)
+        com.team3.rocky.server.LibrarySync.forget(app, s.user.id)
+        com.team3.rocky.ProfileStore.forget(app, s.user.id)
+        forget()
+        Result.success(Unit)
+    }
+
     /** 서버가 이 폰의 로그인을 끝냈을 때 (다른 폰에서 로그인함). 서버에는 보낼 것이 없어 폰에서만 지운다. */
     fun forget() {
         prefs.edit().remove(KEY_USER_ID).remove(KEY_TOKEN).remove(KEY_USER).apply()
@@ -136,6 +160,7 @@ class AuthRepository(
             "다른 핸드폰에서 로그인중입니다.\n돌리고 있는 곡이 있으면 취소됩니다",
             "This account is logged in on another phone.\nAny song being made there will be cancelled",
         )
+        val WRONG_PASSWORD get() = tr("비밀번호가 맞지 않아요", "Wrong password")
         val OFFLINE get() = tr(
             "서버에 연결하지 못했어요. 인터넷이나 연결 설정을 확인해 주세요",
             "Can't reach the server. Check the internet or connection settings",

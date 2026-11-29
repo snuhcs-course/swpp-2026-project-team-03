@@ -356,6 +356,7 @@ fun AccountScreen(
     onBack: () -> Unit,
     onUpdated: (User) -> Unit,
     onLogout: () -> Unit,
+    onDeleted: () -> Unit = onLogout,
 ) {
     val ctx = LocalContext.current
     val cs = MaterialTheme.colorScheme
@@ -363,6 +364,8 @@ fun AccountScreen(
     val focus = LocalFocusManager.current
     var confirm by remember { mutableStateOf(false) }
     var reporting by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    if (deleting) DeleteAccountDialog(auth, onDismiss = { deleting = false }, onDeleted = { deleting = false; onDeleted() })
     if (reporting) com.team3.rocky.BugReportDialog(screen = "account", jobId = null, onDismiss = { reporting = false })
     var nickname by remember(user) { mutableStateOf(user.nickname) }
     var parts by remember(user) { mutableStateOf(user.instruments.toSet()) }
@@ -499,6 +502,9 @@ fun AccountScreen(
             TextButton(onClick = { confirm = true }, modifier = Modifier.testTag("logout")) {
                 Text(tr("로그아웃", "Log out"), color = cs.error)
             }
+            TextButton(onClick = { deleting = true }, modifier = Modifier.testTag("delete_account")) {
+                Text(tr("회원 탈퇴", "Delete account"), color = cs.onSurfaceVariant, fontSize = 13.sp)
+            }
             Spacer(Modifier.height(16.dp))
         }
     }
@@ -529,6 +535,76 @@ fun AccountScreen(
             },
         )
     }
+}
+
+// ---------- 회원 탈퇴 ----------
+/**
+ * 무엇이 지워지고 무엇이 남는지 알리고, 비밀번호를 한 번 더 받아 탈퇴한다.
+ * 지워짐: 계정, 보관함 곡, 프로필 사진, 만들고 있는 곡. 남음: 밴드에 공유한 악보(밴드장 이름으로).
+ * 별점·코멘트와 문제 신고는 이름 없이 남는다 (서버 POST /me/delete).
+ */
+@Composable
+fun DeleteAccountDialog(auth: AuthRepository, onDismiss: () -> Unit, onDeleted: () -> Unit) {
+    val ctx = LocalContext.current
+    val cs = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    var password by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(tr("회원 탈퇴할까요?", "Delete your account?")) },
+        text = {
+            Column {
+                Text(
+                    tr("탈퇴하면 되돌릴 수 없어요.", "This can't be undone."),
+                    color = cs.error, fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    tr(
+                        "• 계정, 보관함의 곡, 프로필 사진이 지워져요\n" +
+                            "• 만들고 있는 곡은 취소돼요\n" +
+                            "• 밴드에 공유한 악보는 밴드에 남아요\n" +
+                            "• 남긴 별점·코멘트와 문제 신고는 이름 없이 남아요",
+                        "• Your account, library songs and profile photo are deleted\n" +
+                            "• Songs being made are cancelled\n" +
+                            "• Scores shared with a band stay in the band\n" +
+                            "• Your ratings, comments and problem reports stay without your name",
+                    ),
+                    fontSize = 14.sp, lineHeight = 21.sp,
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it; error = null },
+                    label = { Text(tr("비밀번호 확인", "Confirm password")) },
+                    singleLine = true,
+                    enabled = !busy,
+                    isError = error != null,
+                    supportingText = error?.let { { Text(it) } },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth().testTag("delete_password"),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !busy && password.isNotEmpty(),
+                onClick = {
+                    busy = true
+                    scope.launch {
+                        val r = auth.deleteAccount(ctx, password)
+                        busy = false
+                        r.onSuccess { onDeleted() }.onFailure { error = it.message ?: AuthRepository.OFFLINE }
+                    }
+                },
+                modifier = Modifier.testTag("delete_confirm"),
+            ) { Text(tr("탈퇴하기", "Delete"), color = cs.error) }
+        },
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(tr("취소", "Cancel")) } },
+    )
 }
 
 // ---------- 언어 고르기 (한국어 / English) ----------

@@ -16,6 +16,7 @@ POST /auth/signup, POST /auth/login, POST /auth/logout, GET /auth/taken?email=|n
    logged in, and "force": true logs in anyway and logs the other phone out)
 GET|PATCH /me             my profile (nickname, instruments)
 GET  /me/works            my library (보관함), the same on every phone
+POST /me/delete           회원 탈퇴 (password in the body); the member's songs go unless a band uses them
 PUT  /me/settings         My info dark mode / language, so another phone shows the same (GET /me returns them)
 POST /bug-reports         report a problem with the app (login optional); GET /bug-reports lists them
 PUT  /me/works/{work_id}  save a score to my library (403 for a song another member uploaded);
@@ -453,6 +454,28 @@ def create_app(store: JobStore | None = None, runner=None, start_worker: bool = 
     def me(user: User = Depends(current_user)) -> dict:
         # photo_at and settings let a phone that just logged in show the same My info as the other phone
         return {**user.json(), "photo_at": accounts.photo_at(user.id), "settings": accounts.settings(user.id)}
+
+    @app.post("/me/delete", dependencies=keyed)
+    def delete_me(body: dict = Body(...), user: User = Depends(current_user)) -> dict:
+        """회원 탈퇴 (password required). The member's own songs go with the account unless a band still
+        uses them; songs still being made are cancelled. See Accounts.delete_account for what stays."""
+        accounts.check_password(user, body.get("password"))
+        mine = accounts.owned_jobs(user) | {j.id for j in store.all() if j.user_id == user.id}
+        accounts.delete_account(user)
+        photo_file(user.id).unlink(missing_ok=True)
+        deleted, kept = 0, 0
+        for job_id in sorted(mine):
+            job = store.get(job_id)
+            if job is None:
+                continue
+            if accounts.job_shared(job_id):
+                store.update(job, user_id=None)  # stays for the band, no longer tied to the account
+                kept += 1
+                continue
+            with transpose_guard:
+                outcome = worker.delete(job_id)
+            deleted += outcome is not None
+        return {"deleted": True, "songs_deleted": deleted, "songs_kept_for_bands": kept}
 
     @app.put("/me/settings", dependencies=keyed)
     def put_settings(body: dict = Body(...), user: User = Depends(current_user)) -> dict:

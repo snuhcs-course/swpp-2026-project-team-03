@@ -35,7 +35,16 @@ interface AccountService {
     /** 닉네임이 이미 있으면 [UserDatabase.DuplicateException]. */
     fun updateProfile(me: Session, nickname: String, instruments: List<String>): User
     fun logout(me: Session)
+
+    /**
+     * 회원 탈퇴. 비밀번호가 틀리면 [WrongPasswordException].
+     * 서버는 계정·보관함·사진을 지우고, 밴드에 공유한 악보는 밴드에 남긴다 (POST /me/delete).
+     */
+    fun deleteAccount(me: Session, password: String)
 }
+
+/** 회원 탈퇴할 때 넣은 비밀번호가 틀렸다. */
+class WrongPasswordException : Exception("wrong password")
 
 /**
  * ROCKY 서버의 회원 DB. 다른 폰에서도 같은 계정으로 로그인하고 같은 밴드에 들어갈 수 있다.
@@ -76,6 +85,15 @@ class ServerAccounts(
 
     override fun logout(me: Session) {
         runCatching { api(me.token).post("/auth/logout") }  // 서버에 닿지 않아도 폰에서는 로그아웃한다
+    }
+
+    override fun deleteAccount(me: Session, password: String) {
+        try {
+            api(me.token).post("/me/delete", JSONObject().put("password", password))
+        } catch (e: MemberApiException) {
+            if (e.code == 401 && e.field == "password") throw WrongPasswordException()
+            throw e
+        }
     }
 
     private fun <T> duplicates(block: () -> T): T = try {
@@ -136,4 +154,10 @@ class LocalAccounts(val db: UserDatabase) : AccountService {
     }
 
     override fun logout(me: Session) = Unit
+
+    override fun deleteAccount(me: Session, password: String) {
+        val found = db.findCredentials(me.user.email) ?: return
+        if (found.second?.let { PasswordHasher.verify(password, it) } != true) throw WrongPasswordException()
+        db.delete(me.user.id)
+    }
 }

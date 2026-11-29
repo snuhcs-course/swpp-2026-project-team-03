@@ -224,6 +224,11 @@ object ProfileStore {
         file(ctx, userId).delete(); setKnownAt(ctx, userId, REMOVED_HERE); upload(ctx, remove = true)
     }
 
+    /** 회원 탈퇴 뒤: 이 폰의 사진과 기록만 지운다 (서버 사진은 탈퇴 때 서버가 지운다). */
+    fun forget(ctx: Context, userId: Long) {
+        file(ctx, userId).delete(); knownPrefs(ctx).edit().remove("at_$userId").commit()
+    }
+
     // 밴드 멤버가 서로의 사진을 볼 수 있고 다른 폰에서 로그인해도 같은 사진이 보이게 서버에도 올린다
     // (PUT/DELETE /me/photo). 실패해도 폰의 사진은 남고, 다음 동기화([syncOwn]) 때 다시 올린다.
     private val io = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)

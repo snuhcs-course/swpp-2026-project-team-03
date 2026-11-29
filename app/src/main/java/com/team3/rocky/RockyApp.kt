@@ -347,6 +347,8 @@ fun RockyApp() {
                         appScope.launch { bands.updateNickname(updated) }
                     },
                     onLogout = { auth.logout(); ScoreJobs.clear(ctx); user = null; restart(Screen.Login) },
+                    // 탈퇴는 AuthRepository.deleteAccount가 세션까지 지운 뒤에 온다.
+                    onDeleted = { ScoreJobs.clear(ctx); user = null; restart(Screen.Login) },
                 )
             }
             Screen.Main -> user?.let { u ->

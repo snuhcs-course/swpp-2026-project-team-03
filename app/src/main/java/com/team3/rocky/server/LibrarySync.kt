@@ -168,4 +168,9 @@ object LibrarySync {
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE)
 
+    /** 회원 탈퇴 뒤 그 회원의 보낼 것 기록을 지운다. */
+    internal fun forget(ctx: Context, uid: Long) = synchronized(lock) {
+        prefs(ctx).edit().remove("dirty_$uid").remove("removed_$uid").remove("known_$uid").remove("local_$uid").commit()
+    }
+
 }
