@@ -1,9 +1,10 @@
-"""Verify GPU05 hashes and copy 24-song MIDI into named local folders."""
+"""Verify GPU05 hashes and copy dataset MIDI into named local folders."""
 from __future__ import annotations
 
 import csv
 import hashlib
 import json
+import os
 import shutil
 from collections import Counter
 from pathlib import Path
@@ -11,19 +12,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 REMOTE = ROOT / 'remote'
 DEST = ROOT / '곡명별 MIDI'
-REVIEW = ROOT.parent / 'rocky-piano-synth-4song-comparison'
+REVIEW = Path(os.environ.get('ROCKY_REVIEW_DIR', ROOT.parent / 'rocky-piano-synth-comparison'))
 VARIANTS = {
     'A_all_labels': ('46_All_labels_unified_boundary', '01_라벨 무시·공통 경계 수정'),
     'B_midi_parts': ('47_MIDI_parts_unified_boundary', '02_MIDI 파트 복원·공통 경계 수정'),
     'C_audio_parts': ('48_Audio_parts_unified_boundary', '03_음향 보조·공통 경계 수정'),
     'D_no_part_penalty': ('49_No_penalty_unified_boundary', '04_파트 벌점 제거·공통 경계 수정'),
 }
-DISPLAY = {
-    'DAY6_예뻤어': 'DAY6 - 예뻤어',
-    'back number_Heroine': 'back number - Heroine',
-    'My Chemical Romance_Welcome to the Black Parade': 'My Chemical Romance - Welcome to the Black Parade',
-    '실리카겔_Big Void': '실리카겔 - Big Void',
-}
+REVIEW_MANIFEST = ROOT / 'review_manifest.tsv'
+DISPLAY = dict(csv.reader(REVIEW_MANIFEST.open(encoding='utf-8-sig'), delimiter='	')) if REVIEW_MANIFEST.is_file() else {}
 
 
 def sha256(path: Path) -> str:
@@ -50,8 +47,8 @@ def copy_verified(source: Path, target: Path, expected: str) -> None:
 def main() -> None:
     with (ROOT/'core_manifest.tsv').open(encoding='utf-8-sig', newline='') as stream:
         songs = list(csv.reader(stream, delimiter='\t'))
-    if len(songs) != 24 or len({row[2] for row in songs}) != 24:
-        raise ValueError('Expected 24 unique core titles')
+    if not songs or len({row[2] for row in songs}) != len(songs):
+        raise ValueError('Expected unique core titles')
     index = REVIEW/'INDEX.csv'
     with index.open(encoding='utf-8-sig', newline='') as stream:
         existing = list(csv.DictReader(stream))
@@ -94,7 +91,7 @@ def main() -> None:
         writer=csv.DictWriter(stream,fieldnames=fields)
         writer.writeheader()
         writer.writerows(by_key[key] for key in sorted(by_key))
-    print('Verified 96 MIDI, copied 96 named MIDI and 16 four-song comparison MIDI')
+    print('Verified MIDI and named copies')
     print(dict(totals))
 
 

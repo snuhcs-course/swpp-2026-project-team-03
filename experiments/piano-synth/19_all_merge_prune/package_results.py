@@ -4,21 +4,19 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import os
 import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 REMOTE = ROOT / 'remote'
 DEST = ROOT / '곡명별 MIDI'
-REVIEW = ROOT.parent / 'rocky-piano-synth-4song-comparison'
+REVIEW = Path(os.environ.get('ROCKY_REVIEW_DIR', ROOT.parent / 'rocky-piano-synth-comparison'))
 OLD = ROOT.parent / 'rocky-drum-sync-priority-20261125' / 'reduced'
 VARIANTS = {'soft_chord': ('01_전체 병합·화음 점수', '51_All_merge_soft_chord.mid'),
             'weak_off_chord': ('02_전체 병합·약한 비화음 제거', '52_All_merge_weak_off_chord.mid')}
-DISPLAY = {'DAY6_예뻤어': 'DAY6 - 예뻤어',
-           'back number_Heroine': 'back number - Heroine',
-           'My Chemical Romance_Welcome to the Black Parade':
-               'My Chemical Romance - Welcome to the Black Parade',
-           '실리카겔_Big Void': '실리카겔 - Big Void'}
+REVIEW_MANIFEST = ROOT / 'review_manifest.tsv'
+DISPLAY = dict(csv.reader(REVIEW_MANIFEST.open(encoding='utf-8-sig'), delimiter='\t')) if REVIEW_MANIFEST.is_file() else {}
 
 
 def sha256(path: Path) -> str:
@@ -44,8 +42,8 @@ def copy_verified(source: Path, target: Path, expected: str) -> None:
 def main() -> None:
     with (ROOT / 'core_manifest.tsv').open(encoding='utf-8-sig', newline='') as stream:
         songs = list(csv.reader(stream, delimiter='\t'))
-    if len(songs) != 24:
-        raise ValueError('Expected exactly 24 core songs')
+    if not songs:
+        raise ValueError('Expected a nonempty core manifest')
     with (REVIEW / 'INDEX.csv').open(encoding='utf-8-sig', newline='') as stream:
         existing = list(csv.DictReader(stream))
     index = {(row['song'], row['experiment_file']): row for row in existing}
@@ -85,7 +83,7 @@ def main() -> None:
         writer = csv.DictWriter(stream, fieldnames=fields)
         writer.writeheader()
         writer.writerows(index[key] for key in sorted(index))
-    print(f'Verified {len(rows) * len(VARIANTS)} MIDI; copied 8 four-song comparisons')
+    print('Verified MIDI and review copies')
 
 
 if __name__ == '__main__':

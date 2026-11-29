@@ -1,8 +1,8 @@
-# 핵심 24곡: 7악기 전체 병합 후 음표 축약
+# 핵심 대상 곡: 7악기 전체 병합 후 음표 축약
 
 ## 가설과 입력·출력 계약
 
-마디마다 메인 악기를 먼저 선택하면 다른 라벨에 채보된 중요한 선율이나 화음이 사라질 수 있다. 이번 실험은 **모든 7악기 음을 후보로 병합한 뒤** 중복·고립음·화음 근거·두 손 제약에 따라 음표를 줄인다. 핵심 24곡 `core_manifest.tsv`만 사용한다. 기타 개수 독립 테스트 데이터는 읽지 않는다.
+마디마다 메인 악기를 먼저 선택하면 다른 라벨에 채보된 중요한 선율이나 화음이 사라질 수 있다. 이번 실험은 **모든 7악기 음을 후보로 병합한 뒤** 중복·고립음·화음 근거·두 손 제약에 따라 음표를 줄인다. 핵심 대상 곡 `core_manifest.tsv`만 사용한다. 기타 개수 독립 테스트 데이터는 읽지 않는다.
 
 입력은 GPU05의 기존 `/work/drum_sync_priority_20261125/transcription/<folder>/<song>/{raw.mid,aligned.mid,status.json}`이다. 이미 드럼 기준 보정과 Beat This! 박 정렬을 마친 결과이므로 stem 분리·MuScriptor·박 정렬을 다시 실행하지 않는다. 출력은 새 `/work/core_all_merge_prune_20261129/<folder>/<song>/{soft_chord.mid,weak_off_chord.mid,status.json}`이다. 각 MIDI는 피아노 GM program 0 한 트랙으로 쓰고 입력·출력 SHA-256을 기록한다. 기존 결과나 운영 pipeline은 변경하지 않는다.
 
@@ -17,23 +17,23 @@
 
 ## 재현·검증·롤백
 
-`pods.yaml`의 GPU05(`ferrari`) CPU Pod 3개가 1–8·9–16·17–24번을 나눠 `/data/rocky-unified/.venv/bin/python /experiment/run.py`를 실행한다. 각 Pod 제한은 CPU 2·메모리 8Gi다. 사용한 코드와 명단은 새 ConfigMap에만 마운트한다. 결과 파일과 상태를 로컬로 읽기 복사해 SHA-256, 곡별 음표 수, 기존 전체 병합 결과 및 R과의 차이를 검증한다. 핵심 네 곡 비교 폴더에는 이번 두 변형을 추가하고 ZIP은 만들지 않는다.
+실행 당시 Pod 설정의 GPU05(`ferrari`) CPU Pod 3개가 manifest 구간번을 나눠 `/data/rocky-unified/.venv/bin/python /experiment/run.py`를 실행한다. 각 Pod 제한은 CPU 2·메모리 8Gi다. 사용한 코드와 명단은 새 ConfigMap에만 마운트한다. 결과 파일과 상태를 로컬로 읽기 복사해 SHA-256, 곡별 음표 수, 기존 전체 병합 결과 및 R과의 차이를 검증한다. 대상 곡 비교 폴더에는 이번 두 변형을 추가하고 ZIP은 만들지 않는다.
 
-Alpha 기준은 24곡×2종 모두 `complete`, MIDI 재읽기와 두 손 감사 통과, 입력·출력 해시 일치, 각 악기 출처별 보존량과 제거 이유 기록이다. Beta UAT는 핵심 네 곡과 Europe·Antifreeze에서 원곡/기존 전체 병합/새 두 결과를 같은 음량으로 청취해 리프·화음·연주 난도를 확인한다. **청감 UAT는 자동 음표 수 통계만으로 판정하지 않는다.** 악화되면 기존 `rocky-drum-sync-priority-20261125/곡명별 MIDI` 또는 `rocky-core-boundary-unified-20261127/` R MIDI를 선택한다. 기존 PVC 경로와 DB·운영 Pod는 그대로 둔다.
+Alpha 기준은 각 대상 곡의 두 변형 모두 `complete`, MIDI 재읽기와 두 손 감사 통과, 입력·출력 해시 일치, 각 악기 출처별 보존량과 제거 이유 기록이다. Beta UAT는 대상 곡과 예시 곡들에서 원곡/기존 전체 병합/새 두 결과를 같은 음량으로 청취해 리프·화음·연주 난도를 확인한다. **청감 UAT는 자동 음표 수 통계만으로 판정하지 않는다.** 악화되면 기존 `rocky-drum-sync-priority-20261125/곡명별 MIDI` 또는 `rocky-core-boundary-unified-20261127/` R MIDI를 선택한다. 기존 PVC 경로와 DB·운영 Pod는 그대로 둔다.
 
 ## 실행 결과 (2026-11-29)
 
-사용자가 승인한 GPU05 ConfigMap `rocky-all-merge-prune-scripts-20261129`와 CPU Pod 3개가 모두 exit 0이었다. 24곡×2종의 `status.json`이 `complete`이고, GPU 저장 직후 MIDI 재읽기·동일 음높이 중복·손당 5음/14반음·총 10음 감사가 통과했다. 로컬 `package_results.py`는 48개 MIDI 헤더·SHA-256을 검증해 곡명별 폴더에 복사했고, 핵심 네 곡 비교 폴더에 번호 51·52를 추가했다. ZIP은 만들지 않았다.
+사용자가 승인한 GPU05 ConfigMap `rocky-all-merge-prune-scripts-20261129`와 CPU Pod 3개가 모두 exit 0이었다. 각 대상 곡의 두 변형의 `status.json`이 `complete`이고, GPU 저장 직후 MIDI 재읽기·동일 음높이 중복·손당 5음/14반음·총 10음 감사가 통과했다. 로컬 `package_results.py`는 결과 MIDI 헤더·SHA-256을 검증해 곡명별 폴더에 복사했고, 대상 곡 비교 폴더에 번호 51·52를 추가했다. ZIP은 만들지 않았다.
 
-| 처리 | 24곡 최종 음표 | 비고 |
+| 처리 | 대상 곡 최종 음표 | 비고 |
 | --- | ---: | --- |
 | 기존 전체 병합 기준선 | 33,835 | 기존 곡명별 MIDI |
 | 새 `soft_chord` | **37,442** | 49,961개 후보 음표 조각 중 두 손 검증에서 12,409개 새 음표 제외 |
-| 새 `weak_off_chord` | **37,406** | 화음 밖 짧은 약한 후보 38개 선제 제외; 최종 MIDI는 7곡에서 변화 |
+| 새 `weak_off_chord` | **37,406** | 화음 밖 짧은 약한 후보 38개 선제 제외; 최종 MIDI는 대상 곡에서 변화 |
 
-새 결과는 기준선보다 음이 많다. 중요한 파트 보존을 우선해 전 악기를 후보로 넣은 결과이며, 음표 수 증가만으로 청감 품질 향상을 주장하지 않는다. `weak_off_chord`의 최종 변화는 7곡·36음이고 핵심 네 곡의 두 변형 MIDI는 동일하다. 원본 악기별 후보 49,961개 중 `soft_chord`의 채택 출처는 `piano_merged` 23,466, `organ` 3,587, `synth_strings` 1,989, `synth_lead` 4,258, `synth_pad` 692, `brass_section` 3,450개다. 동일 음이 여러 라벨에 있으면 출처 하나만 남으므로 이 수치는 원곡의 실제 악기 수나 악기별 정확도를 뜻하지 않는다.
+새 결과는 기준선보다 음이 많다. 중요한 파트 보존을 우선해 전 악기를 후보로 넣은 결과이며, 음표 수 증가만으로 청감 품질 향상을 주장하지 않는다. `weak_off_chord`의 최종 변화는 대상 곡·36음이고 대상 곡의 두 변형 MIDI는 동일하다. 원본 악기별 후보 49,961개 중 `soft_chord`의 채택 출처는 `piano_merged` 23,466, `organ` 3,587, `synth_strings` 1,989, `synth_lead` 4,258, `synth_pad` 692, `brass_section` 3,450개다. 동일 음이 여러 라벨에 있으면 출처 하나만 남으므로 이 수치는 원곡의 실제 악기 수나 악기별 정확도를 뜻하지 않는다.
 
-원본 `synth_lead`와 결과 MIDI의 음높이·시작 tick을 대조한 Alpha 표본에서, Big Void 54–72마디의 일치 타건은 기존 전체 병합 **680/770**에서 새 `soft_chord` **747/770**으로 늘었다. Europe 6–10마디는 기존·새 결과 모두 **27/27**, Antifreeze 2–9마디의 원본 organ/synth lead 타건은 **34/39 → 35/39**였다. 이는 리프 보존에 대한 정량 근거이며, 최종 화음의 청감 품질이나 실제 악기 판정 근거는 아니다.
+원본 `synth_lead`와 결과 MIDI의 음높이·시작 tick을 대조한 Alpha 표본에서, 예시 곡 54–72마디의 일치 타건은 기존 전체 병합 **680/770**에서 새 `soft_chord` **747/770**으로 늘었다. 예시 곡 6–10마디는 기존·새 결과 모두 **27/27**, 예시 곡 2–9마디의 원본 organ/synth lead 타건은 **34/39 → 35/39**였다. 이는 리프 보존에 대한 정량 근거이며, 최종 화음의 청감 품질이나 실제 악기 판정 근거는 아니다.
 
 | 재현 파일 | SHA-256 |
 | --- | --- |
@@ -46,4 +46,4 @@ Alpha 기준은 24곡×2종 모두 `complete`, MIDI 재읽기와 두 손 감사 
 | `piano_other_duration_priority_20261125.py` | `6e0bf1f74b6960eee86452f299105c8e184971015617bde11548eccde62fd3c5` |
 | `core_manifest.tsv` | `1f2dc9e5fc5c77fd5920cca983ac1131fad8b7dd9b2e020039bbb5fcaadc0536` |
 
-곡별 기존/새 음표 수와 출력 SHA-256은 `comparison.csv`, 악기별 출처·화음 추정·제거 건수·입력 해시는 각 곡 `remote/<folder>/<song>/status.json`에 있다. Beta 청감 UAT는 아직 수행하지 않았다. 특히 Big Void 리프, DAY6 화음, Benson Boone의 짧은 오채보, Antifreeze 도입부를 비교해야 한다. 운영 배포나 기존 MIDI 교체는 하지 않았으므로 롤백은 이전 파일을 선택하는 것으로 끝난다.
+곡별 기존/새 음표 수와 출력 SHA-256은 `comparison.csv`, 악기별 출처·화음 추정·제거 건수·입력 해시는 각 곡 `remote/<folder>/<song>/status.json`에 있다. Beta 청감 UAT는 아직 수행하지 않았다. 특히 예시 곡 리프, 예시 곡 화음, 예시 곡의 짧은 오채보, 예시 곡 도입부를 비교해야 한다. 운영 배포나 기존 MIDI 교체는 하지 않았으므로 롤백은 이전 파일을 선택하는 것으로 끝난다.

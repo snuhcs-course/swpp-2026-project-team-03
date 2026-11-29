@@ -202,7 +202,7 @@ def transcribe(song: str, source: Path, stem: Path, destination: Path,
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument('--song', required=True, choices=('L15', 'P03', 'P07'))
+    parser.add_argument('--song', required=True, help='Song ID with a matching input WAV')
     args = parser.parse_args()
     song = args.song
     source = ROOT / 'input' / f'{song}.wav'

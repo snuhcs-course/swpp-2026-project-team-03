@@ -1,40 +1,40 @@
-# 핵심 24곡: 반복 멜로디 보너스 교정
+# 핵심 대상 곡: 반복 멜로디 보너스 교정
 
 이 실험은 이전 `core_one_group_harmony_20261126`의 **짧은 간격의 동일 음높이 재타건** 보너스를, 곡의 다른 구간에 재등장하는 **여러 음의 멜로디 구절** 보너스로 교체한다. 이전 결과는 비교용으로 보존한다. 실험은 GPU05에서 수행했으며, 로컬에서는 생성된 MIDI의 복사·해시 검증만 했다.
 
 ## 입력·출력 계약
 
-- 입력: 핵심 24곡의 `/work/drum_sync_priority_20261125/transcription/<구분>/<ID>/raw.mid`, `aligned.mid`, `status.json`. `aligned.mid`는 드럼 기준 시각 보정과 Beat This! 박 정렬이 끝난 7악기 채보다. 기존 분리·채보·정렬은 재실행하지 않는다.
+- 입력: 핵심 대상 곡의 `/work/drum_sync_priority_20261125/transcription/<구분>/<ID>/raw.mid`, `aligned.mid`, `status.json`. `aligned.mid`는 드럼 기준 시각 보정과 Beat This! 박 정렬이 끝난 7악기 채보다. 기존 분리·채보·정렬은 재실행하지 않는다.
 - 공통 처리: acoustic/electric piano를 한 후보군으로 묶고, 기존 현재 마디±2마디 고립 단발음 필터, 악기별 중복·연속 타건 정리, 마디별 메인 후보 선택, 두 손 축약을 적용한다. 메인 점수는 곡 전체 발음 분량 + `0.35 × 해당 마디의 반복 멜로디 음표 비율`이다. organ·synth strings·synth lead·synth pad·brass section을 합쳐 총 6개 후보군이다.
 - 반복 멜로디: 한 악기군의 상성부·하성부에서 **5개 연속 타건의 음높이 순서와 타건 사이 박 간격**을 본다. 음높이 2종 이상, 구절 길이 최소 1박, 인접 타건 간격 최대 2박인 경우만 후보가 된다. 박 간격은 1/12박 단위로 비교한다. 곡에서 4박 이상 떨어진 다른 위치에 같은 구절이 재등장해야 인정한다. 서로 다른 악기 라벨에 나타나도 인정하며, 같은 시각에 중복 채보된 라벨만으로는 인정하지 않는다. 같은 음 하나의 빠른 재타건은 멜로디로 보지 않는다.
 - `exact_pitch`: 5개 음의 **절대 음높이**와 박 간격이 모두 같은 구절만 인정한다.
 - `transposed`: 5개 음의 **첫 음에 대한 상대 음정**과 박 간격이 같으면 조옮김된 구절도 인정한다.
 - 각 모드에서 메인 1종, 리듬 구조 일치 시 상위 1종 추가, 화음 prior·최대 2종, 화음 prior·최대 3종의 네 출력을 만든다. 추가 악기 선택·화음 조건은 이전 실험과 같다. 모든 출력은 단일 GM 0 트랙이며 두 손당 최대 5음·14반음 범위다.
-- GPU05 출력: `/work/core_melody_motif_20261126/<구분>/<ID>/<exact_pitch|transposed>/<변형>.mid`와 곡별 `status.json`. 로컬 [곡명별 MIDI](<C:/Users/USER/AndroidStudioProjects/rocky-core-melody-motif-20261126/곡명별 MIDI>)에는 2모드×4변형×24곡을 곡명으로 복사했다. ZIP은 만들지 않았다.
+- GPU05 출력: `/work/core_melody_motif_20261126/<구분>/<ID>/<exact_pitch|transposed>/<변형>.mid`와 곡별 `status.json`. 로컬 [곡명별 MIDI](<C:/Users/USER/AndroidStudioProjects/rocky-core-melody-motif-20261126/곡명별 MIDI>)에는 2모드×4변형×대상 곡을 곡명으로 복사했다. ZIP은 만들지 않았다.
 
 ## 재현
 
-`run.py`, `melody_motifs.py`, 이전 `bar_base.py`, `piano_other_duration_priority_20261125.py`, `core_manifest.tsv`를 ConfigMap `/experiment`에 마운트한다. `pods.yaml`의 세 CPU Pod가 1–8, 9–16, 17–24번 곡을 GPU05에서 병렬 처리한다. 첫 Pod 세트는 상태 JSON의 NumPy 정수형 키 오류로 실패했다. `melody_motifs.py`에서 키를 Python 정수로 변환한 뒤 `pods-v2.yaml`의 새 Pod 세 개가 모두 exit 0으로 완료됐다. 실패한 Pod는 그대로 두었고 기존 입력·운영 코드·기존 결과·DB를 변경하지 않았다.
+`run.py`, `melody_motifs.py`, 이전 `bar_base.py`, `piano_other_duration_priority_20261125.py`, `core_manifest.tsv`를 ConfigMap `/experiment`에 마운트한다. 실행 당시 Pod 설정의 세 CPU Pod가 manifest 구간번 곡을 GPU05에서 병렬 처리한다. 첫 Pod 세트는 상태 JSON의 NumPy 정수형 키 오류로 실패했다. `melody_motifs.py`에서 키를 Python 정수로 변환한 뒤 실행 당시 Pod 설정의 새 Pod 세 개가 모두 exit 0으로 완료됐다. 실패한 Pod는 그대로 두었고 기존 입력·운영 코드·기존 결과·DB를 변경하지 않았다.
 
 실행 입력 명단 SHA-256: `1F2DC9E5FC5C77FD5920CCA983AC1131FAD8B7DD9B2E020039BBB5FCAADC0536`.
 실행 코드 SHA-256: `run.py` `9EB6CE3A43A37863D0EB37CCBABF3BBE98A29C8231BFEBE99A5A6F18DC1A7227`; `melody_motifs.py` `E9AFF8CEAF3F01B0B2B05186E07804704D2C14CBEBEE2BB97B6ED21D85E5B5B4`.
 
-`python copy_named_outputs.py`는 24개 상태의 완료 여부와 192개 원격 복사본의 SHA-256을 대조한 뒤 곡명별 폴더를 만든다. 네 곡 비교 폴더에는 `python ../rocky-piano-synth-4song-comparison/append_melody_motif.py`로 20–27번을 추가한다.
+로컬 검증 절차는 상태의 완료 여부와 원격 복사본의 SHA-256을 대조한 뒤 곡명별 폴더를 만든다. 대상 곡 비교 폴더에는 `python ../rocky-piano-synth-dataset-comparison/append_melody_motif.py`로 20–27번을 추가한다.
 
 ## Alpha 확인 결과
 
-GPU05의 v2 Pod 세 개가 성공했고, 24곡 상태 파일과 192개 MIDI가 있다. 각 MIDI는 GPU05에서 저장 직후 재읽어 두 손당 최대 5음·14반음, 전체 최대 10음, 동일 음높이 중복 발음을 감사했다. 모든 MIDI의 로컬 복사본 SHA-256이 `status.json`과 일치했고, 전체 최대 동시 발음은 10음이었다.
+GPU05의 v2 Pod 세 개가 성공했고, 대상 곡 상태 파일과 결과 MIDI가 있다. 각 MIDI는 GPU05에서 저장 직후 재읽어 두 손당 최대 5음·14반음, 전체 최대 10음, 동일 음높이 중복 발음을 감사했다. 모든 MIDI의 로컬 복사본 SHA-256이 `status.json`과 일치했고, 전체 최대 동시 발음은 10음이었다.
 
 | 기준 | 반복 구절로 표시한 음표 | 기존 결과 대비 메인 악기 변경 | 메인 1종 최종 음표 | 리듬 일치 상위 1종 | 화음 prior 최대 2종 | 화음 prior 최대 3종 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 이전 동일 음 재타건 기준 | — | — | 29,221 | 29,993 | 29,988 | 30,006 |
-| 음높이·리듬 일치 | 7,872 | 9곡·85마디 | 28,644 | 29,413 | 29,399 | 29,419 |
-| 조옮김 허용·리듬 일치 | 9,798 | 10곡·80마디 | 28,795 | 29,560 | 29,546 | 29,566 |
+| 음높이·리듬 일치 | 7,872 | 대상 곡·85마디 | 28,644 | 29,413 | 29,399 | 29,419 |
+| 조옮김 허용·리듬 일치 | 9,798 | 대상 곡·80마디 | 28,795 | 29,560 | 29,546 | 29,566 |
 
-두 새 기준 사이에서는 6곡·19마디의 메인 악기 선택이 달랐다. 음표 수나 반복 구절 표시 수는 청감 품질을 뜻하지 않는다.
+두 새 기준 사이에서는 대상 곡·19마디의 메인 악기 선택이 달랐다. 음표 수나 반복 구절 표시 수는 청감 품질을 뜻하지 않는다.
 
 ## Beta UAT와 롤백
 
-Beta는 네 곡과 나머지 핵심곡에서 반복 주제의 보존, 악기 전환, 14반음 손 범위의 실제 연주 난이도, 화음 충돌과 드럼 박 정합을 원곡과 함께 청취 비교해야 한다. 특히 조옮김 허용은 흔한 5음 패턴을 다른 멜로디와 혼동할 수 있고, 상·하성부만 추적하므로 내성 멜로디를 놓칠 수 있다. 이 실험은 사용자 청취 평가 전의 alpha 결과다.
+Beta는 대상 곡과 나머지 핵심곡에서 반복 주제의 보존, 악기 전환, 14반음 손 범위의 실제 연주 난이도, 화음 충돌과 드럼 박 정합을 원곡과 함께 청취 비교해야 한다. 특히 조옮김 허용은 흔한 5음 패턴을 다른 멜로디와 혼동할 수 있고, 상·하성부만 추적하므로 내성 멜로디를 놓칠 수 있다. 이 실험은 사용자 청취 평가 전의 alpha 결과다.
 
 롤백은 새 MIDI를 선택하지 않고 기존 `core_one_group_harmony_20261126` 결과를 사용하는 것이다. 이전 출력은 수정하지 않았다. 새 경로와 Pod/ConfigMap을 삭제하려면 별도의 영향 범위 확인이 필요하다.

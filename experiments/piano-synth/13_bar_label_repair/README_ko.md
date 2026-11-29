@@ -1,10 +1,10 @@
-# 핵심 24곡: 악기 라벨을 마디별로 판단한 뒤 R 재실행
+# 핵심 대상 곡: 악기 라벨을 마디별로 판단한 뒤 R 재실행
 
 ## 문제와 입력·출력 계약
 
 이전 실험 3은 낮은 분량의 악기가 높은 분량의 악기와 같은 멜로디를 연주한 근거가 한 번만 발견돼도 **그 낮은 라벨 전체**를 바꿨다. 실제로는 같은 원본 라벨도 마디마다 피아노·신스·원래 악기로 다르게 해석될 수 있으므로, 이번에는 **각 마디를 별도로 판단**한다.
 
-입력은 GPU05의 드럼 기준 음 시각 보정·Beat This! 박 정렬을 마친 `/work/drum_sync_priority_20261125/transcription/<구분>/<ID>/{raw.mid,aligned.mid,status.json}`과 `/work/core_riff_continuity_20261126/<구분>/<ID>/{R.mid,status.json}`이다. 핵심 24곡만 처리하고 분리·MuScriptor·박 정렬은 재실행하지 않았다. 기존 R의 acoustic/electric piano 묶음과 고립 단발음 필터를 먼저 적용하며, R 음표 이벤트 재구성 결과가 저장된 R MIDI와 같은지 곡마다 확인한다.
+입력은 GPU05의 드럼 기준 음 시각 보정·Beat This! 박 정렬을 마친 `/work/drum_sync_priority_20261125/transcription/<구분>/<ID>/{raw.mid,aligned.mid,status.json}`과 `/work/core_riff_continuity_20261126/<구분>/<ID>/{R.mid,status.json}`이다. 핵심 대상 곡만 처리하고 분리·MuScriptor·박 정렬은 재실행하지 않았다. 기존 R의 acoustic/electric piano 묶음과 고립 단발음 필터를 먼저 적용하며, R 음표 이벤트 재구성 결과가 저장된 R MIDI와 같은지 곡마다 확인한다.
 
 ## 마디별 판정 규칙
 
@@ -13,26 +13,26 @@
 3. 해당 마디의 낮은 라벨 음표 중 최소 60%가 R 메인 파트에서 추정한 마디 화음 후보에 속해야 한다. 대상이 여럿이고 반복 구절·화음 증거가 비슷하면 재지정하지 않는다.
 4. 통과한 **마디에서 시작하는 음표만** 선택된 높은 라벨로 바꾼다. 이미 시작해 마디 경계를 넘는 지속음은 원래 시작 마디의 판단을 따른다. 근거가 없는 마디는 원래 낮은 라벨을 유지한다. 곡 전체의 `raw.mid` 발음 분량은 바꾸지 않고, R의 기존 전역 분량·전환 벌점·지역 리프·반복 멜로디·리프 재타건 보존 로직을 새 라벨 MIDI에 다시 적용한다.
 
-GPU05 출력은 새 경로 `/work/core_bar_label_repair_20261127/<구분>/<ID>/bar_label_then_R.mid`와 `status.json`이다. 상태에는 입력·R·출력 SHA-256, 낮은 라벨의 **마디별 유지·재지정 이유**, 대상 후보의 공유 구절 지지 타건 수·화음 적합률, R 재실행의 메인 선택을 기록한다. 로컬 [곡명별 MIDI](<C:/Users/USER/AndroidStudioProjects/rocky-core-bar-label-repair-20261127/곡명별 MIDI>)에 곡명으로 24개를 복사했고, 핵심 네 곡 비교 폴더에는 **36번**으로 추가했다. ZIP은 만들지 않았다.
+GPU05 출력은 새 경로 `/work/core_bar_label_repair_20261127/<구분>/<ID>/bar_label_then_R.mid`와 `status.json`이다. 상태에는 입력·R·출력 SHA-256, 낮은 라벨의 **마디별 유지·재지정 이유**, 대상 후보의 공유 구절 지지 타건 수·화음 적합률, R 재실행의 메인 선택을 기록한다. 로컬 [곡명별 MIDI](<C:/Users/USER/AndroidStudioProjects/rocky-core-bar-label-repair-20261127/곡명별 MIDI>)에 곡명으로 24개를 복사했고, 대상 곡 비교 폴더에는 **36번**으로 추가했다. ZIP은 만들지 않았다.
 
 ## 재현·Alpha 확인
 
-`run.py`, 기존 `onset_base.py`, `riff_base.py`, `core_base.py`, `bar_base.py`, `melody_motifs.py`, `piano_other_duration_priority_20261125.py`, `core_manifest.tsv`를 ConfigMap `/experiment`에 마운트한다. `pods.yaml`의 GPU05(ferrari) CPU Pod 세 개가 1–8, 9–16, 17–24번 곡을 처리했다. 새 코드 SHA-256은 `BDC0A73A29C0EE5342614D46A46A8C400563916EE4FFA6355E19A53D34FBCF22`, 핵심 명단 SHA-256은 `1F2DC9E5FC5C77FD5920CCA983AC1131FAD8B7DD9B2E020039BBB5FCAADC0536`이다. `python copy_named_outputs.py`와 `python ../rocky-piano-synth-4song-comparison/append_bar_label_repair.py`로 로컬 복사본의 해시를 다시 확인할 수 있다.
+`run.py`, 기존 `onset_base.py`, `riff_base.py`, `core_base.py`, `bar_base.py`, `melody_motifs.py`, `piano_other_duration_priority_20261125.py`, `core_manifest.tsv`를 ConfigMap `/experiment`에 마운트한다. 실행 당시 Pod 설정의 GPU05(ferrari) CPU Pod 세 개가 manifest 구간번 곡을 처리했다. 새 코드 SHA-256은 `BDC0A73A29C0EE5342614D46A46A8C400563916EE4FFA6355E19A53D34FBCF22`, 핵심 명단 SHA-256은 `1F2DC9E5FC5C77FD5920CCA983AC1131FAD8B7DD9B2E020039BBB5FCAADC0536`이다. 로컬 검증 절차와 `python ../rocky-piano-synth-dataset-comparison/append_bar_label_repair.py`로 로컬 복사본의 해시를 다시 확인할 수 있다.
 
-Pod 세 개가 모두 exit 0으로 완료됐고, 24곡 상태가 모두 `complete`였다. 24개 MIDI를 저장 직후 재읽어 동일 음높이 중복 발음과 지속음 포함 두 손당 최대 5음·14반음, 전체 최대 10음 제약을 감사했다. 원격 상태와 로컬 24개 MIDI의 SHA-256이 모두 일치한다.
+Pod 세 개가 모두 exit 0으로 완료됐고, 대상 곡 상태가 모두 `complete`였다. 결과 MIDI를 저장 직후 재읽어 동일 음높이 중복 발음과 지속음 포함 두 손당 최대 5음·14반음, 전체 최대 10음 제약을 감사했다. 원격 상태와 로컬 결과 MIDI의 SHA-256이 모두 일치한다.
 
-| 결과 | 24곡 최종 음표 | R과 다른 곡 |
+| 결과 | 대상 곡 최종 음표 | R과 다른 곡 |
 | --- | ---: | ---: |
 | 기존 R | 30,638 | — |
 | 이전 곡 전체 라벨 병합 후 R | 30,748 | 7 |
 | **새 마디별 라벨 판단 후 R** | **30,695** | **5** |
 
-새 규칙은 6곡에서 19마디·291개 음표의 라벨을 재지정했고, R 메인 악기 선택은 합계 5마디에서 달라졌다. **같은 원본 라벨을 마디별로 다르게 판단한 실제 사례**가 있다. L15의 `brass_section`은 2마디가 `synth_strings`, 1마디가 `synth_pad`로 옮겨졌고 17마디는 유지됐다. SPYAIR의 `piano_merged`는 2마디가 `organ`, 4마디가 `synth_lead`로 옮겨졌고 1마디는 유지됐다. 이는 목표한 판단 형태가 구현됐다는 증거이며 실제 원악기의 정답이라는 증거는 아니다.
+새 규칙은 대상 곡에서 19마디·291개 음표의 라벨을 재지정했고, R 메인 악기 선택은 합계 5마디에서 달라졌다. **같은 원본 라벨을 마디별로 다르게 판단한 실제 사례**가 있다. 일부 입력의 `brass_section`은 2마디가 `synth_strings`, 1마디가 `synth_pad`로 옮겨졌고 17마디는 유지됐다. 예시 곡의 `piano_merged`는 2마디가 `organ`, 4마디가 `synth_lead`로 옮겨졌고 1마디는 유지됐다. 이는 목표한 판단 형태가 구현됐다는 증거이며 실제 원악기의 정답이라는 증거는 아니다.
 
-핵심 네 곡에서는 DAY6 — 예뻤어의 **35마디 `brass_section→piano_merged`**만 재지정됐다. 나머지 세 곡은 R과 MIDI 해시까지 동일하다. DAY6 출력은 1,583음으로 R의 1,576음과 다르며, 이전 곡 전체 라벨 병합 결과 1,618음보다 변경 범위가 작다.
+대상 곡에서는 예시 곡의 **35마디 `brass_section→piano_merged`**만 재지정됐다. 나머지 대상 곡은 R과 MIDI 해시까지 동일하다. 예시 곡 출력은 1,583음으로 R의 1,576음과 다르며, 이전 곡 전체 라벨 병합 결과 1,618음보다 변경 범위가 작다.
 
 ## Beta UAT와 롤백
 
-네 곡 비교 폴더에서 R(32번), 이전 실험 3(35번), 새 마디별 결과(36번)를 같은 구간으로 듣는다. 특히 DAY6 35마디, 그리고 L15·SPYAIR의 서로 다른 대상 라벨 선택을 원곡·악보와 대조해야 한다. 5음 구절이 없는 실제 오분류는 유지되는 **거짓 음성**, 우연한 공유 구절은 잘못 재지정되는 **거짓 양성**이 될 수 있다. 화음 prior는 코드 텐션·경과음에 보수적이다. 손 범위 감사만으로 빠른 연주 난이도나 청감 품질은 보장되지 않는다.
+대상 곡 비교 폴더에서 R(32번), 이전 실험 3(35번), 새 마디별 결과(36번)를 같은 구간으로 듣는다. 특히 예시 곡 35마디, 그리고 입력 곡·예시 곡의 서로 다른 대상 라벨 선택을 원곡·악보와 대조해야 한다. 5음 구절이 없는 실제 오분류는 유지되는 **거짓 음성**, 우연한 공유 구절은 잘못 재지정되는 **거짓 양성**이 될 수 있다. 화음 prior는 코드 텐션·경과음에 보수적이다. 손 범위 감사만으로 빠른 연주 난이도나 청감 품질은 보장되지 않는다.
 
 청감이 나쁘면 기존 `core_riff_continuity_20261126`의 R MIDI 또는 이전 실험 3 결과를 선택한다. 기존 R·실험 3·운영 Pod·DB는 변경하지 않았다. 새 PVC 결과나 Pod/ConfigMap을 정리할 때는 영향 범위를 별도로 확인한다.

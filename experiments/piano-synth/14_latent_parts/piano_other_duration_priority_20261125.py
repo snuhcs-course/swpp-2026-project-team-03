@@ -1,4 +1,4 @@
-"""Reduce the 70 existing piano+other transcriptions on gpu05, preserving dominant parts.
+"""Reduce the existing piano+other transcriptions on gpu05, preserving dominant parts.
 
 No model or audio processing occurs. Read raw.mid for whole-song instrument coverage,
 and aligned.mid for notes. Write only to a new experiment directory on rocky-work.
@@ -392,14 +392,14 @@ def main() -> None:
     args = parser.parse_args()
     with (ROOT / 'manifest.tsv').open(newline='', encoding='utf-8') as f:
         songs = list(csv.reader(f, delimiter='\t'))
-    if len(songs) != 70 or not (1 <= args.start <= args.end <= 70):
-        raise ValueError('Expected 70 songs and a valid inclusive range')
+    if not songs or not (1 <= args.start <= args.end <= len(songs)):
+        raise ValueError('Expected a nonempty manifest and valid inclusive range')
     records = []
     for index in range(args.start, args.end + 1):
         folder, song_id, _ = songs[index - 1]
         record = run_song(index, folder, song_id)
         records.append(record)
-        print(f"{index}/70 {folder}/{song_id}: {record['status']}", flush=True)
+        print(f"{index} {folder}/{song_id}: {record['status']}", flush=True)
     summary = {'range': [args.start, args.end], 'songs': len(records),
                'ok': sum(r['status'] == 'ok' for r in records),
                'failed': sum(r['status'] != 'ok' for r in records),

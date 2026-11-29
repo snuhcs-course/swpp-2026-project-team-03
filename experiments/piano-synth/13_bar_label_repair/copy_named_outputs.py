@@ -1,4 +1,4 @@
-"""Verify 24 GPU05 results and copy them under recognizable song names."""
+"""Verify GPU05 results and copy them under recognizable song names."""
 
 from __future__ import annotations
 
@@ -25,8 +25,8 @@ def sha256(path: Path) -> str:
 def main() -> None:
     with MANIFEST.open(encoding='utf-8-sig', newline='') as stream:
         songs = list(csv.reader(stream, delimiter='\t'))
-    if len(songs) != 24 or len({row[2] for row in songs}) != 24:
-        raise ValueError('Expected 24 unique core song titles')
+    if not songs or len({row[2] for row in songs}) != len(songs):
+        raise ValueError('Expected unique core song titles')
     records = []
     for folder, song, title in songs:
         status = json.loads((SOURCE / folder / song / 'status.json').read_text(encoding='utf-8'))
@@ -53,7 +53,7 @@ def main() -> None:
         writer.writerow(('display_title', 'midi_path', 'sha256', 'notes',
                          'mapped_bars', 'main_bars_changed_vs_R'))
         writer.writerows(records)
-    print(f'24 verified named MIDI copies')
+    print(f'verified named MIDI copies')
 
 
 if __name__ == '__main__':

@@ -1,4 +1,4 @@
-"""Transcribe 70 sample-aligned piano+other stems on gpu05 without ROCKY.
+"""Transcribe sample-aligned piano+other stems on gpu05 without ROCKY.
 
 Inputs live on the rocky-work PVC. Outputs are isolated under OUT. This is a
 development experiment, not a deployment or an independent model evaluation.
@@ -83,9 +83,9 @@ def ensure_labels(path: Path) -> None:
 def load_items() -> list[tuple[str, str, str]]:
     with (ROOT / 'manifest.tsv').open(newline='', encoding='utf-8') as f:
         items = [tuple(row) for row in csv.reader(f, delimiter='\t')]
-    if len(items) != 70 or any(len(row) != 3 for row in items):
-        raise ValueError(f'Expected 70 three-column manifest rows, got {len(items)}')
-    if len({(folder, file_id) for folder, file_id, _ in items}) != 70:
+    if not items or any(len(row) != 3 for row in items):
+        raise ValueError(f'Expected nonempty three-column manifest rows, got {len(items)}')
+    if len({(folder, file_id) for folder, file_id, _ in items}) != len(items):
         raise ValueError('Duplicate input IDs')
     for folder, file_id, ext in items:
         if folder not in {'synth', 'synth_piano', 'piano'} or not file_id or '/' in file_id:
@@ -140,13 +140,15 @@ def combine_wavs(folder: str, file_id: str) -> tuple[Path, dict]:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument('--limit', type=int, default=70)
+    p.add_argument('--limit', type=int)
     p.add_argument('--start', type=int, default=1)
-    p.add_argument('--end', type=int, default=70)
+    p.add_argument('--end', type=int)
     args = p.parse_args()
-    if not 1 <= args.start <= args.end <= 70:
-        p.error('Require 1 <= --start <= --end <= 70')
-    items = load_items()[args.start - 1:args.end][:args.limit]
+    all_items = load_items()
+    args.end = args.end or len(all_items)
+    if not 1 <= args.start <= args.end <= len(all_items):
+        p.error('Require a valid inclusive range within the manifest')
+    items = all_items[args.start - 1:args.end][:args.limit]
     OUT.mkdir(parents=True, exist_ok=True)
     atomic_json(OUT / f'experiment_{args.start}_{args.end}.json', {
         'input': 'Sample-aligned sums of Iteration 4 piano and other WAV stems; original audio for Beat This',
@@ -161,7 +163,6 @@ def main() -> None:
         'pipeline_gate_sha256': sha256(PIPELINE / 'rule_gates.py'),
         'beat_align_sha256': sha256(BEAT_ALIGN / 'align.py'),
         'transcription_helper_sha256': sha256(PIPELINE / 'transcribe_with_progress.py'),
-        'total_manifest_songs': 70,
     })
     from muscriptor.transcription_model import TranscriptionModel
     from muscriptor.utils.midi import ExportOptions

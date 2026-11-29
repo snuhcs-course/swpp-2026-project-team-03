@@ -1,4 +1,4 @@
-"""GPU05 core 24-song experiment: continuity and riff-aware main selection."""
+"""GPU05 core experiment: continuity and riff-aware main selection."""
 
 from __future__ import annotations
 
@@ -448,19 +448,19 @@ def main() -> None:
     args = parser.parse_args()
     with MANIFEST.open(encoding='utf-8-sig', newline='') as stream:
         manifest = list(csv.reader(stream, delimiter='\t'))
-    if len(manifest) != 24 or not (1 <= args.start <= args.end <= 24):
-        raise ValueError('Expected 24-song manifest and range 1..24')
+    if not manifest or not (1 <= args.start <= args.end <= len(manifest)):
+        raise ValueError('Expected a nonempty manifest and valid range')
     failed = 0
     for index in range(args.start, args.end + 1):
         folder, song, title = manifest[index - 1]
         status_path = OUT / folder / song / 'status.json'
         if (not args.force and status_path.is_file()
                 and json.loads(status_path.read_text(encoding='utf-8')).get('status') == 'complete'):
-            print(f'{index}/24 already complete', flush=True)
+            print(f'{index} already complete', flush=True)
             continue
         record = process(index, folder, song, title)
         failed += record['status'] != 'complete'
-        print(f"{index}/24 {folder}/{song}: {record['status']}", flush=True)
+        print(f"{index} {folder}/{song}: {record['status']}", flush=True)
     if failed:
         raise SystemExit(1)
 

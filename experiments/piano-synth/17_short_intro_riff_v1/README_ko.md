@@ -1,10 +1,10 @@
-# 짧은 도입 리프 복원 실험 (핵심 24곡)
+# 짧은 도입 리프 복원 실험 (핵심 대상 곡)
 
 ## 목적과 입력
 
-기존 R은 4마디 미만의 도입 리프를 후보에서 제외한다. Europe 6–8마디의 반복 신스 선율과 Antifreeze 초반의 오르간·신스 리드 분할 채보를 대상으로, 기존 R의 다른 구간을 최대한 유지하면서 후보 허용 범위만 확장한다. 마디 번호는 MIDI 처리 상태의 1 기반 번호다.
+기존 R은 4마디 미만의 도입 리프를 후보에서 제외한다. 예시 곡 6–8마디의 반복 신스 선율과 예시 곡 초반의 오르간·신스 리드 분할 채보를 대상으로, 기존 R의 다른 구간을 최대한 유지하면서 후보 허용 범위만 확장한다. 마디 번호는 MIDI 처리 상태의 1 기반 번호다.
 
-입력은 GPU05 `/work/drum_sync_priority_20261125/transcription/<folder>/<song>/{raw.mid,aligned.mid,status.json}`의 기존 드럼 기준 보정·Beat This! 정렬 결과와 `/work/core_one_group_harmony_20261126/<folder>/<song>/`의 비교 기준이다. MuScriptor, stem 분리, 드럼 보정 및 박 정렬은 재실행하지 않는다. 핵심 24곡 명단은 `core_manifest.tsv`에 고정한다.
+입력은 GPU05 `/work/drum_sync_priority_20261125/transcription/<folder>/<song>/{raw.mid,aligned.mid,status.json}`의 기존 드럼 기준 보정·Beat This! 정렬 결과와 `/work/core_one_group_harmony_20261126/<folder>/<song>/`의 비교 기준이다. MuScriptor, stem 분리, 드럼 보정 및 박 정렬은 재실행하지 않는다. 핵심 대상 곡 명단은 `core_manifest.tsv`에 고정한다.
 
 ## 변경 규칙
 
@@ -14,8 +14,8 @@
 
 ## 출력·검증·롤백
 
-`run_r.py --start 1 --end 24`는 GPU05의 새 `/work/core_short_intro_riff_20261129/<folder>/<song>/R.mid`와 `status.json`만 쓴다. 상태에는 기존/새 리프 후보, 도입 후보 근거, 마디별 메인, 입력·출력 SHA-256과 두 손 검증 결과를 남긴다. 출력은 GM program 0 한 트랙이다. 기존 결과·운영 코드·DB를 변경하지 않는다.
+`run_r.py --start 1 --end <마지막-인덱스>`는 GPU05의 새 `/work/core_short_intro_riff_20261129/<folder>/<song>/R.mid`와 `status.json`만 쓴다. 상태에는 기존/새 리프 후보, 도입 후보 근거, 마디별 메인, 입력·출력 SHA-256과 두 손 검증 결과를 남긴다. 출력은 GM program 0 한 트랙이다. 기존 결과·운영 코드·DB를 변경하지 않는다.
 
-Alpha 검증은 24곡 완료 여부, Europe·Antifreeze 도입 후보와 메인 변화, 기존 R 대비 전곡 변경 마디, MIDI 해시와 두 손 감사로 한다. Beta UAT는 두 곡 도입부의 원곡·이전 R·새 R 청감 비교와 다른 22곡의 불필요한 전환 여부를 확인한다. 청감이 악화되면 새 출력 대신 기존 `core_riff_boundary_unified_20261127`의 R MIDI를 사용한다. ZIP은 만들지 않는다.
+Alpha 검증은 대상 곡 완료 여부, 예시 곡들 도입 후보와 메인 변화, 기존 R 대비 전곡 변경 마디, MIDI 해시와 두 손 감사로 한다. Beta UAT는 대상 곡 도입부의 원곡·이전 R·새 R 청감 비교와 다른 대상 곡의 불필요한 전환 여부를 확인한다. 청감이 악화되면 새 출력 대신 기존 `core_riff_boundary_unified_20261127`의 R MIDI를 사용한다. ZIP은 만들지 않는다.
 
-실행 결과: 24곡이 완료됐다. Europe 6–10마디는 `piano_merged → synth_lead`, Antifreeze 2–8마디는 비피아노 라벨로 변경됐다. 그러나 SPYAIR 1–2마디의 기존 `synth_lead`가 `piano_merged`로 바뀌는 회귀가 확인됐다. 원인은 도입 예외가 피아노 라벨까지 새 후보로 허용한 것이다. 이 초기 시도는 최종 선택에서 제외하고 [18단계 수정본](../18_short_intro_riff_v2/README_ko.md)을 사용한다. Beta 청감 UAT는 완료되지 않았다.
+실행 결과: 대상 곡이 완료됐다. 예시 곡 6–10마디는 `piano_merged → synth_lead`, 예시 곡 2–8마디는 비피아노 라벨로 변경됐다. 그러나 예시 곡 1–2마디의 기존 `synth_lead`가 `piano_merged`로 바뀌는 회귀가 확인됐다. 원인은 도입 예외가 피아노 라벨까지 새 후보로 허용한 것이다. 이 초기 시도는 최종 선택에서 제외하고 [18단계 수정본](../18_short_intro_riff_v2/README_ko.md)을 사용한다. Beta 청감 UAT는 완료되지 않았다.

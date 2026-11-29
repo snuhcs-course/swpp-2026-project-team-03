@@ -24,10 +24,12 @@ VARIANTS = ('global_repeat', 'global_local_repeat')
 
 
 def source_for(index: int, manifest: list[list[str]]) -> tuple[str, str]:
-    if index <= 70:
+    if index <= len(manifest):
         folder, song, _ = manifest[index - 1]
         return folder, song
-    return 'live', {71: 'L15', 72: 'P03', 73: 'P07'}[index]
+    live_dir = SOURCE / 'live'
+    live_ids = sorted(path.name for path in live_dir.iterdir() if path.is_dir()) if live_dir.is_dir() else []
+    return 'live', live_ids[index - len(manifest) - 1]
 
 
 def clean_by_program(aligned: pretty_midi.PrettyMIDI, coverage: dict[int, float]) -> tuple[list[base.Tagged], dict]:
@@ -169,18 +171,20 @@ def main() -> None:
     args = parser.parse_args()
     with MANIFEST.open(encoding='utf-8', newline='') as stream:
         manifest = list(csv.reader(stream, delimiter='\t'))
-    if len(manifest) != 70 or not (1 <= args.start <= args.end <= 73):
-        raise ValueError('Expected 70-song manifest and range 1..73')
+    live_dir = SOURCE / 'live'
+    live_ids = [path for path in live_dir.iterdir() if path.is_dir()] if live_dir.is_dir() else []
+    if not manifest or not (1 <= args.start <= args.end <= len(manifest) + len(live_ids)):
+        raise ValueError('Expected a nonempty manifest and valid range')
     failed = 0
     for index in range(args.start, args.end + 1):
         folder, song = source_for(index, manifest)
         status_path = OUT / folder / song / 'status.json'
         if status_path.is_file() and json.loads(status_path.read_text(encoding='utf-8')).get('status') == 'complete':
-            print(f'{index}/73 {folder}/{song}: already complete', flush=True)
+            print(f'{index} {folder}/{song}: already complete', flush=True)
             continue
         record = process(index, manifest)
         failed += record['status'] != 'complete'
-        print(f"{index}/73 {folder}/{song}: {record['status']} "
+        print(f"{index} {folder}/{song}: {record['status']} "
               f"changed_bars={record.get('bars_changed_by_local', 0)}", flush=True)
     if failed:
         raise SystemExit(1)

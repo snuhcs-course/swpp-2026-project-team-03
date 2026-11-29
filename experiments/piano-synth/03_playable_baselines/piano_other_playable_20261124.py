@@ -1,4 +1,4 @@
-"""Two one-player keyboard reductions of the 70 beat-aligned piano+other MIDIs.
+"""Two one-player keyboard reductions of the beat-aligned piano+other MIDIs.
 
 Execute on the gpu05/ferrari Kubernetes node. No audio transcription or model
 inference is performed here. Source MIDIs are read only.
@@ -153,8 +153,8 @@ def main() -> None:
     args = parser.parse_args()
     with (ROOT / 'manifest.tsv').open(newline='', encoding='utf-8') as f:
         songs = list(csv.reader(f, delimiter='\t'))
-    if len(songs) != 70 or not (1 <= args.start <= args.end <= 70):
-        raise ValueError('Expected 70 songs and valid inclusive range')
+    if not songs or not (1 <= args.start <= args.end <= len(songs)):
+        raise ValueError('Expected a nonempty manifest and valid inclusive range')
     indexes = ([int(x) for x in args.only.split(',')]
                if args.only else list(range(args.start, args.end + 1)))
     if not indexes or any(x < args.start or x > args.end for x in indexes) or len(set(indexes)) != len(indexes):
@@ -203,7 +203,7 @@ def main() -> None:
                           traceback=traceback.format_exc())
         atomic_json(target / 'status.json', record)
         run['songs'].append(record)
-        print(f"{index}/70 {folder}/{song_id}: {record['status']}", flush=True)
+        print(f"{index} {folder}/{song_id}: {record['status']}", flush=True)
     run['ok'] = sum(s['status'] == 'ok' for s in run['songs'])
     run['failed'] = len(run['songs']) - run['ok']
     suffix = '_retry' if args.only else ''

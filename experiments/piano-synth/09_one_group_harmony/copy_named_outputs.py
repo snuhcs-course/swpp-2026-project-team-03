@@ -1,4 +1,4 @@
-"""Copy all 24 verified experiment MIDIs into readable local song-name folders."""
+"""Copy verified experiment MIDIs into readable local song-name folders."""
 
 from __future__ import annotations
 
@@ -32,8 +32,8 @@ def main() -> None:
     with CORE_INDEX.open(encoding='utf-8-sig', newline='') as stream:
         rows = list(csv.DictReader(stream))
     titles = {(row['source_folder'], row['song']): row['display_title'] for row in rows}
-    if len(titles) != 24 or len(set(titles.values())) != 24:
-        raise ValueError('Expected 24 unique core-song display names')
+    if not titles or len(set(titles.values())) != len(titles):
+        raise ValueError('Expected unique core-song display names')
     records = []
     for (folder, song), title in titles.items():
         status = json.loads((SOURCE / folder / song / 'status.json').read_text(encoding='utf-8'))
@@ -60,7 +60,7 @@ def main() -> None:
         writer = csv.writer(stream)
         writer.writerow(('display_title', 'variant', 'midi_path', 'sha256', 'notes'))
         writer.writerows(records)
-    print(f'24 songs x 4 variants = {len(records)} named MIDI copies; hashes verified')
+    print(f'dataset x 4 variants = {len(records)} named MIDI copies; hashes verified')
 
 
 if __name__ == '__main__':

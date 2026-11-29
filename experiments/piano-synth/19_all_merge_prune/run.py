@@ -151,17 +151,17 @@ def main() -> None:
     args = parser.parse_args()
     with MANIFEST.open(encoding='utf-8-sig', newline='') as stream:
         songs = list(csv.reader(stream, delimiter='\t'))
-    if len(songs) != 24 or not 1 <= args.start <= args.end <= 24:
-        raise ValueError('Expected 24 core songs and valid shard range')
+    if not songs or not 1 <= args.start <= args.end <= len(songs):
+        raise ValueError('Expected a nonempty core manifest and valid range')
     failed = 0
     for index in range(args.start, args.end + 1):
         folder, song, title = songs[index - 1]
         status_path = OUT / folder / song / 'status.json'
         if status_path.is_file() and json.loads(status_path.read_text(encoding='utf-8')).get('status') == 'complete':
-            print(f'{index}/24 {title}: already complete', flush=True)
+            print(f'{index} {title}: already complete', flush=True)
             continue
         result = process(index, folder, song, title)
-        print(f"{index}/24 {title}: {result['status']}", flush=True)
+        print(f"{index} {title}: {result['status']}", flush=True)
         failed += result['status'] != 'complete'
     if failed:
         raise SystemExit(f'{failed} song(s) failed')

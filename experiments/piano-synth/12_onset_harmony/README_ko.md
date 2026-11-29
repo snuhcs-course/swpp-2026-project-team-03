@@ -1,10 +1,10 @@
-# 핵심 24곡: 시작 박·화음 병합과 악기 라벨 재통합
+# 핵심 대상 곡: 시작 박·화음 병합과 악기 라벨 재통합
 
 ## 입력·출력 계약
 
-입력은 GPU05의 드럼 기준 시각 보정과 Beat This! 박 정렬을 마친 `/work/drum_sync_priority_20261125/transcription/<구분>/<ID>/{raw.mid,aligned.mid,status.json}` 및 앞선 `/work/core_riff_continuity_20261126/<구분>/<ID>/{R.mid,status.json}`이다. 핵심 24곡만 처리했다. 분리·MuScriptor·박 정렬을 다시 실행하지 않았다. 실행은 GPU05(ferrari)의 CPU Pod 3개에서 했다.
+입력은 GPU05의 드럼 기준 시각 보정과 Beat This! 박 정렬을 마친 `/work/drum_sync_priority_20261125/transcription/<구분>/<ID>/{raw.mid,aligned.mid,status.json}` 및 앞선 `/work/core_riff_continuity_20261126/<구분>/<ID>/{R.mid,status.json}`이다. 핵심 대상 곡만 처리했다. 분리·MuScriptor·박 정렬을 다시 실행하지 않았다. 실행은 GPU05(ferrari)의 CPU Pod 3개에서 했다.
 
-모든 변형에 기존 R의 acoustic/electric piano 묶음과 고립 단발음 필터를 적용한다. Beautiful Things에서는 이 규칙이 synth lead 5음·synth pad 3음을 제거했고, 다른 짧은 악기 파트 전체를 일괄 제거하지 않았다. R의 메인 선택을 재구성할 때 저장된 R MIDI 음표 이벤트와 완전히 일치하는지 곡마다 검증했다.
+모든 변형에 기존 R의 acoustic/electric piano 묶음과 고립 단발음 필터를 적용한다. 예시 곡에서는 이 규칙이 synth lead 5음·synth pad 3음을 제거했고, 다른 짧은 악기 파트 전체를 일괄 제거하지 않았다. R의 메인 선택을 재구성할 때 저장된 R MIDI 음표 이벤트와 완전히 일치하는지 곡마다 검증했다.
 
 | 변형 | 처리 |
 | --- | --- |
@@ -20,25 +20,25 @@ GPU05 출력은 새 경로 `/work/core_onset_harmony_20261127/<구분>/<ID>/`의
 
 ## 재현·검증
 
-`run.py`, 이전 `riff_base.py`, `core_base.py`, `bar_base.py`, `melody_motifs.py`, `piano_other_duration_priority_20261125.py`, `core_manifest.tsv`를 ConfigMap `/experiment`에 마운트하고 `pods.yaml`의 Pod 세 개가 1–8, 9–16, 17–24번 곡을 처리한다. 새 코드 SHA-256은 `B79105C0C00542A9D9A85BF6B55F3E6676A01589717B4274B502B6AAA4284F35`, 명단 SHA-256은 `1F2DC9E5FC5C77FD5920CCA983AC1131FAD8B7DD9B2E020039BBB5FCAADC0536`이다. 곡별 상태에는 입력·R·출력 해시, 짧은 음 필터, 화음 추정, 후보 수·허용·거절 이유, 우선순위 축약 및 라벨 병합 근거를 기록했다.
+`run.py`, 이전 `riff_base.py`, `core_base.py`, `bar_base.py`, `melody_motifs.py`, `piano_other_duration_priority_20261125.py`, `core_manifest.tsv`를 ConfigMap `/experiment`에 마운트하고 실행 당시 Pod 설정의 Pod 세 개가 manifest 구간번 곡을 처리한다. 새 코드 SHA-256은 `B79105C0C00542A9D9A85BF6B55F3E6676A01589717B4274B502B6AAA4284F35`, 명단 SHA-256은 `1F2DC9E5FC5C77FD5920CCA983AC1131FAD8B7DD9B2E020039BBB5FCAADC0536`이다. 곡별 상태에는 입력·R·출력 해시, 짧은 음 필터, 화음 추정, 후보 수·허용·거절 이유, 우선순위 축약 및 라벨 병합 근거를 기록했다.
 
-`python copy_named_outputs.py`는 상태와 72개 MIDI 해시를 검증해 곡명 파일을 만든다. `python ../rocky-piano-synth-4song-comparison/append_onset_harmony.py`는 네 곡 비교 폴더에 33–35번 결과를 추가한다.
+로컬 검증 절차는 상태와 결과 MIDI 해시를 검증해 곡명 파일을 만든다. `python ../rocky-piano-synth-dataset-comparison/append_onset_harmony.py`는 대상 곡 비교 폴더에 33–35번 결과를 추가한다.
 
 ## Alpha 결과
 
-GPU05 Pod 세 개가 모두 exit 0, 24곡 상태가 모두 `complete`였다. 72개 MIDI는 저장 직후 재읽기·동일 음높이 중복 발음·지속음 포함 두 손 감사를 통과했다. 최대 동시 발음은 10음이며 로컬 72개 복사본의 SHA-256이 상태와 모두 일치한다. 실험 1·2의 메인 음표는 축약 전후 합계 **29,839개 모두 보존**됐다.
+GPU05 Pod 세 개가 모두 exit 0, 대상 곡 상태가 모두 `complete`였다. 결과 MIDI는 저장 직후 재읽기·동일 음높이 중복 발음·지속음 포함 두 손 감사를 통과했다. 최대 동시 발음은 10음이며 로컬 72개 복사본의 SHA-256이 상태와 모두 일치한다. 실험 1·2의 메인 음표는 축약 전후 합계 **29,839개 모두 보존**됐다.
 
-| 변형 | 24곡 최종 음표 | R 대비 증가 | R과 다른 곡 | 비고 |
+| 변형 | 대상 곡 최종 음표 | R 대비 증가 | R과 다른 곡 | 비고 |
 | --- | ---: | ---: | ---: | --- |
 | 기존 R | 30,638 | — | — | 비교 기준 |
 | 실험 1: 시작 tick+화음 | 31,627 | +989 | 21 | 후보 11,408음 중 2,244음 화음 단계 허용 |
 | 실험 2: 화음만 | 32,333 | +1,695 | 21 | 후보 14,183음 중 3,124음 화음 단계 허용 |
-| 실험 3: 라벨 병합 후 R | 30,748 | +110 | 7 | 7곡에서 라벨 대응 9쌍 검출 |
+| 실험 3: 라벨 병합 후 R | 30,748 | +110 | 7 | 대상 곡에서 라벨 대응 9쌍 검출 |
 
-실험 1은 Big Void에서 R보다 7음 적다. R의 기존 추가 악기를 화음 prior가 거절했기 때문이며, 메인 음은 줄지 않았다. 실험 2는 24곡 중 21곡에서 R보다 음표가 많고 적은 곡은 없다. 실험 3은 네 곡 비교 대상 중 DAY6에서만 라벨 병합이 일어났고 나머지 세 곡의 MIDI는 R과 동일하다. 실험 3은 낮은 라벨의 **전체**를 높은 라벨로 재지정하므로, 하나의 공유 구절 밖의 실제 다른 소리까지 함께 묶일 위험이 있다.
+실험 1은 예시 곡에서 R보다 7음 적다. R의 기존 추가 악기를 화음 prior가 거절했기 때문이며, 메인 음은 줄지 않았다. 실험 2는 일부 대상 곡에서 R보다 음표가 많고 적은 곡은 없다. 실험 3은 대상 곡 비교 대상 중 예시 곡에서만 라벨 병합이 일어났고 나머지 대상 곡의 MIDI는 R과 동일하다. 실험 3은 낮은 라벨의 **전체**를 높은 라벨로 재지정하므로, 하나의 공유 구절 밖의 실제 다른 소리까지 함께 묶일 위험이 있다.
 
 ## Beta UAT와 롤백
 
-네 곡 비교 폴더에서 R(32번)과 실험 1·2·3(33–35번)을 같은 구간으로 청취 비교한다. 특히 실험 2는 메인 쉼표에 추가한 음이 실제 반주인지, 원곡의 코드 텐션·경과음을 화음 prior가 지나치게 거절하지 않았는지 확인해야 한다. 실험 3은 DAY6의 `synth_strings→synth_lead`, `brass_section→piano_merged` 대응을 원곡과 악보에서 검증해야 한다. 음표 수 증가는 청감 품질의 증거가 아니다.
+대상 곡 비교 폴더에서 R(32번)과 실험 1·2·3(33–35번)을 같은 구간으로 청취 비교한다. 특히 실험 2는 메인 쉼표에 추가한 음이 실제 반주인지, 원곡의 코드 텐션·경과음을 화음 prior가 지나치게 거절하지 않았는지 확인해야 한다. 실험 3은 예시 곡의 `synth_strings→synth_lead`, `brass_section→piano_merged` 대응을 원곡과 악보에서 검증해야 한다. 음표 수 증가는 청감 품질의 증거가 아니다.
 
 악화되면 기존 `core_riff_continuity_20261126`의 R MIDI를 사용한다. 기존 R·운영 Pod·DB는 변경하지 않았다. 새 결과나 Pod/ConfigMap을 삭제하려면 영향 범위를 별도로 확인한다.

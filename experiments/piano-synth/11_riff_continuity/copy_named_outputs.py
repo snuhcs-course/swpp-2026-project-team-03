@@ -1,4 +1,4 @@
-"""Verify v3 remote results and copy 24 songs into readable local directories."""
+"""Verify v3 remote results and copy dataset into readable local directories."""
 
 from __future__ import annotations
 
@@ -32,8 +32,8 @@ def sha256(path: Path) -> str:
 def main() -> None:
     with MANIFEST.open(encoding='utf-8-sig', newline='') as stream:
         songs = list(csv.reader(stream, delimiter='\t'))
-    if len(songs) != 24 or len({row[2] for row in songs}) != 24:
-        raise ValueError('Expected 24 unique core songs')
+    if not songs or len({row[2] for row in songs}) != len(songs):
+        raise ValueError('Expected unique core songs')
     records = []
     for folder, song, title in songs:
         status = json.loads((SOURCE / folder / song / 'status.json').read_text(encoding='utf-8'))
@@ -63,7 +63,7 @@ def main() -> None:
         writer.writerow(('display_title', 'variant', 'midi_path', 'sha256', 'notes',
                          'switches', 'one_bar_islands', 'bars_changed_vs_B0'))
         writer.writerows(records)
-    print(f'24 songs x 5 variants = {len(records)} verified MIDI copies')
+    print(f'dataset x 5 variants = {len(records)} verified MIDI copies')
 
 
 if __name__ == '__main__':

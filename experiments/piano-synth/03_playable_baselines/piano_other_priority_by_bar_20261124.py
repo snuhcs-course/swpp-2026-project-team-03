@@ -80,8 +80,8 @@ def main() -> None:
     args = parser.parse_args()
     with (ROOT / 'manifest.tsv').open(newline='', encoding='utf-8') as f:
         songs = list(csv.reader(f, delimiter='\t'))
-    if len(songs) != 70 or not (1 <= args.start <= args.end <= 70):
-        raise ValueError('Expected 70 songs and valid inclusive range')
+    if not songs or not (1 <= args.start <= args.end <= len(songs)):
+        raise ValueError('Expected a nonempty manifest and valid inclusive range')
     run = {'range': [args.start, args.end], 'merge_code_sha256': sha256(MERGE_CODE),
            'piano_playable_code_sha256': sha256(PLAYABLE_CODE), 'songs': []}
     for index in range(args.start, args.end + 1):
@@ -114,7 +114,7 @@ def main() -> None:
                           traceback=traceback.format_exc())
         atomic_json(OUT / folder / song_id / 'bar_priority_status.json', record)
         run['songs'].append(record)
-        print(f"{index}/70 {folder}/{song_id}: {record['status']}", flush=True)
+        print(f"{index} {folder}/{song_id}: {record['status']}", flush=True)
     run['ok'] = sum(r['status'] == 'ok' for r in run['songs'])
     run['failed'] = len(run['songs']) - run['ok']
     atomic_json(OUT / f'bar_summary_{args.start}_{args.end}.json', run)

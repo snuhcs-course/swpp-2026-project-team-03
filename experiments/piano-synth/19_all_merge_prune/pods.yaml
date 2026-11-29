@@ -1,3 +1,4 @@
+# Set shard bounds from the external manifest before applying this template.
 apiVersion: v1
 kind: Pod
 metadata:
@@ -18,7 +19,7 @@ spec:
     - name: run
       image: ghcr.io/astral-sh/uv:python3.13-bookworm-slim
       command: [/data/rocky-unified/.venv/bin/python]
-      args: [/experiment/run.py, --start, "1", --end, "8" ]
+      args: [/experiment/run.py, --start, "<START_INDEX>", --end, "<END_INDEX>" ]
       env: [{name: PYTHONDONTWRITEBYTECODE, value: "1"}, {name: OMP_NUM_THREADS, value: "2"}]
       resources:
         requests: {cpu: "0", memory: "0", ephemeral-storage: "0"}
@@ -48,7 +49,7 @@ spec:
     - name: run
       image: ghcr.io/astral-sh/uv:python3.13-bookworm-slim
       command: [/data/rocky-unified/.venv/bin/python]
-      args: [/experiment/run.py, --start, "9", --end, "16" ]
+      args: [/experiment/run.py, --start, "<START_INDEX>", --end, "<END_INDEX>" ]
       env: [{name: PYTHONDONTWRITEBYTECODE, value: "1"}, {name: OMP_NUM_THREADS, value: "2"}]
       resources:
         requests: {cpu: "0", memory: "0", ephemeral-storage: "0"}
@@ -78,7 +79,7 @@ spec:
     - name: run
       image: ghcr.io/astral-sh/uv:python3.13-bookworm-slim
       command: [/data/rocky-unified/.venv/bin/python]
-      args: [/experiment/run.py, --start, "17", --end, "24" ]
+      args: [/experiment/run.py, --start, "<START_INDEX>", --end, "<END_INDEX>" ]
       env: [{name: PYTHONDONTWRITEBYTECODE, value: "1"}, {name: OMP_NUM_THREADS, value: "2"}]
       resources:
         requests: {cpu: "0", memory: "0", ephemeral-storage: "0"}

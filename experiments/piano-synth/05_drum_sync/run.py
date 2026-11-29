@@ -18,9 +18,9 @@ import pretty_midi
 import soundfile as sf
 
 ROOT = Path('/work/drum_sync_priority_20261125')
-OLD70 = Path('/work/piano_other_muscriptor_20261124')
+OLD_DEV = Path('/work/piano_other_muscriptor_20261124')
 OLDLIVE = Path('/work/live_duration_priority_20261125/transcription/live')
-INPUT70 = Path('/work/piano_other_20261123')
+INPUT_DEV = Path('/work/piano_other_20261123')
 INPUTLIVE = Path('/work/live_duration_priority_20261125/input')
 PYTHON = Path('/data/rocky-unified/.venv/bin/python')
 SEPARATE = Path('/data/pipeline/separate_bs_roformer.py')
@@ -60,10 +60,11 @@ def transcribe_drums(wav: Path, raw: Path) -> None:
 
 
 def source_for(index: int, manifest: list[list[str]]) -> tuple[str, str, Path, Path]:
-    if index <= 70:
+    if index <= len(manifest):
         folder, song, ext = manifest[index - 1]
-        return folder, song, INPUT70 / 'inputs' / folder / (song + ext), OLD70 / folder / song
-    song = {71: 'L15', 72: 'P03', 73: 'P07'}[index]
+        return folder, song, INPUT_DEV / 'inputs' / folder / (song + ext), OLD_DEV / folder / song
+    live_ids = sorted(path.stem for path in INPUTLIVE.glob('*.wav'))
+    song = live_ids[index - len(manifest) - 1]
     return 'live', song, INPUTLIVE / (song + '.wav'), OLDLIVE / song
 
 
@@ -179,23 +180,24 @@ def main() -> None:
     parser.add_argument('--start', type=int, required=True)
     parser.add_argument('--end', type=int, required=True)
     args = parser.parse_args()
-    with (INPUT70 / 'manifest.tsv').open(encoding='utf-8', newline='') as stream:
+    with (INPUT_DEV / 'manifest.tsv').open(encoding='utf-8', newline='') as stream:
         manifest = list(csv.reader(stream, delimiter='\t'))
-    if len(manifest) != 70 or not (1 <= args.start <= args.end <= 73):
-        raise ValueError('Expected 70-song manifest and range 1..73')
+    live_ids = sorted(path.stem for path in INPUTLIVE.glob('*.wav'))
+    if not manifest or not (1 <= args.start <= args.end <= len(manifest) + len(live_ids)):
+        raise ValueError('Expected a nonempty manifest and valid range')
     for index in range(args.start, args.end + 1):
         folder, song, _, _ = source_for(index, manifest)
         status = ROOT / 'results' / folder / song / 'status.json'
         if status.is_file() and json.loads(status.read_text(encoding='utf-8')).get('status') == 'complete':
-            print(f'{index}/73 {folder}/{song}: already complete', flush=True)
+            print(f'{index} {folder}/{song}: already complete', flush=True)
             continue
         try:
             record = process(index, manifest)
-            print(f"{index}/73 {folder}/{song}: {record['status']} "
+            print(f"{index} {folder}/{song}: {record['status']} "
                   f"drum={record.get('drum_sync', {}).get('drum_notes', 0)} "
                   f"moved={record.get('drum_sync', {}).get('moved_notes', 0)}", flush=True)
         except Exception:
-            print(f'{index}/73 {folder}/{song}: fatal\n{traceback.format_exc()}', flush=True)
+            print(f'{index} {folder}/{song}: fatal\n{traceback.format_exc()}', flush=True)
 
 
 if __name__ == '__main__':

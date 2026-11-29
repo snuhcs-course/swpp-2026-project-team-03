@@ -1,4 +1,4 @@
-"""GPU05: connect short phrases across MuScriptor labels and arrange 24 core songs."""
+"""GPU05: connect short phrases across MuScriptor labels and arrange the core dataset."""
 from __future__ import annotations
 
 import argparse
@@ -307,16 +307,16 @@ def main():
     args=parser.parse_args()
     with MANIFEST.open(encoding='utf-8-sig',newline='') as stream:
         manifest=list(csv.reader(stream,delimiter='\t'))
-    if len(manifest)!=24 or not (1<=args.start<=args.end<=24):
-        raise ValueError('Expected 24-song manifest and range')
+    if not manifest or not (1 <= args.start <= args.end <= len(manifest)):
+        raise ValueError('Expected a nonempty manifest and valid range')
     failed=0
     for index in range(args.start,args.end+1):
         folder,song,title=manifest[index-1]
         status=OUT/folder/song/'status.json'
         if status.is_file() and json.loads(status.read_text(encoding='utf-8'))['status']=='complete':
-            print(f'{index}/24 already complete',flush=True); continue
+            print(f'{index} already complete',flush=True); continue
         result=process(index,folder,song,title)
-        print(f"{index}/24 {title}: {result['status']}",flush=True)
+        print(f"{index} {title}: {result['status']}",flush=True)
         failed+=result['status']!='complete'
     if failed: raise SystemExit(1)
 
