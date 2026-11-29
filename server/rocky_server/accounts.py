@@ -713,10 +713,18 @@ class Accounts:
         return {"id": cur.lastrowid}
 
     def bug_reports(self) -> list[dict]:
-        """Every problem report, newest first (for the team's daily triage)."""
+        """Every problem report, newest first (for the team's daily triage).
+
+        The contact a reporter left is not returned: the API key that guards this route ships inside the
+        app, so anyone could read it. The team reads contacts from the database on the volume instead."""
         with self.lock:
             rows = self.db.execute("SELECT * FROM bug_reports ORDER BY id DESC").fetchall()
-        return [dict(r) for r in rows]
+        items = []
+        for r in rows:
+            item = dict(r)
+            item["has_contact"] = bool(item.pop("contact"))
+            items.append(item)
+        return items
 
     def ratings(self) -> dict:
         """Every rating, newest first, with the count and average (for the team)."""

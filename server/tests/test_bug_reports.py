@@ -35,7 +35,10 @@ def test_report_is_saved_with_the_member_and_the_phone(env):
     item = c.get("/bug-reports").json()["items"][0]
     assert item["id"] == r.json()["id"]
     assert item["user_id"] == uid and item["screen"] == "result" and item["job_id"] == "0123456789ab"
-    assert item["what"].startswith("공유 버튼") and item["contact"] == "010-0000-0000"
+    assert item["what"].startswith("공유 버튼")
+    # 연락처는 API로 내보내지 않는다 (API 키가 앱 안에 있으므로). DB에는 남아 있다.
+    assert "contact" not in item and item["has_contact"] is True
+    assert acc.db.execute("SELECT contact FROM bug_reports").fetchone()[0] == "010-0000-0000"
     assert (item["app_version"], item["device"], item["os"]) == ("1.3", "SM-S901N", "Android 14")
 
 
@@ -52,7 +55,8 @@ def test_empty_report_is_refused_and_long_text_is_cut(env):
         assert c.post("/bug-reports", json=body).status_code == 422
     c.post("/bug-reports", json={"what": "가" * 5000, "contact": "x" * 500})
     item = c.get("/bug-reports").json()["items"][0]
-    assert len(item["what"]) == 2000 and len(item["contact"]) == 200
+    assert len(item["what"]) == 2000
+    assert len(acc.db.execute("SELECT contact FROM bug_reports ORDER BY id DESC").fetchone()[0]) == 200
 
 
 def test_reports_need_the_api_key(env):
