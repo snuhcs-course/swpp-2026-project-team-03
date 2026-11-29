@@ -292,16 +292,22 @@ def has_measures(layout: Path) -> bool:
 def measure_times(alignment: dict, measures: int) -> list[float]:
     """When each score measure starts in the original recording (s), from the beats align.py used:
     original beat i was placed at score beat i + beat_offset, so measure m starts at original beat
-    m * beats_per_bar - beat_offset. Beats past either end continue at beat_period."""
+    m * beats_per_bar - beat_offset. Beats past either end continue at beat_period.
+    intro_bars (beat_fix: an intro in its own meter, e.g. [3, 3, 3]) are the lengths of the first bars;
+    the bars after them have beats_per_bar beats."""
     beats = [float(t) for t in alignment.get("beat_times") or []]
     per_bar = int(alignment.get("beats_per_bar") or 0)
     if len(beats) < 2 or per_bar < 1 or measures < 1:
         return []
     offset = int(alignment.get("beat_offset") or 0)
+    intro = [int(k) for k in alignment.get("intro_bars") or []]
     period = float(alignment.get("beat_period") or 0) or (beats[-1] - beats[0]) / (len(beats) - 1)
     times = []
     for m in range(measures):
-        index = m * per_bar - offset
+        if m < len(intro):
+            index = sum(intro[:m]) - offset
+        else:
+            index = sum(intro) + (m - len(intro)) * per_bar - offset
         if index < 0:
             t = beats[0] + index * period
         elif index >= len(beats):

@@ -579,3 +579,45 @@ def test_band_of_two_guitars_on_a_song_without_guitar_gets_one_generated_guitar(
     assert len(guitars) == 1 and guitars[0].notes
     assert "AI generated" in guitars[0].name
     assert present_parts(final) == {"piano", "bass", "guitar", "drums"}
+
+
+def test_align_stage_uses_beat_fix_when_it_is_deployed(tmp_path, monkeypatch):
+    """modules_root/beat_fix/run_song.py present: the align stage writes beat_fix's final MIDI and keeps
+    the fields publish_scores needs (plus intro_bars); --beat-fix off or no module: align.py alone."""
+    import unified
+
+    module = tmp_path / "modules" / "beat_fix"
+    module.mkdir(parents=True)
+    (module / "run_song.py").write_text(
+        "from pathlib import Path\n"
+        "def align_song(beats, out_dir, name='song', midi=None, align_dir=None, **kw):\n"
+        "    out = Path(out_dir); out.mkdir(parents=True, exist_ok=True)\n"
+        "    final = out / f'{name} - final.mid'\n"
+        "    final.write_bytes(Path(midi).read_bytes())\n"
+        "    return {'final': str(final), 'bpm': 89.0, 'meter': '4/4', 'note_count': 1,\n"
+        "            'drum_sync_moved': 0, 'beats_per_bar': 4, 'beat_offset': 0, 'beat_period': 0.68,\n"
+        "            'beat_times': [0.4, 1.1], 'intro_bars': [3, 3, 3], 'beats_from': 'keyboard'}\n",
+        encoding="utf-8")
+    monkeypatch.delitem(sys.modules, "run_song", raising=False)
+    raw = tmp_path / "raw.mid"
+    pm = pretty_midi.PrettyMIDI()
+    inst = pretty_midi.Instrument(program=0)
+    inst.notes.append(pretty_midi.Note(100, 60, 0.4, 1.0))
+    pm.instruments.append(inst)
+    pm.write(str(raw))
+
+    runner = SimpleNamespace(modules=tmp_path / "modules", out=tmp_path / "out",
+                             args=SimpleNamespace(beat_fix="auto"))
+    runner.beat_fix_module = lambda: unified.Runner.beat_fix_module(runner)
+    assert runner.beat_fix_module() == module / "run_song.py"
+    aligned = tmp_path / "aligned.mid"
+    entry = unified.Runner.align_with_beat_fix(runner, raw, tmp_path / "beats.json", aligned)
+    assert aligned.read_bytes() == raw.read_bytes()
+    assert entry["method"] == "beat_fix" and entry["intro_bars"] == [3, 3, 3]
+    assert {"bpm", "meter", "beats_per_bar", "beat_offset", "beat_period", "beat_times"} <= set(entry)
+
+    runner.args.beat_fix = "off"
+    assert runner.beat_fix_module() is None
+    runner.args.beat_fix = "auto"
+    runner.modules = tmp_path / "elsewhere"
+    assert runner.beat_fix_module() is None
