@@ -34,9 +34,10 @@ conflicts under two-hand limits. Downstream stages receive one GM program 0
 keyboard track. See [keyboard_arrangement/README.md](keyboard_arrangement/README.md)
 for the input contract, checks, and rollback.
 Deploy the entire `ml/pipeline/keyboard_arrangement/` directory alongside
-`unified.py` at `/data/pipeline/keyboard_arrangement/` before starting a
-keyboard transcription. Its source hashes are recorded in the run manifest;
-missing files fail keyboard runs before inference.
+`unified.py` at `/data/pipeline/keyboard_arrangement/`. App jobs use
+`--original unknown`, so every app job hashes these files at startup, even if
+it later finds no keyboard. A missing file fails the job before inference.
+The source hashes are recorded in the run manifest.
 
 The app sends an original lineup (`--original unknown` for the entire song, or
 selected `keyboard,bass,guitar1/guitar2,drums`) and a required output lineup
