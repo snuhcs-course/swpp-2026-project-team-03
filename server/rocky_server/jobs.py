@@ -35,9 +35,12 @@ def input_duration_seconds(audio: Path) -> float | None:
     except (OSError, ValueError, EOFError, wave.Error, ZeroDivisionError):
         if shutil.which("ffprobe") is None:
             return None
-    result = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
-                             "-of", "default=noprint_wrappers=1:nokey=1", str(audio)],
-                            capture_output=True, text=True, check=False)
+    try:
+        result = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                                 "-of", "default=noprint_wrappers=1:nokey=1", str(audio)],
+                                capture_output=True, text=True, check=False, timeout=15)
+    except subprocess.TimeoutExpired:
+        return None
     try:
         duration = float(result.stdout.strip())
     except ValueError:
@@ -480,7 +483,11 @@ class Worker:
         current = self.store.get(job.id)
         if current is None or current.state not in ("cancelling", "cancelled"):
             return
-        self.store.update(current, state="cancelled", finished_at=time.time(), note=None)
+        finished_at = time.time()
+        self.store.update(current, state="cancelled", finished_at=finished_at, note=None,
+                          publish_finished_at=(finished_at if current.publish_started_at is not None
+                                               and current.publish_finished_at is None
+                                               else current.publish_finished_at))
         self._clear_cancelled_files(current)
         forget = getattr(self.runner, "forget", None)
         if callable(forget):

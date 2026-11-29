@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+import subprocess
 import wave
 
 import pytest
@@ -10,6 +11,7 @@ from fastapi.testclient import TestClient
 from rocky_server.app import create_app
 from rocky_server.accounts import Accounts, SCHEMA
 from rocky_server.jobs import JobStore, Worker, input_duration_seconds
+from rocky_server import jobs
 from rocky_server.rating_model import rating_model
 from test_accounts import client  # noqa: F401 - pytest fixture
 from fake_pipeline import FakeRunner
@@ -60,6 +62,42 @@ def test_input_duration_and_publish_stage_are_saved_with_job(client):  # noqa: F
     client.app_state.worker.run(rejected)
     assert row(accounts, rejected.id)["state"] == "failed"
     assert row(accounts, rejected.id)["audio_duration_seconds"] == 1.5
+
+
+def test_ffprobe_timeout_does_not_fail_duration_measurement(tmp_path, monkeypatch):
+    audio = tmp_path / "not-a-wave.mp3"
+    audio.write_bytes(b"not a wave")
+    monkeypatch.setattr(jobs.shutil, "which", lambda _: "ffprobe")
+
+    def timed_out(command, **kwargs):
+        assert kwargs["timeout"] == 15
+        raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+
+    monkeypatch.setattr(jobs.subprocess, "run", timed_out)
+    assert input_duration_seconds(audio) is None
+
+
+def test_cancelling_during_publish_records_cancelled_stage(client, monkeypatch):  # noqa: F811
+    store, accounts, worker = client.app_state.store, client.app_state.accounts, client.app_state.worker
+    job = store.create("cancel during publish", "", ["piano"])
+    audio = store.inputs / f"{job.id}.wav"
+    with wave.open(str(audio), "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(8000)
+        wav.writeframes(b"\0\0" * 8000)
+    store.update(job, filename=audio.name)
+
+    def cancel_publish(job_id, run, log, note):
+        assert worker.cancel(job_id) == "cancelling"
+        raise RuntimeError("PDF runner stopped after cancellation")
+
+    monkeypatch.setattr(worker.runner, "run_pdf", cancel_publish)
+    worker.run(job)
+    saved = row(accounts, job.id)
+    assert saved["state"] == "cancelled"
+    assert json.loads(saved["stage_times_json"])["publish_scores"]["status"] == "cancelled"
+    assert store.get(job.id).publish_finished_at is not None
 
 
 def test_failed_stage_times_survive_job_restart(client):  # noqa: F811

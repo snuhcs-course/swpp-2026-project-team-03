@@ -82,6 +82,7 @@ def job_stage_times(job, run: Path) -> dict | None:
         stages["publish_scores"] = {
             "started_at": job.publish_started_at, "finished_at": job.publish_finished_at,
             "status": ("running" if job.publish_finished_at is None else
+                       "cancelled" if job.state in ("cancelling", "cancelled") else
                        "failed" if job.state == "failed" else "complete"),
         }
     return stages or None
