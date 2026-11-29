@@ -382,8 +382,9 @@ fun AccountScreen(
         }
     }
     // 화면 모드와 언어도 닉네임·사진처럼 바꾸면 '수정' 버튼이 켜지고, 눌러야 적용된다 (2차 UAT).
-    var dark by remember { mutableStateOf(AppSettings.dark) }
-    var lang by remember { mutableStateOf(AppSettings.lang) }
+    // 다른 폰에서 바꾼 값이 들어오면(ProfileSync) 그 값에서 다시 시작한다.
+    var dark by remember(AppSettings.dark) { mutableStateOf(AppSettings.dark) }
+    var lang by remember(AppSettings.lang) { mutableStateOf(AppSettings.lang) }
     val settingsDirty = dark != AppSettings.dark || lang != AppSettings.lang
     val profileDirty = nickname.trim() != user.nickname || parts != user.instruments.toSet()
     val dirty = profileDirty || newPhoto != null || removePhoto || settingsDirty
@@ -408,8 +409,11 @@ fun AccountScreen(
             result
                 .onSuccess {
                     newPhoto = null; newPreview = null; removePhoto = false
+                    val settingsChanged = dark != AppSettings.dark || lang != AppSettings.lang
                     if (dark != AppSettings.dark) AppSettings.setDark(ctx, dark)
                     if (lang != AppSettings.lang) AppSettings.setLang(ctx, lang)
+                    // 다른 폰에서 로그인해도 같은 화면 모드·언어가 되게 서버에도 저장한다.
+                    if (settingsChanged) ProfileSync.pushSettings(ctx)
                     onUpdated(it); Toast.makeText(ctx, tr("내 정보를 수정했어요", "Profile updated"), Toast.LENGTH_SHORT).show()
                 }
                 .onFailure { error = it.message }
