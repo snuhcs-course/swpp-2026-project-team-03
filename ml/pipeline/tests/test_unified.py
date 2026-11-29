@@ -619,5 +619,44 @@ def test_align_stage_uses_beat_fix_when_it_is_deployed(tmp_path, monkeypatch):
     runner.args.beat_fix = "off"
     assert runner.beat_fix_module() is None
     runner.args.beat_fix = "auto"
+    runner.align_with_beat_fix = lambda *a: unified.Runner.align_with_beat_fix(runner, *a)
+    assert unified.Runner.align_band(runner, raw, tmp_path / "beats.json", aligned)["method"] == "beat_fix"
     runner.modules = tmp_path / "elsewhere"
     assert runner.beat_fix_module() is None
+
+
+def test_align_stage_falls_back_to_align_py_when_beat_fix_fails(tmp_path, monkeypatch):
+    """A song beat_fix cannot handle (here: bar phases that disagree) is still aligned, by align.py,
+    and the error is kept in the manifest instead of failing the whole song."""
+    import unified
+
+    modules = tmp_path / "modules"
+    (modules / "beat_fix").mkdir(parents=True)
+    (modules / "beat_fix" / "run_song.py").write_text(
+        "def align_song(*args, **kw):\n"
+        "    raise RuntimeError('band aligned on bar phase 1, keyboard on 0')\n", encoding="utf-8")
+    (modules / "beat_align").mkdir()
+    (modules / "beat_align" / "align.py").write_text(
+        "import shutil\n"
+        "from types import SimpleNamespace\n"
+        "def load_beats(path):\n"
+        "    return [0.5, 1.0], [0.5]\n"
+        "def align_midi(raw, aligned, beats=None, downbeats=None, drum_sync=True):\n"
+        "    shutil.copyfile(raw, aligned)\n"
+        "    return SimpleNamespace(bpm=120.0, meter='4/4', note_count=1, drum_sync=None, beats_per_bar=4,\n"
+        "                           beat_offset=0, beat_period=0.5, beat_times=[0.5, 1.0])\n",
+        encoding="utf-8")
+    for name in ("run_song", "align"):
+        monkeypatch.delitem(sys.modules, name, raising=False)
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    raw = tmp_path / "raw.mid"
+    raw.write_bytes(b"MThd raw")
+    aligned = tmp_path / "aligned.mid"
+
+    runner = SimpleNamespace(modules=modules, out=tmp_path / "out", args=SimpleNamespace(beat_fix="auto"))
+    runner.beat_fix_module = lambda: unified.Runner.beat_fix_module(runner)
+    runner.align_with_beat_fix = lambda *a: unified.Runner.align_with_beat_fix(runner, *a)
+    entry = unified.Runner.align_band(runner, raw, tmp_path / "beats.json", aligned)
+    assert entry["method"] == "align" and entry["bpm"] == 120.0
+    assert "bar phase" in entry["beat_fix_error"]
+    assert aligned.read_bytes() == raw.read_bytes()
