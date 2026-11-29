@@ -101,6 +101,7 @@ import androidx.compose.ui.unit.sp
 import com.team3.rocky.auth.AccountScreen
 import com.team3.rocky.auth.AuthRepository
 import com.team3.rocky.auth.LoginScreen
+import com.team3.rocky.auth.ProfileSync
 import com.team3.rocky.auth.SignUpScreen
 import com.team3.rocky.auth.User
 import com.team3.rocky.band.BandDetailScreen
@@ -200,13 +201,24 @@ fun RockyApp() {
     }
     // 켤 때와 로그인할 때 보관함을 서버와 맞추고, 로그인해 있는 동안 30초마다 이 폰의 로그인이 살아 있는지 본다
     // (다른 폰이 넘어가면 돌리던 곡이 바로 취소되도록). 서버에 닿지 않으면 그냥 넘어간다.
+    // '내 정보'(닉네임·악기·사진·다크 모드·언어)도 같은 때 서버와 맞춘다: 다른 폰에서 바꾼 것이 이 폰에도 보이게.
+    suspend fun pullProfile() {
+        val pulled = withContext(Dispatchers.IO) { runCatching { ProfileSync.pull(ctx) }.getOrNull() } ?: return
+        val me = user ?: return
+        pulled.user?.let { if (it.id == me.id) user = it }
+        if (pulled.photoChanged) photoVersion++
+        pulled.dark?.let { AppSettings.setDark(ctx, it) }
+        pulled.lang?.let { AppSettings.setLang(ctx, it) }
+    }
     LaunchedEffect(user?.id) {
         if (user == null) return@LaunchedEffect
         runCatching { LibrarySync.sync(ctx) }
         val token = AuthRepository.token(ctx)?.takeIf { it.isNotEmpty() && !Backend.local } ?: return@LaunchedEffect
+        pullProfile()
         while (true) {
             delay(30_000)
-            withContext(Dispatchers.IO) { runCatching { MemberApi.from(ctx, token).get("/me") } }
+            // GET /me 한 번으로 로그인 확인(401이면 onLoginRequired)과 '내 정보' 맞추기를 같이 한다.
+            pullProfile()
         }
     }
     kicked?.let { cancelled ->

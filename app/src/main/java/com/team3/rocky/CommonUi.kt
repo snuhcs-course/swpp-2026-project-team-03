@@ -213,28 +213,74 @@ object ProfileStore {
     fun save(ctx: Context, userId: Long, uri: Uri): Boolean = try {
         val bmp = decodeSampled(ctx, uri, 512) ?: error("decode")
         file(ctx, userId).outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        setKnownAt(ctx, userId, CHANGED_HERE)   // 서버에 올라가기 전까지는 이 폰의 사진이 맞다
         upload(ctx)
         true
     } catch (_: Exception) {
         false
     }
 
-    fun remove(ctx: Context, userId: Long) { file(ctx, userId).delete(); upload(ctx, remove = true) }
+    fun remove(ctx: Context, userId: Long) {
+        file(ctx, userId).delete(); setKnownAt(ctx, userId, REMOVED_HERE); upload(ctx, remove = true)
+    }
 
-    // 밴드 멤버가 서로의 사진을 볼 수 있게 서버에도 올린다 (PUT/DELETE /me/photo). 실패해도 폰의 사진은 남는다.
+    // 밴드 멤버가 서로의 사진을 볼 수 있고 다른 폰에서 로그인해도 같은 사진이 보이게 서버에도 올린다
+    // (PUT/DELETE /me/photo). 실패해도 폰의 사진은 남고, 다음 동기화([syncOwn]) 때 다시 올린다.
     private val io = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
     private fun upload(ctx: Context, remove: Boolean = false) {
         val app = ctx.applicationContext
         val token = com.team3.rocky.auth.AuthRepository.token(app) ?: return
         val userId = com.team3.rocky.auth.AuthRepository.currentUserId(app) ?: return
-        io.launch {
-            runCatching {
-                val api = com.team3.rocky.server.MemberApi.from(app, token)
-                if (remove) api.bytes("DELETE", "/me/photo")
-                else api.bytes("PUT", "/me/photo", file(app, userId).readBytes())
+        io.launch { runCatching { push(app, token, userId, remove) } }
+    }
+
+    private fun push(ctx: Context, token: String, userId: Long, remove: Boolean) {
+        val api = com.team3.rocky.server.MemberApi.from(ctx, token)
+        if (remove) { api.bytes("DELETE", "/me/photo"); setKnownAt(ctx, userId, null) }
+        else {
+            val reply = api.bytes("PUT", "/me/photo", file(ctx, userId).readBytes()) ?: return
+            val at = runCatching { org.json.JSONObject(String(reply)).optLong("photo_at", 0L) }.getOrDefault(0L)
+            if (at > 0) setKnownAt(ctx, userId, at)
+        }
+    }
+
+    // 이 폰의 사진이 서버의 어느 사진(photo_at)과 같은지. -1 = 서버 사진과 맞춰 본 적 없음, 0 = 서버에 사진 없음,
+    // CHANGED_HERE·REMOVED_HERE = 이 폰에서 바꾸거나 지웠는데 아직 서버에 못 올림(다음 동기화 때 올린다).
+    private const val CHANGED_HERE = -2L
+    private const val REMOVED_HERE = -3L
+    private fun knownPrefs(ctx: Context) = ctx.getSharedPreferences("rocky_profile_photo", Context.MODE_PRIVATE)
+    private fun knownAt(ctx: Context, userId: Long) = knownPrefs(ctx).getLong("at_$userId", -1L)
+    private fun setKnownAt(ctx: Context, userId: Long, at: Long?) =
+        knownPrefs(ctx).edit().putLong("at_$userId", at ?: 0L).commit()
+
+    /**
+     * 내 사진을 서버와 맞춘다 (GET /me의 photo_at). IO 스레드에서 부른다. 이 폰의 사진이 바뀌었으면 true.
+     * - 서버 사진이 이 폰이 아는 것과 다름(다른 폰에서 바꿈, 또는 이 폰에 처음 로그인) → 받아서 저장
+     * - 서버에 사진이 없어졌음(다른 폰에서 삭제) → 이 폰에서도 지움
+     * - 서버에 사진이 없는데 이 폰에는 서버와 맞춰 본 적 없는 사진이 있음(예전에 올리기 실패) → 올림
+     */
+    fun syncOwn(ctx: Context, token: String, userId: Long, serverAt: Long?): Boolean {
+        val known = knownAt(ctx, userId)
+        val local = file(ctx, userId)
+        // 이 폰에서 바꾼 것을 아직 못 올렸으면 서버 것으로 덮지 않고 다시 올린다.
+        if (known == CHANGED_HERE && local.exists()) { runCatching { push(ctx, token, userId, remove = false) }; return false }
+        if (known == REMOVED_HERE) { runCatching { push(ctx, token, userId, remove = true) }; return false }
+        if (serverAt == null) {
+            return when {
+                known > 0 -> { local.delete(); setKnownAt(ctx, userId, null); true }
+                known == -1L && local.exists() -> { runCatching { push(ctx, token, userId, remove = false) }; false }
+                else -> { if (known == -1L) setKnownAt(ctx, userId, null); false }
             }
         }
+        if (serverAt == known && local.exists()) return false
+        val data = com.team3.rocky.server.MemberApi.from(ctx, token).bytes("GET", "/users/$userId/photo") ?: return false
+        if (BitmapFactory.decodeByteArray(data, 0, data.size) == null) return false
+        val tmp = File(ctx.filesDir, "profile_$userId.tmp")
+        tmp.writeBytes(data)
+        if (!tmp.renameTo(local)) { local.writeBytes(data); tmp.delete() }
+        setKnownAt(ctx, userId, serverAt)
+        return true
     }
 
     /**

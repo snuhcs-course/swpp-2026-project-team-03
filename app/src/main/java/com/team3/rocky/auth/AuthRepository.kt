@@ -152,6 +152,19 @@ class AuthRepository(
             context.getSharedPreferences(PREF, Context.MODE_PRIVATE).getLong(KEY_USER_ID, NO_USER)
                 .takeIf { it != NO_USER }
 
+        /**
+         * 다른 폰에서 바꾼 닉네임·악기를 서버(GET /me)에서 받아 이 폰에 저장된 로그인 정보에 반영한다.
+         * 지금 로그인한 회원이 아니거나 바뀐 것이 없으면 아무것도 하지 않고 false.
+         */
+        fun refreshUser(context: Context, user: User): Boolean {
+            val prefs = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+            if (prefs.getLong(KEY_USER_ID, NO_USER) != user.id) return false
+            val json = ServerAccounts.toJson(user).toString()
+            if (prefs.getString(KEY_USER, null) == json) return false
+            prefs.edit().putString(KEY_USER, json).apply()
+            return true
+        }
+
         /** 서버 API에 보낼 로그인 토큰. 로그인 전이면 null. */
         fun token(context: Context): String? =
             context.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(KEY_TOKEN, null)?.takeIf { it.isNotEmpty() }

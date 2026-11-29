@@ -259,6 +259,8 @@ class Accounts:
             if column not in have:
                 self.db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
         add("users", "photo_at", "INTEGER")          # when the profile photo last changed (null = no photo)
+        add("users", "ui_dark", "INTEGER")           # My info: dark mode (null = never set on any phone)
+        add("users", "ui_lang", "TEXT")              # My info: app language, ko or en (null = never set)
         add("sessions", "device_hash", "TEXT")       # SHA-256 of the phone's device id (null = an older app)
         add("sessions", "last_seen_at", "INTEGER")   # last call with this token
         self.db.execute("UPDATE sessions SET last_seen_at = created_at WHERE last_seen_at IS NULL")
@@ -608,6 +610,29 @@ class Accounts:
     def photo_at(self, user_id: int) -> int | None:
         row = self._one("SELECT photo_at FROM users WHERE id = ?", user_id)
         return row["photo_at"] if row else None
+
+    # ---------- My info settings that follow the account to another phone ----------
+
+    def settings(self, user_id: int) -> dict:
+        """Dark mode and language as last saved from any phone; None when never saved."""
+        row = self._one("SELECT ui_dark, ui_lang FROM users WHERE id = ?", user_id)
+        if not row:
+            return {"dark": None, "lang": None}
+        return {"dark": None if row["ui_dark"] is None else bool(row["ui_dark"]), "lang": row["ui_lang"]}
+
+    def save_settings(self, user: User, body: dict) -> dict:
+        """Save the settings that are in the body (dark: bool, lang: ko/en); leave the others as they are."""
+        dark, lang = body.get("dark"), body.get("lang")
+        if dark is not None and not isinstance(dark, bool):
+            raise AccountError(422, "dark must be true or false", "dark")
+        if lang is not None and lang not in ("ko", "en"):
+            raise AccountError(422, "lang must be ko or en", "lang")
+        with self.lock, self._tx():
+            if dark is not None:
+                self.db.execute("UPDATE users SET ui_dark = ? WHERE id = ?", (int(dark), user.id))
+            if lang is not None:
+                self.db.execute("UPDATE users SET ui_lang = ? WHERE id = ?", (lang, user.id))
+        return self.settings(user.id)
 
     # ---------- ratings ----------
 

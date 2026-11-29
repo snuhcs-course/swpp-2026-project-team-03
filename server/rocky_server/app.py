@@ -16,6 +16,7 @@ POST /auth/signup, POST /auth/login, POST /auth/logout, GET /auth/taken?email=|n
    logged in, and "force": true logs in anyway and logs the other phone out)
 GET|PATCH /me             my profile (nickname, instruments)
 GET  /me/works            my library (보관함), the same on every phone
+PUT  /me/settings         My info dark mode / language, so another phone shows the same (GET /me returns them)
 POST /bug-reports         report a problem with the app (login optional); GET /bug-reports lists them
 PUT  /me/works/{work_id}  save a score to my library (403 for a song another member uploaded);
                           DELETE /me/works/{work_id}  remove it
@@ -430,7 +431,12 @@ def create_app(store: JobStore | None = None, runner=None, start_worker: bool = 
 
     @app.get("/me", dependencies=keyed)
     def me(user: User = Depends(current_user)) -> dict:
-        return user.json()
+        # photo_at and settings let a phone that just logged in show the same My info as the other phone
+        return {**user.json(), "photo_at": accounts.photo_at(user.id), "settings": accounts.settings(user.id)}
+
+    @app.put("/me/settings", dependencies=keyed)
+    def put_settings(body: dict = Body(...), user: User = Depends(current_user)) -> dict:
+        return accounts.save_settings(user, body)
 
     @app.patch("/me", dependencies=keyed)
     def update_me(body: dict = Body(...), user: User = Depends(current_user)) -> dict:
