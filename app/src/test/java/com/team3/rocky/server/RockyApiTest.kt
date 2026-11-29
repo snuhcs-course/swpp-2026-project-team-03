@@ -45,6 +45,7 @@ class RockyApiTest {
                     }
                 }
                 "/jobs/abc123abc123/transpositions/-1/files/scores/full_band.pdf" -> 200 to "%PDF-1.4 shifted"
+                "/bug-reports" -> 201 to """{"id":1}"""
                 "/jobs/locked000000" -> 401 to """{"detail":"missing or wrong X-Rocky-Key"}"""
                 else -> 404 to """{"detail":"no such job"}"""
             }
@@ -65,6 +66,23 @@ class RockyApiTest {
         assertEquals("Bearer tok123", lastAuth)
         api().upload("RIFF".byteInputStream(), "a.mp3", "a", listOf("drums"))
         assertEquals(null, lastAuth)   // 로그인 전이면 보내지 않는다
+    }
+
+    @Test fun reportBugSendsTheReportWithTheLogin() {
+        RockyApi("http://127.0.0.1:${http.address.port}/", "secret", "tok123").reportBug(
+            BugReport(what = "공유가 안 돼요", steps = "보관함 → ⋮", contact = "", screen = "result",
+                jobId = "abc123abc123", appVersion = "1.3", device = "samsung SM-S901N", os = "Android 14"))
+        assertEquals("POST", lastMethod)
+        assertEquals("Bearer tok123", lastAuth)
+        assertEquals("secret", lastKey)
+        val sent = org.json.JSONObject(lastBody)
+        assertEquals("공유가 안 돼요", sent.getString("what"))
+        assertEquals("abc123abc123", sent.getString("job_id"))
+        assertEquals("samsung SM-S901N", sent.getString("device"))
+        // 악보 화면이 아닌 곳에서 보내면 작업 번호를 넣지 않는다
+        api().reportBug(BugReport(what = "x", screen = "account"))
+        assertTrue(!org.json.JSONObject(lastBody).has("job_id"))
+        assertEquals(null, lastAuth)
     }
 
     @Test fun uploadSendsSoloMode() {

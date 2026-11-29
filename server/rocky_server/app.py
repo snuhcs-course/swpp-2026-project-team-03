@@ -16,6 +16,7 @@ POST /auth/signup, POST /auth/login, POST /auth/logout, GET /auth/taken?email=|n
    logged in, and "force": true logs in anyway and logs the other phone out)
 GET|PATCH /me             my profile (nickname, instruments)
 GET  /me/works            my library (보관함), the same on every phone
+POST /bug-reports         report a problem with the app (login optional); GET /bug-reports lists them
 PUT  /me/works/{work_id}  save a score to my library (403 for a song another member uploaded);
                           DELETE /me/works/{work_id}  remove it
 PATCH /me/works/{work_id}  rename my score in my library and every band I shared it to
@@ -251,6 +252,15 @@ def create_app(store: JobStore | None = None, runner=None, start_worker: bool = 
     @app.get("/ratings", dependencies=[Depends(check_key)])
     def all_ratings() -> dict:
         return accounts.ratings()
+
+    # ---- problem reports (app: score ⋮ menu and My info; beta plan I10) ----
+    @app.post("/bug-reports", status_code=201, dependencies=[Depends(check_key)])
+    def report_bug(body: dict = Body(...), user: User | None = Depends(optional_user)) -> dict:
+        return accounts.report_bug(user, body)
+
+    @app.get("/bug-reports", dependencies=[Depends(check_key)])
+    def all_bug_reports() -> dict:
+        return {"items": accounts.bug_reports()}
 
     @app.get("/jobs/{job_id}/result", dependencies=[Depends(check_key)])
     def job_result(job_id: str) -> dict:
