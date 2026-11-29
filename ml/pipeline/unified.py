@@ -450,11 +450,16 @@ class Runner:
             return
         print(f"run {name}", flush=True)
         started = time.perf_counter()
+        timing = {"started_at": time.time(), "finished_at": None, "status": "running"}
+        self.manifest.setdefault("stage_times", {})[name] = timing
+        atomic_json(self.manifest_path, self.manifest)
         try:
             action()
             if not ready():
                 raise RuntimeError(f"{name}: outputs are missing, empty, or invalid: {outputs}")
         except Exception as exc:
+            timing.update(finished_at=time.time(),
+                          status="rejected" if isinstance(exc, InputRejected) else "failed")
             self.manifest.setdefault("stage_seconds", {})[name] = round(time.perf_counter() - started, 2)
             if isinstance(exc, InputRejected):
                 # Not a pipeline failure: the input is refused. The server reads
@@ -468,6 +473,7 @@ class Runner:
             raise
         if name not in self.manifest["completed"]:
             self.manifest["completed"].append(name)
+        timing.update(finished_at=time.time(), status="complete")
         self.manifest.setdefault("stage_seconds", {})[name] = round(time.perf_counter() - started, 2)
         self.manifest["status"] = "running"
         self.manifest.pop("error", None)
