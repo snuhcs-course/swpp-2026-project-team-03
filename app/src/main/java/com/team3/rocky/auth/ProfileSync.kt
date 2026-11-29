@@ -44,8 +44,12 @@ object ProfileSync {
         val user = ServerAccounts.user(me).takeIf { it.id == userId } ?: return null
         val userChanged = AuthRepository.refreshUser(app, user)
         val photoChanged = runCatching { ProfileStore.syncOwn(app, token, userId, photoAtOf(me)) }.getOrDefault(false)
-        val (dark, lang) = settingsOf(me)
-        if (dark == null && lang == null) runCatching { push(app, token) }
+        var (dark, lang) = settingsOf(me)
+        // 처음 쓰는 계정이거나, 이 폰에서 바꾼 설정을 아직 못 올렸으면 서버 값으로 되돌리지 않고 이 폰 값을 올린다.
+        if ((dark == null && lang == null) || unsent(app)) {
+            runCatching { push(app, token) }
+            dark = null; lang = null
+        }
         return Pulled(
             user = if (userChanged) user else null,
             photoChanged = photoChanged,
@@ -56,16 +60,23 @@ object ProfileSync {
 
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    /** '내 정보'에서 다크 모드·언어를 바꿔 저장했을 때 서버에도 올린다. 실패하면 다음 [pull] 때 서버 값으로 돌아갈 수 있다. */
+    /** '내 정보'에서 다크 모드·언어를 바꿔 저장했을 때 서버에도 올린다. 실패하면 다음 [pull] 때 다시 올린다. */
     fun pushSettings(ctx: Context) {
         if (Backend.local) return
         val app = ctx.applicationContext
         val token = AuthRepository.token(app) ?: return
+        setUnsent(app, true)
         io.launch { runCatching { push(app, token) } }
     }
 
     private fun push(ctx: Context, token: String) {
         MemberApi.from(ctx, token).call("PUT", "/me/settings",
             JSONObject().put("dark", AppSettings.dark).put("lang", AppSettings.lang.code))
+        setUnsent(ctx, false)
     }
+
+    // 이 폰에서 바꾼 다크 모드·언어를 아직 서버에 못 올렸는지 (인터넷이 끊겼을 때 등). 다음 pull 때 다시 올린다.
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("rocky_profile_sync", Context.MODE_PRIVATE)
+    private fun unsent(ctx: Context) = prefs(ctx).getBoolean("settings_unsent", false)
+    private fun setUnsent(ctx: Context, value: Boolean) = prefs(ctx).edit().putBoolean("settings_unsent", value).commit()
 }
