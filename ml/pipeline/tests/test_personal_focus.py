@@ -25,7 +25,8 @@ def one_track(part, start=0.0, notes=1):
     track = pretty_midi.Instrument(program, is_drum=part == "drums", name=part)
     for i in range(notes):
         track.notes.append(pretty_midi.Note(90, 36 if part == "drums" else 60,
-                                            start + i * 0.5, start + i * 0.5 + 0.3))
+                                            start + i * 0.5,
+                                            start + i * 0.5 + (1.0 if part == "piano" else 0.3)))
     score.instruments.append(track)
     return score
 
@@ -63,7 +64,7 @@ def run_personal(tmp_path, monkeypatch, requested, *, in_song=True, workers=1,
     def guitar_tracks(directory):
         return pretty_midi.PrettyMIDI(str(Path(directory) / "guitar.mid")).instruments
 
-    def build(aligned, guitars, basses):
+    def build(aligned, guitars, basses, keyboard_limit=True):
         output = pretty_midi.PrettyMIDI()
         output.instruments = guitars + basses + [track for track in aligned.instruments
                                                  if track.program not in range(24, 40)]
@@ -111,8 +112,9 @@ def run_personal(tmp_path, monkeypatch, requested, *, in_song=True, workers=1,
         elif stage == "midigpt":
             directory = Path(command[command.index("--out") + 1])
             directory.mkdir(exist_ok=True)
+            aligned_name = Path(command[2]).stem
             for target in command[3:command.index("--out")]:
-                one_track(target, 0.5).write(str(directory / f"aligned__+{target}_only.mid"))
+                one_track(target, 0.5).write(str(directory / f"{aligned_name}__+{target}_only.mid"))
         else:
             raise AssertionError(f"Unexpected stage: {stage}")
 

@@ -12,21 +12,23 @@
 server layout uses the SGS shared volume. The unified workflow now uses
 the fixed BS-RoFormer SW six-stem model to produce `vocals`, `drums`, `bass`,
 `guitar`, `piano`, and `other` audio. With a known original lineup, MuScriptor
-large transcribes only the declared original band instruments. An explicitly
-absent instrument is excluded from transcription, aligned MIDI and MIDI-GPT
-context. With an unknown original lineup, all four band stems are transcribed.
+large transcribes the declared original band instruments and also checks the
+combined keyboard stem when keyboard is requested. With an unknown original
+lineup, all four band parts are transcribed.
 For either lineup, Beat This! always receives `no_vocals.wav`, the sum of all
 five non-vocal stems including `other`; the original-lineup selection does not
-filter its audio. `vocals.wav` and `other.wav` are never transcribed or merged.
+filter its audio. `vocals.wav` is not transcribed. `piano.wav` and `other.wav`
+are added sample by sample before MuScriptor transcribes the keyboard part.
 Drum sync runs before alignment to Beat This!
 beats. Original instruments omitted from the requested output remain in the
 MIDI-GPT context but are removed from the final score.
-MuScriptor may label notes in the piano stem as acoustic piano, electric piano,
-or organ. During `merge_stems`, these keyboard tracks become one `piano: piano`
-track (GM program 0) before beat alignment and MIDI-GPT. Same-pitch onsets in
-different tracks within 50 ms are kept once with the later end and stronger
-velocity; later same-pitch onsets cut an overlapping earlier note. A non-keyboard
-track mistakenly assigned to the piano stem is still excluded.
+MuScriptor receives acoustic piano, electric piano, organ, synth strings,
+synth lead, synth pad, and brass section as keyboard candidates. Their labels
+are kept through the note gate and drum-synced Beat This! alignment. The selected
+soft-chord arrangement then combines all labels, scores each note and reduces
+conflicts under two-hand limits. Downstream stages receive one GM program 0
+keyboard track. See [keyboard_arrangement/README.md](keyboard_arrangement/README.md)
+for the input contract, checks, and rollback.
 
 The app sends an original lineup (`--original unknown` for the entire song, or
 selected `keyboard,bass,guitar1/guitar2,drums`) and a required output lineup
@@ -47,7 +49,7 @@ stereo → skyline rule with `--guitar-count-classifier rule`:
 | 0 | 1 | MIDI-GPT generates one guitar |
 | 0 | 2 | rejected in this iteration |
 
-**Solo practice (`--personal`, contract 14).** The app's solo mode asks for
+**Solo practice (`--personal`).** The app's solo mode asks for
 one instrument with `--original unknown`. For a **bass, keyboard or drums**
 solo, `focus_probe` after separation transcribes that instrument's stem plus
 drums (drum sync needs the drum MIDI) and runs the note gate on the chosen
@@ -59,7 +61,7 @@ whole band as context. The manifest records `probe: {in_song, all_found}` and
 `transcribe_stems` for the server's progress. **Guitar solos** (1 or 2 guitars)
 skip the probe and transcribe every stem: the app's guitar-count redo builds a
 known original from the instruments this run found, so it needs the whole
-band. Band runs (no `--personal`) are unchanged and transcribe every stem when
+band. Band runs (no `--personal`) transcribe every band part when
 the original is unknown.
 
 Only requested parts absent from the declared original (or detected original

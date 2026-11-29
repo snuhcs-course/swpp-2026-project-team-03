@@ -85,7 +85,7 @@ def test_lineup_routing_without_gpu(tmp_path, monkeypatch, original, requested, 
         name = "skyline_lead_rhythm.mid" if (directory / "skyline_lead_rhythm.mid").exists() else "guitar.mid"
         return pretty_midi.PrettyMIDI(str(directory / name)).instruments
 
-    def build(aligned, guitars, basses):
+    def build(aligned, guitars, basses, keyboard_limit=True):
         output = pretty_midi.PrettyMIDI()
         output.instruments = guitars + basses + [track for track in aligned.instruments
                                                  if track.program not in range(24, 40)]
@@ -133,8 +133,9 @@ def test_lineup_routing_without_gpu(tmp_path, monkeypatch, original, requested, 
             targets = command[3:command.index("--out")]
             directory = Path(command[command.index("--out") + 1])
             directory.mkdir(exist_ok=True)
+            aligned_name = Path(command[2]).stem
             for target in targets:
-                one_track(target, 0.5).write(str(directory / f"aligned__+{target}_only.mid"))
+                one_track(target, 0.5).write(str(directory / f"{aligned_name}__+{target}_only.mid"))
         else:
             raise AssertionError(f"Unexpected stage: {stage}")
 

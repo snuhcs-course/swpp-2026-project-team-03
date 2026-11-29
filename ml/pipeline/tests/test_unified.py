@@ -219,7 +219,7 @@ def test_stage_failure_is_recorded_and_resume_checks_same_input(tmp_path):
                            tab_python=Path(sys.executable), bsroformer_models_dir=tmp_path / "models",
                            bsroformer_lib_dir=tmp_path / "pylib")
     runner = Runner(args)
-    assert runner.config["pipeline_contract"] == 16
+    assert runner.config["pipeline_contract"] == 17
     assert runner.config["beat_mix_stems"] == ["drums", "bass", "guitar", "piano", "other"]
     assert runner.config["separator"].endswith("BS-RoFormer-SW-6stem")
     output = runner.out / "result.mid"
@@ -543,7 +543,7 @@ def test_band_of_two_guitars_on_a_song_without_guitar_gets_one_generated_guitar(
         detect_beats=detect_beats, save_beats=save_beats, load_beats=load_beats, align_midi=align_midi,
         snap_to_reference=lambda midi, aligned: (midi, {"moved": 0})))
 
-    def fake_build(source, guitars, basses):
+    def fake_build(source, guitars, basses, keyboard_limit=True):
         score = pretty_midi.PrettyMIDI()
         score.instruments = [i for i in source.instruments if family_of(i) not in {"guitar", "bass"}] + guitars + basses
         return score

@@ -36,8 +36,11 @@ HINTS = {
     "drums": "drums",
     "bass": "acoustic_bass,electric_bass",
     "guitar": "acoustic_guitar,clean_electric_guitar,distorted_electric_guitar",
-    "piano": "acoustic_piano,electric_piano,organ",
+    "piano": "acoustic_piano,electric_piano,organ,synth_strings,synth_lead,synth_pad,brass_section",
 }
+KEYBOARD_PROGRAMS = frozenset((0, 2, 16, 50, 61, 80, 88))
+KEYBOARD_ARRANGEMENT_FILES = ("soft_chord.py", "note_limits.py", "core_base.py",
+                              "bar_base.py", "riff_base.py", "onset_base.py", "melody_motifs.py")
 TARGETS = ("piano", "guitar", "bass", "drums")
 PIANO_STEM_PROGRAM = 0  # one acoustic-grand track for piano/electric-piano/organ labels
 SAME_NOTE_WINDOW = 0.05  # cross-track copies within 50 ms represent one onset
@@ -129,6 +132,49 @@ def family(inst: pretty_midi.Instrument) -> str | None:
     return None
 
 
+def transcription_family(inst: pretty_midi.Instrument) -> str | None:
+    if not inst.is_drum and inst.program in KEYBOARD_PROGRAMS:
+        return "piano"
+    return family(inst)
+
+
+def mix_keyboard_stem(piano: Path, other: Path, output: Path) -> None:
+    """Add the existing separated samples without clipping or resampling."""
+    import soundfile as sf
+    with sf.SoundFile(str(piano)) as left, sf.SoundFile(str(other)) as right:
+        if (left.samplerate, left.channels, left.frames) != (right.samplerate, right.channels, right.frames):
+            raise ValueError("Piano and other stems must have identical audio shapes")
+        output.parent.mkdir(parents=True, exist_ok=True)
+        with sf.SoundFile(str(output), mode="w", samplerate=left.samplerate,
+                          channels=left.channels, subtype="FLOAT") as target:
+            while True:
+                a = left.read(65536, dtype="float32", always_2d=True)
+                if not len(a):
+                    break
+                b = right.read(len(a), dtype="float32", always_2d=True)
+                target.write(a + b)
+
+
+def keyboard_only(source: Path, output: Path) -> None:
+    midi = pretty_midi.PrettyMIDI(str(source))
+    midi.instruments = [copy.deepcopy(inst) for inst in midi.instruments
+                        if not inst.is_drum and inst.program in KEYBOARD_PROGRAMS and inst.notes]
+    output.parent.mkdir(parents=True, exist_ok=True)
+    midi.write(str(output))
+
+
+def replace_keyboard(source: Path, arranged: Path, output: Path) -> None:
+    midi = pretty_midi.PrettyMIDI(str(source))
+    keyboard = pretty_midi.PrettyMIDI(str(arranged)).instruments
+    if len(keyboard) > 1 or (keyboard and keyboard[0].program != 0):
+        raise ValueError("Expected at most one arranged GM0 keyboard track")
+    midi.instruments = [inst for inst in midi.instruments
+                        if inst.is_drum or inst.program not in KEYBOARD_PROGRAMS]
+    if keyboard and keyboard[0].notes:
+        midi.instruments.append(copy.deepcopy(keyboard[0]))
+    midi.write(str(output))
+
+
 def present_parts(midi: pretty_midi.PrettyMIDI) -> set[str]:
     return {part for inst in midi.instruments
             if inst.notes
@@ -171,13 +217,15 @@ def merge_tracks(tracks: list[pretty_midi.Instrument], program: int, name: str) 
 
 
 def merge_stem_midis(paths: dict[str, Path], output: Path,
-                     selected: tuple[str, ...] = TRANSCRIBE_STEMS) -> pretty_midi.PrettyMIDI:
+                     selected: tuple[str, ...] = TRANSCRIBE_STEMS,
+                     keyboard_labels: bool = False) -> pretty_midi.PrettyMIDI:
     """Keep selected original instruments and combine piano-stem keyboard labels."""
     merged = pretty_midi.PrettyMIDI(initial_tempo=120, resolution=480)
     for stem in selected:
         midi = pretty_midi.PrettyMIDI(str(paths[stem]))
-        tracks = [inst for inst in midi.instruments if inst.notes and family(inst) == stem]
-        if stem == "piano" and tracks:
+        tracks = [inst for inst in midi.instruments
+                  if inst.notes and (transcription_family(inst) if keyboard_labels else family(inst)) == stem]
+        if stem == "piano" and tracks and not keyboard_labels:
             merged.instruments.append(merge_tracks(tracks, PIANO_STEM_PROGRAM, "piano: piano"))
             continue
         for inst in tracks:
@@ -256,7 +304,8 @@ def combine_for_tab(aligned: pretty_midi.PrettyMIDI, parts: list[Path], output: 
 def assemble(aligned_path: Path, guitar_dir: Path, bass_dir: Path,
              generated: dict[str, Path], output: Path, guitar_code: Path,
              requested: set[str] | None = None,
-             generated_guitar_dir: Path | None = None) -> pretty_midi.PrettyMIDI:
+             generated_guitar_dir: Path | None = None,
+             keyboard_arranged: bool = False) -> pretty_midi.PrettyMIDI:
     """Replace raw string tracks and add only generated tracks, not GPT band copies."""
     aligned = pretty_midi.PrettyMIDI(str(aligned_path))
     sys.path.insert(0, str(guitar_code))
@@ -271,7 +320,8 @@ def assemble(aligned_path: Path, guitar_dir: Path, bass_dir: Path,
             guitars.append(inst)
     bass_file = bass_dir / "bass.mid"
     basses = pretty_midi.PrettyMIDI(str(bass_file)).instruments if bass_file.is_file() else []
-    result = build(aligned, guitars, basses)
+    result = (build(aligned, guitars, basses, keyboard_limit=False) if keyboard_arranged
+              else build(aligned, guitars, basses))
     for target in ("guitar", "bass"):
         if target in generated and not (target == "guitar" and generated_guitar_dir is not None):
             for inst in result.instruments:
@@ -372,7 +422,7 @@ class Runner:
             note_floor_db=getattr(args, "note_floor_db", GateConfig.note_floor_db),
             min_notes_per_minute=getattr(args, "min_notes_per_minute", GateConfig.min_notes_per_minute))
         self.config = {
-            "pipeline_contract": 16,
+            "pipeline_contract": 17,
             "audio": str(self.audio), "audio_sha256": digest(self.audio),
             "original": "unknown" if self.original_unknown else sorted(self.original_parts),
             "original_guitars": self.original_guitars,
@@ -388,6 +438,9 @@ class Runner:
             "separator_models_dir": str(args.bsroformer_models_dir.absolute()),
             "beat_mix_stems": list(NONVOCAL_STEMS),
             "rule_gates": self.gates.as_dict(),
+            "keyboard_arrangement_sha256": {
+                name: digest(self.pipeline / "keyboard_arrangement" / name)
+                for name in KEYBOARD_ARRANGEMENT_FILES},
             "guitar_count_classifier": self.guitar_count_classifier,
             "guitar_count_model_sha256": self.guitar_count_model_sha256,
             "guitar_count_arm": self.alpha_arm,
@@ -495,6 +548,10 @@ class Runner:
             self.stage("guitar_stereo", [stereo_file], lambda: atomic_json(
                 stereo_file, guitar_stereo(stems_dir / "guitar.wav", self.gates)))
         return json.loads(stereo_file.read_text(encoding="utf-8"))
+
+    @staticmethod
+    def stem_audio(stems_dir: Path, stem: str) -> Path:
+        return stems_dir / ("piano_other.wav" if stem == "piano" else f"{stem}.wav")
 
     def guitar_scores(self, gated_guitar: Path, beats_file: Path,
                       stereo: dict, guitar_code: Path) -> tuple[dict, dict] | None:
@@ -623,8 +680,8 @@ class Runner:
             duration = float(sf.info(str(no_vocals)).duration)
             found = {}
             for stem in requested:
-                report = gate_stem(midi_dir / f"{stem}.mid", stems_dir / f"{stem}.wav", stem,
-                                   self.out / "focus_probe" / f"{stem}.mid", self.gates, family,
+                report = gate_stem(midi_dir / f"{stem}.mid", self.stem_audio(stems_dir, stem), stem,
+                                   self.out / "focus_probe" / f"{stem}.mid", self.gates, transcription_family,
                                    declared=False, original_unknown=True, duration_sec=duration)
                 found[stem] = {"in_song": report["notes_final"] > 0, "gate": report}
             atomic_json(probe_file, {"stems": found})
@@ -643,7 +700,8 @@ class Runner:
         stem_files = [stems_dir / f"{s}.wav" for s in STEMS]
         no_vocals = stems_dir / "no_vocals.wav"
         transcribe_stems = tuple(s for s in TRANSCRIBE_STEMS
-                                 if self.original_unknown or s in self.original_parts)
+                                 if self.original_unknown or s in self.original_parts
+                                 or (s == "piano" and "piano" in self.requested_parts))
         stems_dir.mkdir(exist_ok=True)
         self.stage("bs_roformer", stem_files + [no_vocals], lambda: self.command(
             "bs_roformer", [str(self.model_python), str(self.pipeline / "separate_bs_roformer.py"),
@@ -665,13 +723,17 @@ class Runner:
                 atomic_json(input_report, report)
         self.stage("input_check", [input_report], input_check)
 
+        keyboard_mix = stems_dir / "piano_other.wav"
+        self.stage("keyboard_mix", [keyboard_mix], lambda: mix_keyboard_stem(
+            stems_dir / "piano.wav", stems_dir / "other.wav", keyboard_mix))
+
         midi_dir = self.out / "stem_midi"
         midi_dir.mkdir(exist_ok=True)
         logits_file = midi_dir / "guitar_decoder_logits.npz"
         base = [str(self.model_python), str(self.pipeline / "transcribe_with_progress.py")]
 
         def stem_command(stem: str) -> list[str]:
-            command = base + [str(stems_dir / f"{stem}.wav"), str(midi_dir / f"{stem}.mid"),
+            command = base + [str(self.stem_audio(stems_dir, stem)), str(midi_dir / f"{stem}.mid"),
                            "--model", self.args.model, "--device", self.args.device,
                            "--instruments", HINTS[stem], "--progress",
                            str(midi_dir / f"{stem}.progress.jsonl"), "--resume-existing"]
@@ -680,7 +742,7 @@ class Runner:
             return command
 
         def transcribe_set(todo: tuple[str, ...], jobs_file: Path) -> None:
-            atomic_json(jobs_file, [{"stem": stem, "audio": str(stems_dir / f"{stem}.wav"),
+            atomic_json(jobs_file, [{"stem": stem, "audio": str(self.stem_audio(stems_dir, stem)),
                                      "output": str(midi_dir / f"{stem}.mid"),
                                      "instruments": HINTS.get(stem),
                                      "progress": str(midi_dir / f"{stem}.progress.jsonl"),
@@ -726,9 +788,9 @@ class Runner:
         def note_gate():
             import soundfile as sf
             duration = float(sf.info(str(no_vocals)).duration)
-            reports = {stem: gate_stem(stem_midis[stem], stems_dir / f"{stem}.wav", stem,
-                                       gated_midis[stem], self.gates, family,
-                                       declared=not self.original_unknown,
+            reports = {stem: gate_stem(stem_midis[stem], self.stem_audio(stems_dir, stem), stem,
+                                       gated_midis[stem], self.gates, transcription_family,
+                                       declared=not self.original_unknown and stem in self.original_parts,
                                        original_unknown=self.original_unknown,
                                        duration_sec=duration)
                        for stem in transcribe_stems}
@@ -748,7 +810,8 @@ class Runner:
             atomic_json(self.manifest_path, self.manifest)
 
         raw = self.out / "stems_merged.mid"
-        self.stage("merge_stems", [raw], lambda: merge_stem_midis(gated_midis, raw, transcribe_stems))
+        self.stage("merge_stems", [raw], lambda: merge_stem_midis(
+            gated_midis, raw, transcribe_stems, keyboard_labels=True))
 
         beats_file = self.out / "beats.json"
         def beat_this():
@@ -778,6 +841,31 @@ class Runner:
                                            "beat_period": getattr(result, "beat_period", 0.0),
                                            "beat_times": getattr(result, "beat_times", [])}
         self.stage("align", [aligned], align)
+
+        keyboard_arranged = "piano" in transcribe_stems
+        if keyboard_arranged:
+            raw_keyboard = self.out / "keyboard_raw.mid"
+            aligned_keyboard = self.out / "keyboard_aligned.mid"
+            arranged_keyboard = self.out / "keyboard_soft_chord.mid"
+            arranged_report = self.out / "keyboard_soft_chord.json"
+            aligned_arranged = self.out / "aligned_arranged.mid"
+            def arrange_keyboard():
+                import soundfile as sf
+                sys.path.insert(0, str(self.pipeline / "keyboard_arrangement"))
+                from soft_chord import arrange
+                keyboard_only(raw, raw_keyboard)
+                keyboard_only(aligned, aligned_keyboard)
+                report = arrange(raw_keyboard, aligned_keyboard,
+                                 float(sf.info(str(keyboard_mix)).duration), arranged_keyboard,
+                                 preserve_when_empty=(not self.original_unknown
+                                                      and "piano" in self.original_parts
+                                                      and "piano" in self.requested_parts))
+                atomic_json(arranged_report, report)
+                replace_keyboard(aligned, arranged_keyboard, aligned_arranged)
+            self.stage("keyboard_soft_chord", [raw_keyboard, aligned_keyboard,
+                                                arranged_keyboard, arranged_report, aligned_arranged],
+                       arrange_keyboard, validate=lambda: valid_midi(aligned_arranged))
+            aligned = aligned_arranged
 
         presence = present_parts(pretty_midi.PrettyMIDI(str(aligned)))
         if not self.original_unknown:
@@ -945,7 +1033,8 @@ class Runner:
         final = self.out / "full_score.mid"
         def final_assembly():
             score = assemble(aligned, guitar_dir, bass_dir, generated, final, guitar_code,
-                             self.requested_parts, generated_guitar_dir if source_guitars else None)
+                             self.requested_parts, generated_guitar_dir if source_guitars else None,
+                             keyboard_arranged=keyboard_arranged)
             guitar_tracks_count = sum(family(inst) == "guitar" for inst in score.instruments)
             if guitar_tracks_count != guitars_out:
                 raise ValueError(f"Expected {guitars_out} guitar parts, got {guitar_tracks_count}")
