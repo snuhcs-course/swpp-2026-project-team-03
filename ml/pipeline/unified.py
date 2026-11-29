@@ -26,6 +26,7 @@ from typing import Callable
 import pretty_midi
 import numpy as np
 from rule_gates import GateConfig, InputRejected, check_input, gate_stem, guitar_stereo
+from keyboard_arrangement.note_limits import ALLOWED as ARRANGEMENT_PROGRAMS
 from separate_bs_roformer import (CHECKPOINT_SHA256, CONFIG_SHA256, NONVOCAL_STEMS,
                                   PACKAGE_VERSION, STEMS, valid_stems)
 
@@ -38,7 +39,7 @@ HINTS = {
     "guitar": "acoustic_guitar,clean_electric_guitar,distorted_electric_guitar",
     "piano": "acoustic_piano,electric_piano,organ,synth_strings,synth_lead,synth_pad,brass_section",
 }
-KEYBOARD_PROGRAMS = frozenset((0, 2, 16, 50, 61, 80, 88))
+KEYBOARD_PROGRAMS = frozenset(ARRANGEMENT_PROGRAMS)
 KEYBOARD_ARRANGEMENT_FILES = ("soft_chord.py", "note_limits.py", "core_base.py",
                               "bar_base.py", "riff_base.py", "onset_base.py", "melody_motifs.py")
 TARGETS = ("piano", "guitar", "bass", "drums")
@@ -133,9 +134,19 @@ def family(inst: pretty_midi.Instrument) -> str | None:
 
 
 def transcription_family(inst: pretty_midi.Instrument) -> str | None:
-    if not inst.is_drum and inst.program in KEYBOARD_PROGRAMS:
+    if not inst.is_drum and keyboard_program(inst.program):
         return "piano"
     return family(inst)
+
+
+def keyboard_program(program: int) -> bool:
+    return program in KEYBOARD_PROGRAMS or 0 <= program <= 7 or 16 <= program <= 23
+
+
+def canonical_keyboard_program(program: int) -> int:
+    if program in KEYBOARD_PROGRAMS:
+        return program
+    return 16 if 16 <= program <= 23 else 0
 
 
 def mix_keyboard_stem(piano: Path, other: Path, output: Path) -> None:
@@ -158,7 +169,9 @@ def mix_keyboard_stem(piano: Path, other: Path, output: Path) -> None:
 def keyboard_only(source: Path, output: Path) -> None:
     midi = pretty_midi.PrettyMIDI(str(source))
     midi.instruments = [copy.deepcopy(inst) for inst in midi.instruments
-                        if not inst.is_drum and inst.program in KEYBOARD_PROGRAMS and inst.notes]
+                        if not inst.is_drum and keyboard_program(inst.program) and inst.notes]
+    for inst in midi.instruments:
+        inst.program = canonical_keyboard_program(inst.program)
     output.parent.mkdir(parents=True, exist_ok=True)
     midi.write(str(output))
 
@@ -169,7 +182,7 @@ def replace_keyboard(source: Path, arranged: Path, output: Path) -> None:
     if len(keyboard) > 1 or (keyboard and keyboard[0].program != 0):
         raise ValueError("Expected at most one arranged GM0 keyboard track")
     midi.instruments = [inst for inst in midi.instruments
-                        if inst.is_drum or inst.program not in KEYBOARD_PROGRAMS]
+                        if inst.is_drum or not keyboard_program(inst.program)]
     if keyboard and keyboard[0].notes:
         midi.instruments.append(copy.deepcopy(keyboard[0]))
     midi.write(str(output))
@@ -230,6 +243,8 @@ def merge_stem_midis(paths: dict[str, Path], output: Path,
             continue
         for inst in tracks:
             track = copy.deepcopy(inst)
+            if stem == "piano" and keyboard_labels:
+                track.program = canonical_keyboard_program(track.program)
             track.name = f"{stem}: {inst.name or pretty_midi.program_to_instrument_name(inst.program)}"
             merged.instruments.append(track)
     if not merged.instruments:
@@ -438,9 +453,10 @@ class Runner:
             "separator_models_dir": str(args.bsroformer_models_dir.absolute()),
             "beat_mix_stems": list(NONVOCAL_STEMS),
             "rule_gates": self.gates.as_dict(),
-            "keyboard_arrangement_sha256": {
+            "keyboard_arrangement_sha256": ({
                 name: digest(self.pipeline / "keyboard_arrangement" / name)
-                for name in KEYBOARD_ARRANGEMENT_FILES},
+                for name in KEYBOARD_ARRANGEMENT_FILES}
+                if self.original_unknown or "piano" in self.original_parts else {}),
             "guitar_count_classifier": self.guitar_count_classifier,
             "guitar_count_model_sha256": self.guitar_count_model_sha256,
             "guitar_count_arm": self.alpha_arm,
@@ -700,8 +716,7 @@ class Runner:
         stem_files = [stems_dir / f"{s}.wav" for s in STEMS]
         no_vocals = stems_dir / "no_vocals.wav"
         transcribe_stems = tuple(s for s in TRANSCRIBE_STEMS
-                                 if self.original_unknown or s in self.original_parts
-                                 or (s == "piano" and "piano" in self.requested_parts))
+                                 if self.original_unknown or s in self.original_parts)
         stems_dir.mkdir(exist_ok=True)
         self.stage("bs_roformer", stem_files + [no_vocals], lambda: self.command(
             "bs_roformer", [str(self.model_python), str(self.pipeline / "separate_bs_roformer.py"),
@@ -724,8 +739,9 @@ class Runner:
         self.stage("input_check", [input_report], input_check)
 
         keyboard_mix = stems_dir / "piano_other.wav"
-        self.stage("keyboard_mix", [keyboard_mix], lambda: mix_keyboard_stem(
-            stems_dir / "piano.wav", stems_dir / "other.wav", keyboard_mix))
+        if "piano" in transcribe_stems:
+            self.stage("keyboard_mix", [keyboard_mix], lambda: mix_keyboard_stem(
+                stems_dir / "piano.wav", stems_dir / "other.wav", keyboard_mix))
 
         midi_dir = self.out / "stem_midi"
         midi_dir.mkdir(exist_ok=True)

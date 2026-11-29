@@ -10,10 +10,20 @@ The arrangement groups acoustic and electric piano, removes isolated short attac
 
 `aligned_arranged.mid` replaces the seven source labels with this single keyboard track while keeping the other aligned parts. Downstream TAB, missing-part generation, full-score assembly, and publication read this file. Assembly skips a second keyboard reduction because this track has already passed the selected arrangement's playable-note audit.
 
+If an original lineup explicitly excludes keyboard, MuScriptor skips this stem
+and MIDI-GPT supplies a requested keyboard. Unexpected GM piano (0–7) or organ
+(16–23) programs in a keyboard transcription are folded into the supported
+piano or organ labels before arrangement; the original tracks are all removed
+when the arranged track replaces them.
+
 ## Reproduction and checks
 
 Run the normal `ml/pipeline/unified.py` command on GPU05 in a new output directory. The run manifest records stage completion and prevents resuming an older pipeline contract. Inspect `stems/piano_other.wav`, `stem_midi/piano.mid`, `keyboard_raw.mid`, `keyboard_aligned.mid`, `keyboard_soft_chord.mid`, `keyboard_soft_chord.json`, `aligned_arranged.mid`, and `full_score.mid`. The `keyboard_soft_chord` stage rereads the MIDI and audits the hand limits. Run `pytest ml/pipeline/tests/test_keyboard_soft_chord.py ml/pipeline/tests/test_unified.py ml/pipeline/tests/test_personal_focus.py` in the pipeline environment before deployment.
 
 The prior GPU experiment completed its input/output hash and playable-note audits. Listening UAT favored this soft-chord output over the other arrangements. This PR changes the orchestration, so a fresh GPU05 end-to-end alpha run and listening beta UAT are still required before merging or deploying. Verify a synth-dominant song, a piano-dominant song, an absent-keyboard song, and a personal keyboard request. Compare the published MIDI, PDF, and MP3 and confirm drum alignment and the selected riff parts.
+
+The current Beat This! alignment emits one tempo. The riff, motif, and chord
+features use that beat length. If a future alignment emits a tempo map, these
+features need local beat lengths before that change is deployed.
 
 Rollback: revert this PR or deploy the preceding pipeline commit, then run affected jobs in new output directories. Previous output directories and PVC data remain untouched. Because the pipeline contract has changed, old runs are not resumed with this code.

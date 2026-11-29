@@ -30,6 +30,33 @@ def test_all_requested_labels_reach_the_arranger(tmp_path):
     assert {track.program for track in merged.instruments} == KEYBOARD_PROGRAMS
 
 
+def test_other_gm_keyboard_programs_are_arranged_and_replaced(tmp_path):
+    labeled = pretty_midi.PrettyMIDI()
+    for program in (0, 4, 17, 50):
+        track = pretty_midi.Instrument(program)
+        track.notes.append(pretty_midi.Note(90, 60 + program % 12, 0.0, 1.0))
+        labeled.instruments.append(track)
+        assert transcription_family(track) == "piano"
+    source = tmp_path / "source.mid"
+    labeled.write(str(source))
+    merged = merge_stem_midis({"piano": source}, tmp_path / "merged.mid",
+                              ("piano",), keyboard_labels=True)
+    assert {track.program for track in merged.instruments} == {0, 16, 50}
+    arrange(tmp_path / "merged.mid", tmp_path / "merged.mid", 2.0,
+            tmp_path / "reduced.mid")
+    raw = tmp_path / "keyboard.mid"
+    keyboard_only(source, raw)
+    assert {track.program for track in pretty_midi.PrettyMIDI(str(raw)).instruments} == {0, 16, 50}
+    arranged = pretty_midi.PrettyMIDI()
+    arranged.instruments.append(pretty_midi.Instrument(0))
+    arranged.instruments[0].notes.append(pretty_midi.Note(90, 64, 0.0, 1.0))
+    arranged_path = tmp_path / "arranged.mid"
+    arranged.write(str(arranged_path))
+    output = tmp_path / "output.mid"
+    replace_keyboard(source, arranged_path, output)
+    assert [track.program for track in pretty_midi.PrettyMIDI(str(output)).instruments] == [0]
+
+
 def test_keyboard_mix_and_selected_reduction(tmp_path):
     piano_wav, other_wav = tmp_path / "piano.wav", tmp_path / "other.wav"
     sf.write(str(piano_wav), np.full((8000, 2), 0.25, dtype="float32"), 8000, subtype="FLOAT")

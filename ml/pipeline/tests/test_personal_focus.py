@@ -32,10 +32,10 @@ def one_track(part, start=0.0, notes=1):
 
 
 def run_personal(tmp_path, monkeypatch, requested, *, in_song=True, workers=1,
-                 personal=True, absent=(), capture_logits=True):
+                 personal=True, absent=(), capture_logits=True, original="unknown"):
     audio = tmp_path / "song.wav"
     sf.write(str(audio), np.zeros((16000, 2), dtype="float32"), 8000, subtype="FLOAT")
-    args = SimpleNamespace(audio=audio, output_dir=tmp_path / "run", original="unknown",
+    args = SimpleNamespace(audio=audio, output_dir=tmp_path / "run", original=original,
                            requested=requested, personal=personal, model="large",
                            midigpt_model="yellow_medium", device="cpu", beat_checkpoint="checkpoint",
                            seed=0, resume=False, modules_root=tmp_path / "modules",
@@ -71,6 +71,7 @@ def run_personal(tmp_path, monkeypatch, requested, *, in_song=True, workers=1,
         return output
 
     monkeypatch.setitem(sys.modules, "full_score", SimpleNamespace(guitar_tracks=guitar_tracks, build=build))
+    monkeypatch.setitem(sys.modules, "piano_playable", SimpleNamespace(process=lambda midi: (midi, {})))
     monkeypatch.setattr(unified, "guitar_stereo", lambda path, cfg: {"two_guitars": False})
     runner = Runner(args)
     focus = next(iter(runner.requested_parts))
@@ -169,6 +170,14 @@ def test_personal_needs_one_instrument_and_unknown_original(tmp_path, capsys):
             cli([str(audio), str(tmp_path / "run"), "--personal", "--no-publish", *extra])
         assert "--personal" in capsys.readouterr().err
 
+
+def test_known_original_without_keyboard_generates_one_keyboard(tmp_path, monkeypatch):
+    runner, commands, result, _ = run_personal(
+        tmp_path, monkeypatch, "keyboard,bass", personal=False, original="bass,drums")
+    assert sorted(transcribed(commands)) == ["bass", "drums"]
+    assert "keyboard_mix" not in runner.manifest["completed"]
+    assert runner.manifest["generated_targets"] == ["piano"]
+    assert sum(unified.family(track) == "piano" for track in result.instruments) == 1
 
 
 @pytest.mark.parametrize("workers", [1, 2])
