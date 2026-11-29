@@ -8,12 +8,15 @@ queued again and unified.py --resume continues from the last finished stage.
 from __future__ import annotations
 
 import json
+import math
 import os
 import logging
 import shutil
+import subprocess
 import threading
 import time
 import uuid
+import wave
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Callable
@@ -21,6 +24,25 @@ from typing import Callable
 from .runners import NoAgent, PodTimeout, RunnerError, TransientPodFailure, to_wav
 
 STATES = ("uploading", "queued", "running", "publishing", "cancelling", "cancelled", "complete", "failed")
+
+
+def input_duration_seconds(audio: Path) -> float | None:
+    """Measure decoded input, without using the output MIDI or normalized score length."""
+    try:
+        with wave.open(str(audio), "rb") as wav:
+            duration = wav.getnframes() / wav.getframerate()
+            return duration if duration > 0 else None
+    except (OSError, ValueError, EOFError, wave.Error, ZeroDivisionError):
+        if shutil.which("ffprobe") is None:
+            return None
+    result = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                             "-of", "default=noprint_wrappers=1:nokey=1", str(audio)],
+                            capture_output=True, text=True, check=False)
+    try:
+        duration = float(result.stdout.strip())
+    except ValueError:
+        return None
+    return duration if result.returncode == 0 and math.isfinite(duration) and duration > 0 else None
 
 
 @dataclass
@@ -33,6 +55,9 @@ class Job:
     created_at: float = field(default_factory=time.time)
     started_at: float | None = None
     finished_at: float | None = None
+    audio_duration_seconds: float | None = None
+    publish_started_at: float | None = None
+    publish_finished_at: float | None = None
     error: str | None = None
     # what the app asked for besides `requested` (kept for the pipeline; unified.py does not read them yet)
     original: list[str] = field(default_factory=list)
@@ -86,7 +111,8 @@ class JobStore:
         tmp.replace(self.path(job.id))
         # Progress-note updates are frequent; the analysis ledger only needs
         # lifecycle changes. Avoid manifest reads and SQLite writes on each note.
-        state = (job.state, job.started_at, job.finished_at, job.error_code, job.reason)
+        state = (job.state, job.started_at, job.finished_at, job.error_code, job.reason,
+                 job.audio_duration_seconds, job.publish_started_at, job.publish_finished_at)
         if self.on_save is not None and self._recorded_state.get(job.id) != state:
             try:
                 self.on_save(job)
@@ -494,6 +520,7 @@ class Worker:
             return
         try:
             audio = to_wav(store.inputs / job.filename)
+            store.update(job, audio_duration_seconds=input_duration_seconds(audio))
             if self._is_cancelling(job.id):
                 self._finish_cancel(job)
                 return
@@ -515,7 +542,9 @@ class Worker:
                 self._finish_cancel(job)
                 return
             if not (run / "scores" / "score_outputs.json").is_file():
+                store.update(job, publish_started_at=time.time(), publish_finished_at=None)
                 self._publish(job, run, log, note)
+                store.update(job, publish_finished_at=time.time())
             if self._is_cancelling(job.id):
                 self._finish_cancel(job)
                 return
@@ -527,6 +556,8 @@ class Worker:
                 return
             free_space(run, store.inputs, job.filename)
         except Exception as exc:  # any failure ends this job, never the worker
+            if job.publish_started_at is not None and job.publish_finished_at is None:
+                store.update(job, publish_finished_at=time.time())
             if self._is_cancelling(job.id):
                 self._finish_cancel(job)
                 return

@@ -45,6 +45,7 @@ Settings (environment variables):
 from __future__ import annotations
 
 import logging
+import json
 import os
 import re
 import threading
@@ -70,6 +71,22 @@ CHUNK = 1024 * 1024
 
 MODES = ("band", "personal")
 
+
+def job_stage_times(job, run: Path) -> dict | None:
+    try:
+        stages = json.loads((run / "manifest.json").read_text(encoding="utf-8")).get("stage_times")
+    except (OSError, ValueError, AttributeError):
+        stages = None
+    stages = dict(stages) if isinstance(stages, dict) else {}
+    if job.publish_started_at is not None:
+        stages["publish_scores"] = {
+            "started_at": job.publish_started_at, "finished_at": job.publish_finished_at,
+            "status": ("running" if job.publish_finished_at is None else
+                       "failed" if job.state == "failed" else "complete"),
+        }
+    return stages or None
+
+
 def create_app(store: JobStore | None = None, runner=None, start_worker: bool = True,
                accounts: Accounts | None = None) -> FastAPI:
     guitar_count_option()  # fail at startup for a mistyped classifier setting
@@ -78,7 +95,8 @@ def create_app(store: JobStore | None = None, runner=None, start_worker: bool = 
                               Path(os.environ.get("ROCKY_INPUTS", "/data/input/app")))
     runner = runner or make_runner(os.environ.get("ROCKY_RUNNER", "kubernetes"))
     accounts = accounts or Accounts(store.root / "rocky.db")
-    store.on_save = lambda job: accounts.record_experiment_job(job, model_assignment(store.run_dir(job.id)))
+    store.on_save = lambda job: accounts.record_experiment_job(
+        job, model_assignment(store.run_dir(job.id)), job_stage_times(job, store.run_dir(job.id)))
     def purged(job_id: str) -> None:
         accounts.delete_experiment_job(job_id)
         accounts.forget_job(job_id)  # no phone can open it any more
@@ -87,7 +105,8 @@ def create_app(store: JobStore | None = None, runner=None, start_worker: bool = 
         if store.is_deleted(existing.id):  # Worker.start purges deleted songs and their rows
             continue
         try:
-            accounts.record_experiment_job(existing, model_assignment(store.run_dir(existing.id)))
+            accounts.record_experiment_job(existing, model_assignment(store.run_dir(existing.id)),
+                                           job_stage_times(existing, store.run_dir(existing.id)))
         except Exception:  # analysis records must not keep the API from starting
             logging.exception("Could not record experiment state for job %s", existing.id)
     worker = Worker(store, runner, int(os.environ.get("ROCKY_PARALLEL", "1")))
