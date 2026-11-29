@@ -23,6 +23,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import json
 import re
 import secrets
 import sqlite3
@@ -204,6 +205,8 @@ CREATE TABLE IF NOT EXISTS experiment_jobs (
     started_at REAL,
     finished_at REAL,
     processing_seconds REAL,
+    audio_duration_seconds REAL,
+    stage_times_json TEXT,
     failure_code TEXT,
     rejection_reason TEXT,
     assigned_model TEXT,
@@ -271,6 +274,8 @@ class Accounts:
             add("ratings", column, kind)
         add("experiment_jobs", "user_id", "INTEGER")  # who uploaded the job (null: unknown)
         add("experiment_jobs", "mode", "TEXT")        # band or personal
+        add("experiment_jobs", "audio_duration_seconds", "REAL")
+        add("experiment_jobs", "stage_times_json", "TEXT")
         self.db.execute("CREATE INDEX IF NOT EXISTS idx_experiment_jobs_user ON experiment_jobs(user_id)")
 
     def _tx(self):
@@ -636,7 +641,8 @@ class Accounts:
 
     # ---------- ratings ----------
 
-    def record_experiment_job(self, job, model: dict | None = None) -> None:
+    def record_experiment_job(self, job, model: dict | None = None,
+                              stage_times: dict | None = None) -> None:
         """Persist every job outcome so unrated and failed jobs remain in the alpha denominator."""
         model = model or {}
         duration = (round(max(0.0, job.finished_at - job.started_at), 3)
@@ -647,12 +653,14 @@ class Accounts:
                        job_id, state, created_at, started_at, finished_at, processing_seconds,
                        failure_code, rejection_reason, assigned_model, applied_model, model_sha256,
                        model_manifest_sha256, assignment_probability, predicted_guitars,
-                       experiment_eligible, user_id, mode)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                       experiment_eligible, user_id, mode, audio_duration_seconds, stage_times_json)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT(job_id) DO UPDATE SET
                        user_id = COALESCE(excluded.user_id, experiment_jobs.user_id), mode = excluded.mode,
                        state = excluded.state, started_at = excluded.started_at,
                        finished_at = excluded.finished_at, processing_seconds = excluded.processing_seconds,
+                       audio_duration_seconds = COALESCE(excluded.audio_duration_seconds, experiment_jobs.audio_duration_seconds),
+                       stage_times_json = COALESCE(excluded.stage_times_json, experiment_jobs.stage_times_json),
                        failure_code = excluded.failure_code, rejection_reason = excluded.rejection_reason,
                        assigned_model = COALESCE(excluded.assigned_model, experiment_jobs.assigned_model),
                        applied_model = CASE WHEN excluded.assigned_model IS NOT NULL
@@ -671,7 +679,9 @@ class Accounts:
                  job.error_code, job.reason, model.get("assigned_model"), model.get("applied_model"),
                  model.get("model_sha256"), model.get("model_manifest_sha256"),
                  model.get("assignment_probability"), model.get("predicted_guitars"),
-                 model.get("experiment_eligible"), getattr(job, "user_id", None), getattr(job, "mode", None)))
+                 model.get("experiment_eligible"), getattr(job, "user_id", None), getattr(job, "mode", None),
+                 getattr(job, "audio_duration_seconds", None),
+                 json.dumps(stage_times, sort_keys=True) if stage_times else None))
 
     def set_experiment_owner(self, job_id: str, user_id: int) -> None:
         """A song uploaded without a login was saved to this member's library: record them as its owner."""

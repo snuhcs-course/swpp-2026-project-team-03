@@ -1,12 +1,17 @@
 """Alpha denominators include unrated and failed jobs, but honor song deletion."""
 
 import json
+import sqlite3
+import subprocess
+import wave
 
 import pytest
 from fastapi.testclient import TestClient
 
 from rocky_server.app import create_app
-from rocky_server.jobs import JobStore, Worker
+from rocky_server.accounts import Accounts, SCHEMA
+from rocky_server.jobs import JobStore, Worker, input_duration_seconds
+from rocky_server import jobs
 from rocky_server.rating_model import rating_model
 from test_accounts import client  # noqa: F401 - pytest fixture
 from fake_pipeline import FakeRunner
@@ -26,6 +31,100 @@ def manifest(store, job_id, arm, *, result=None, status="running"):
 
 def row(accounts, job_id):
     return accounts.db.execute("SELECT * FROM experiment_jobs WHERE job_id = ?", (job_id,)).fetchone()
+
+
+def test_input_duration_and_publish_stage_are_saved_with_job(client):  # noqa: F811
+    store, accounts = client.app_state.store, client.app_state.accounts
+    job = store.create("duration", "", ["piano"])
+    audio = store.inputs / f"{job.id}.wav"
+    with wave.open(str(audio), "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(8000)
+        wav.writeframes(b"\0\0" * 12000)
+    assert input_duration_seconds(audio) == 1.5
+    store.update(job, filename=audio.name)
+    client.app_state.worker.run(job)
+    saved = row(accounts, job.id)
+    stages = json.loads(saved["stage_times_json"])
+    assert saved["state"] == "complete" and saved["audio_duration_seconds"] == 1.5
+    assert stages["publish_scores"]["status"] == "complete"
+    assert stages["publish_scores"]["started_at"] <= stages["publish_scores"]["finished_at"]
+    client.app_state.worker.runner.fail_stage = "reject"
+    rejected = store.create("rejected", "", ["piano"])
+    rejected_audio = store.inputs / f"{rejected.id}.wav"
+    with wave.open(str(rejected_audio), "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(8000)
+        wav.writeframes(b"\0\0" * 12000)
+    store.update(rejected, filename=rejected_audio.name)
+    client.app_state.worker.run(rejected)
+    assert row(accounts, rejected.id)["state"] == "failed"
+    assert row(accounts, rejected.id)["audio_duration_seconds"] == 1.5
+
+
+def test_ffprobe_timeout_does_not_fail_duration_measurement(tmp_path, monkeypatch):
+    audio = tmp_path / "not-a-wave.mp3"
+    audio.write_bytes(b"not a wave")
+    monkeypatch.setattr(jobs.shutil, "which", lambda _: "ffprobe")
+
+    def timed_out(command, **kwargs):
+        assert kwargs["timeout"] == 15
+        raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+
+    monkeypatch.setattr(jobs.subprocess, "run", timed_out)
+    assert input_duration_seconds(audio) is None
+
+
+def test_cancelling_during_publish_records_cancelled_stage(client, monkeypatch):  # noqa: F811
+    store, accounts, worker = client.app_state.store, client.app_state.accounts, client.app_state.worker
+    job = store.create("cancel during publish", "", ["piano"])
+    audio = store.inputs / f"{job.id}.wav"
+    with wave.open(str(audio), "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(8000)
+        wav.writeframes(b"\0\0" * 8000)
+    store.update(job, filename=audio.name)
+
+    def cancel_publish(job_id, run, log, note):
+        assert worker.cancel(job_id) == "cancelling"
+        raise RuntimeError("PDF runner stopped after cancellation")
+
+    monkeypatch.setattr(worker.runner, "run_pdf", cancel_publish)
+    worker.run(job)
+    saved = row(accounts, job.id)
+    assert saved["state"] == "cancelled"
+    assert json.loads(saved["stage_times_json"])["publish_scores"]["status"] == "cancelled"
+    assert store.get(job.id).publish_finished_at is not None
+
+
+def test_failed_stage_times_survive_job_restart(client):  # noqa: F811
+    store, accounts = client.app_state.store, client.app_state.accounts
+    job = store.create("failed", "", ["piano"])
+    run = store.run_dir(job.id)
+    run.mkdir()
+    (run / "manifest.json").write_text(json.dumps({"stage_times": {
+        "bs_roformer": {"started_at": 100.0, "finished_at": 105.0, "status": "failed"}}}))
+    store.update(job, state="failed", started_at=100.0, finished_at=105.0)
+    assert json.loads(row(accounts, job.id)["stage_times_json"])["bs_roformer"]["status"] == "failed"
+    create_app(store, FakeRunner(), start_worker=False, accounts=accounts)
+    assert json.loads(row(accounts, job.id)["stage_times_json"])["bs_roformer"]["finished_at"] == 105.0
+
+
+def test_existing_experiment_database_gains_telemetry_columns(tmp_path):
+    path = tmp_path / "old.db"
+    old_schema = SCHEMA.replace("    audio_duration_seconds REAL,\n    stage_times_json TEXT,\n", "")
+    with sqlite3.connect(path) as db:
+        db.executescript(old_schema)
+        db.execute("INSERT INTO experiment_jobs (job_id, state, created_at) VALUES (?, ?, ?)",
+                   ("existing", "complete", 10.0))
+    accounts = Accounts(path)
+    saved = row(accounts, "existing")
+    assert saved["state"] == "complete"
+    assert saved["audio_duration_seconds"] is None and saved["stage_times_json"] is None
+    accounts.db.close()
 
 
 def test_unrated_failed_job_keeps_assignment_until_deletion(client):  # noqa: F811
