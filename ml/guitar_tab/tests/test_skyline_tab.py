@@ -118,6 +118,16 @@ def test_two_notes_over_a_held_rhythm_chord_are_a_lead_double_stop():
     assert all(n.end > n.start for n in lead)      # double-stop notes are not cut against each other
 
 
+def test_a_power_chord_moved_up_over_a_barely_overlapping_chord_stays_in_the_rhythm():
+    # E5 rings 20 ms into a G5 power chord struck higher up the neck: a chord change, not a lead double-stop
+    notes = [N(40, 0.0, 1.02), N(47, 0.0, 1.02), N(52, 0.0, 1.02), N(76, 0.0, 0.5),
+             N(55, 1.0, 2.0), N(62, 1.0, 2.0)]
+    lead, rhythm, st = split_and_clean(notes, "standard")
+    assert st["lead_double_stops"] == 0
+    assert [n.pitch for n in lead if n.start == 1.0] == [62]
+    assert [n.pitch for n in rhythm if n.start == 1.0] == [55]
+
+
 def test_two_notes_without_a_held_rhythm_chord_stay_split():
     notes = [N(40, 0.0, 0.5), N(70, 1.0, 1.25), N(73, 1.0, 1.25)]
     lead, rhythm, st = split_and_clean(notes, "standard")

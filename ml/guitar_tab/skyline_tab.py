@@ -171,7 +171,8 @@ def split_and_clean(notes, tuning, chord_reduction=True):
     """Skyline split: the highest note at each onset -> lead, the rest -> rhythm.
 
     One exception (lead double-stop): when exactly two notes start together, no more than LEAD_PAIR semitones
-    apart, both above a rhythm chord that is still sounding, both go to the lead. The rhythm guitar does not
+    apart, both above a rhythm chord that is still sounding under them (through at least half of the shorter
+    of the two), both go to the lead. The rhythm guitar does not
     restrike while it holds a chord, so the lower of the two belongs to the lead too
     (Sweet Child O Mine bars 83, 97, 110: D#5+F5, A#4+C#5 over a held power chord).
     """
@@ -184,8 +185,12 @@ def split_and_clean(notes, tuning, chord_reduction=True):
     for t, grp in groups.items():
         grp = sorted(grp, key=lambda n: n.pitch)
         top = grp[-1]
+        # the rhythm chord must still ring under the pair (through at least half of its shorter note), not just
+        # overlap its onset: MuScriptor notes often run a little into the next one, and a two-note power chord
+        # moved up the neck would otherwise leave the rhythm part
+        under = t + max(1e-3, 0.5 * min(grp[0].end - grp[0].start, top.end - top.start))
         pair = (len({n.pitch for n in grp}) == 2 and grp[-1].pitch - grp[0].pitch <= LEAD_PAIR
-                and held_end > t + 1e-3 and grp[0].pitch > held_top)
+                and held_end >= under and grp[0].pitch > held_top)
         if pair:
             lead += [pretty_midi.Note(100, fold_range(n.pitch, tuning), n.start, n.end) for n in (grp[0], top)]
             stats["lead_double_stops"] += 1
