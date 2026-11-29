@@ -16,15 +16,22 @@ Runs in its own small Pod (rocky-logkeeper) in the gpu22 workspace and, every IN
 
 A Pod's log and status exist only while the Pod exists, so they are polled every minute.
 
+Retention (team decision 11/29: option D, N = 14): once a day, files of earlier KST days are
+gzip-compressed (YYYY-MM-DD.log.gz / .jsonl.gz) and files 14 or more days old are deleted
+(LOGKEEPER_KEEP_DAYS). A line that arrives late for a compressed day is appended to its .gz
+(gzip allows several members in one file; zcat and gunzip read them as one).
+
 Standard library only (python:3.12-slim). Talks to the Kubernetes API with the Pod's own
 service account. Needs: list pods, get pods/log; list events is used when allowed. The first loop prints
 whether each read worked.
 
 Draft written with Claude (AI). Not part of the app.
 """
+import gzip
 import json
 import os
 import re
+import shutil
 import ssl
 import sys
 import time
@@ -40,6 +47,8 @@ API = "https://kubernetes.default.svc"
 ROOT = Path(os.environ.get("LOGKEEPER_DIR", "/data/logs"))
 POD = os.environ.get("LOGKEEPER_POD", "rocky-api")
 INTERVAL = int(os.environ.get("LOGKEEPER_INTERVAL", "300"))
+KEEP_DAYS = int(os.environ.get("LOGKEEPER_KEEP_DAYS", "14"))
+LOG_SUBDIRS = ("rocky-api", "pods", "k8s-events")
 STATE = ROOT / ".logkeeper-state.json"
 # "?email=a@b.c&x=1" -> "?email=***&x=***": keep the parameter name, drop the value
 QUERY_VALUE = re.compile(r"([?&][^=\s&\"]+)=[^&\s\"]*")
@@ -79,8 +88,52 @@ def append(path: Path, lines):
     if not lines:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
+    packed = path.with_name(path.name + ".gz")
+    if packed.exists():  # that day is already compressed: add a gzip member
+        with gzip.open(packed, "at", encoding="utf-8") as fh:
+            fh.writelines(lines)
+        return
     with open(path, "a", encoding="utf-8") as fh:
         fh.writelines(lines)
+
+
+def file_day(path: Path):
+    """'2026-12-07.log' / '2026-12-07.jsonl.gz' -> date, or None for other files."""
+    try:
+        return datetime.strptime(path.name[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
+def housekeeping(today=None) -> tuple[int, int]:
+    """Compress files of earlier days; delete files KEEP_DAYS or more days old. Returns (zipped, deleted)."""
+    today = today or datetime.now(KST).date()
+    zipped = deleted = 0
+    for sub in LOG_SUBDIRS:
+        folder = ROOT / sub
+        if not folder.is_dir():
+            continue
+        for path in sorted(folder.iterdir()):
+            day = file_day(path)
+            if day is None or not path.is_file() or path.name.endswith(".tmp"):
+                continue
+            if (today - day).days >= KEEP_DAYS:
+                path.unlink()
+                deleted += 1
+            elif day < today and path.suffix != ".gz":
+                packed = path.with_name(path.name + ".gz")
+                tmp = path.with_name(path.name + ".gz.tmp")
+                with open(path, "rb") as src, gzip.open(tmp, "wb") as dst:
+                    shutil.copyfileobj(src, dst)
+                if packed.exists():  # late lines were added to the .gz meanwhile: keep both
+                    with open(packed, "ab") as dst, open(tmp, "rb") as src:
+                        shutil.copyfileobj(src, dst)
+                    tmp.unlink()
+                else:
+                    tmp.replace(packed)
+                path.unlink()
+                zipped += 1
+    return zipped, deleted
 
 
 def load_state():
@@ -194,6 +247,14 @@ def main():
     first = True
     forbidden = set()
     while True:
+        today = datetime.now(KST).strftime("%Y-%m-%d")
+        if state.get("housekeeping_day") != today:
+            try:
+                zipped, deleted = housekeeping()
+                log(f"housekeeping: {zipped} compressed, {deleted} deleted (keep {KEEP_DAYS} days)")
+                state["housekeeping_day"] = today
+            except Exception as e:  # noqa: BLE001  try again on the next loop
+                log(f"housekeeping: {type(e).__name__}: {str(e)[:200]}")
         for name, step in (("events", keep_events), ("pods", keep_pods), ("rocky-api log", keep_log)):
             if name in forbidden:
                 continue

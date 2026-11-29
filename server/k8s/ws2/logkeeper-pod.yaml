@@ -1,5 +1,6 @@
 # gpu22: keeps the rocky-api log and Pod status changes on the volume (Beta plan I3), every 60 s.
 # Events are skipped: the workspace's service account gets HTTP 403 on them.
+# Retention: earlier days gzip-compressed, deleted after 14 days (LOGKEEPER_KEEP_DAYS).
 # CPU only, stays up. Code: /data/ops/logkeeper.py. Output: /data/logs/{rocky-api,pods}/YYYY-MM-DD.*
 #
 #   k22 cp logkeeper.py rocky-api:/data/ops/logkeeper.py
@@ -23,6 +24,9 @@ spec:
       env:
         - name: LOGKEEPER_INTERVAL
           value: "60"
+        # earlier days are gzip-compressed; files 14 or more days old are deleted (team decision 11/29)
+        - name: LOGKEEPER_KEEP_DAYS
+          value: "14"
       resources:
         limits:
           cpu: "200m"
