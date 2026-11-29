@@ -52,7 +52,7 @@ Get-ChildItem -LiteralPath $results -Directory | ForEach-Object { $runs += @('--
 & $py tests/verify_midigpt_prep.py '<feature-midigpt checkout>\ml\midigpt'
 ```
 
-MIDI-GPT의 고정 fixture smoke는 `classify(0,26,33,48)`와 드럼 분류, 가장 오래 지속되는 템포 선택, 한 곡의 `piano/guitar/bass/drums/other_00.mid` 분리 및 MIDI 재열기를 확인한다. 모델 추론은 호출하지 않는다.
+MIDI-GPT의 고정 fixture smoke는 `classify(0,26,33,48)`와 드럼 분류, 가장 오래 지속되는 템포 선택, 입력의 `piano/guitar/bass/drums/other_00.mid` 분리 및 MIDI 재열기를 확인한다. 모델 추론은 호출하지 않는다.
 
 Wiki 초안의 P1·P2·P4는 이 준비 단계 smoke와 대응하고, P5의 파트 추가·기존 트랙 보존은 unified pytest의 mock 통합 사례로 확인했다. P3의 정답 MIDI 대비 평가 지표 동일 입력 검사와 실제 모델의 생성 품질은 이번 로컬 실행 대상이 아니다.
 
@@ -68,9 +68,9 @@ Wiki 초안의 P1·P2·P4는 이 준비 단계 smoke와 대응하고, P5의 파�
 | `compileall` / `node --check` | **통과** | 최신 pipeline Python 문법 / GP5 변환 JS 문법 |
 | SGS 활성 YAML 4개 | **통과** | 모두 `kind: Pod`, `ferrari`, 기존 PVC `/data` 마운트; GPU Pod는 GPU 1개 제한. `legacy/` Job은 적용 대상에서 제외 |
 | `ml/gp5-to-pdf/results` | **18/18 통과** | 기존 변환 PDF의 SHA-256과 `pdfinfo` 페이지 수가 manifest와 일치 |
-| 저장된 12곡 결과 (`rocky-validation-guitar2-score-fix-20261104`) | **12/12 파일 무결성 통과** | 총 PDF 80개·MP3 80개, MIDI 재열기, 각 파일 크기·SHA-256·PDF 페이지·MP3 헤더·출처 해시 |
-| 저장된 1곡 지연 시간 실험 (`integrated_output`) | **1/1 파일 무결성 통과** | pipeline contract 10, PDF 7개·MP3 7개, MIDI 5트랙 |
-| T6 기타·베이스 운지, 저장된 12곡 | **관측 범위에서 통과** | GP5 34개: 기타 onset 14,286개, 베이스 onset 7,451개; 불가능한 onset·음역 초과·베이스 화음 0개 |
+| 저장된 대상 곡 결과 (`rocky-validation-guitar2-score-fix-20261104`) | **파일 무결성 통과** | 총 PDF 80개·MP3 80개, MIDI 재열기, 각 파일 크기·SHA-256·PDF 페이지·MP3 헤더·출처 해시 |
+| 저장된 대상 곡 지연 시간 실험 (`integrated_output`) | **파일 무결성 통과** | pipeline contract 10, PDF 7개·MP3 7개, MIDI 5트랙 |
+| T6 기타·베이스 운지, 저장된 대상 곡 | **관측 범위에서 통과** | GP5 34개: 기타 onset 14,286개, 베이스 onset 7,451개; 불가능한 onset·음역 초과·베이스 화음 0개 |
 
 ### Python pipeline line coverage
 
@@ -104,10 +104,10 @@ SGS의 기존 `rocky-files` Pod에서 `/data/pipeline`을 읽기 전용으로 �
 
 ## 4. 판정의 한계와 남은 검증
 
-**코드·파일 계약 검사는 통과했다. 최신 코드의 전체 GPU 추론과 발행을 이번 세션에서 새로 실행했다고 판정하지 않는다.** 저장된 12곡은 pipeline contract 8과 score contract 4의 과거 결과이고, 11/04 지연 시간 실험의 1곡은 pipeline contract 10이지만 score contract 4이다. 현재 `736432a`의 MP3 발행 계약은 **version 5**이므로 위 무결성 검사는 새 악기 패치의 실제 MP3 음색을 검증하지 않는다. 해당 변경은 pytest의 MuseScore 호출·악기 표기 검사까지만 확인했다. 악기별 MP3를 직접 듣는 M1, 실제 PDF 가독성 M2와 공유 M3도 이번 검사에 포함하지 않았다.
+**코드·파일 계약 검사는 통과했다. 최신 코드의 전체 GPU 추론과 발행을 이번 세션에서 새로 실행했다고 판정하지 않는다.** 저장된 대상 곡은 pipeline contract 8과 score contract 4의 과거 결과이고, 11/04 지연 시간 실험의 대상 곡은 pipeline contract 10이지만 score contract 4이다. 현재 `736432a`의 MP3 발행 계약은 **version 5**이므로 위 무결성 검사는 새 악기 패치의 실제 MP3 음색을 검증하지 않는다. 해당 변경은 pytest의 MuseScore 호출·악기 표기 검사까지만 확인했다. 악기별 MP3를 직접 듣는 M1, 실제 PDF 가독성 M2와 공유 M3도 이번 검사에 포함하지 않았다.
 
-`ml/eval-set`의 사전 선언 기준과 비교하면 T1–T3 및 T1′–T3′의 RWC F1 비교는 이번 세션에서 재실행하지 않았다. T4의 `band14` 100% 성공은 저장된 결과가 12곡뿐이라 충족 여부를 말할 수 없다. T5는 과거 Immigrant Song 1곡에서 GPU 303.55초·출판 약 67초가 기록되었으나, 3분 곡 14개에 대한 현재 기준 측정은 아니다. T6은 기타·베이스 12곡의 저장 GP5만 검사했으며 실제 키보드 악보의 연주 가능성은 별도 검증이 필요하다. GP5 → PDF는 신규 Tabtify 업로드를 실행하지 않았고 기존 18개 PDF의 무결성만 확인했다.
+`ml/eval-set`의 사전 선언 기준과 비교하면 T1–T3 및 T1′–T3′의 RWC F1 비교는 이번 세션에서 재실행하지 않았다. T4의 `band14` 100% 성공은 저장된 결과가 대상 곡뿐이라 충족 여부를 말할 수 없다. T5는 과거 샘플 N 대상 곡에서 GPU 303.55초·출판 약 67초가 기록되었으나, 목표 길이의 입력에 대한 현재 기준 측정은 아니다. T6은 기타·베이스 대상 곡의 저장 GP5만 검사했으며 실제 키보드 악보의 연주 가능성은 별도 검증이 필요하다. GP5 → PDF는 신규 Tabtify 업로드를 실행하지 않았고 기존 18개 PDF의 무결성만 확인했다.
 
 Wiki의 AT1–AT5 앱·서버 인수 시나리오도 이 모듈 검사의 범위 밖이다. 앱의 실제 업로드·상태 조회·결과 다운로드와 모바일 재생·공유에는 별도 시스템 검증이 필요하다.
 
-Wiki는 서버·pipeline 테스트를 push/PR 때 실행하도록 계획했지만, 이 브랜치에는 `.github`의 pipeline CI workflow가 없다. 따라서 이번 로컬 성공이 향후 PR의 자동 통과를 뜻하지 않는다. 모델·가중치·서비스 버전이 바뀌면 새 출력 디렉터리에서 실제 1곡 GPU → score contract 5 PDF/MP3 생성과 청취 확인을 먼저 실행하고, `eval/eval_set.csv`의 고정 세트로 T1–T6을 보고해야 한다.
+Wiki는 서버·pipeline 테스트를 push/PR 때 실행하도록 계획했지만, 이 브랜치에는 `.github`의 pipeline CI workflow가 없다. 따라서 이번 로컬 성공이 향후 PR의 자동 통과를 뜻하지 않는다. 모델·가중치·서비스 버전이 바뀌면 새 출력 디렉터리에서 실제 대상 곡 GPU → score contract 5 PDF/MP3 생성과 청취 확인을 먼저 실행하고, `eval/eval_set.csv`의 고정 세트로 T1–T6을 보고해야 한다.

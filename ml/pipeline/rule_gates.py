@@ -13,7 +13,7 @@ Two rules run inside unified.py:
    the small sound left in a stem while the instrument is resting.
    Notes of pitched stems are also cut where their stem stays quiet, since
    MuScriptor can hold the last note before a rest until the next onset
-   (한 페이지가 될 수 있게: one note held for 11 s over bars 113-120).
+   (샘플 I: one note held for 11 s over bars 113-120).
    When the original lineup is unknown, a stem left with very few notes is
    then treated as absent. A declared instrument is never removed this way;
    it is reported as "faint" instead, so the app can warn about that part.
@@ -186,7 +186,7 @@ def guitar_stereo(path: Path, cfg: GateConfig) -> dict:
     take the median left/right correlation and the median energy balance
     |L - R| / (L + R). Two guitars panned apart give a low correlation with
     balanced sides; one guitar panned to one side gives a low correlation
-    but a large balance (Immigrant Song), and a centred guitar gives a high
+    but a large balance (샘플 N), and a centred guitar gives a high
     correlation. Thresholds: benchmarks/2026-11-09-rule-gates.md.
     """
     audio, rate = sf.read(str(path), dtype="float32", always_2d=True)

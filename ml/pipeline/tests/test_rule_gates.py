@@ -75,7 +75,7 @@ def test_notes_in_a_resting_stem_are_dropped(tmp_path):
 
 
 def test_note_held_into_a_rest_is_cut_where_the_stem_goes_quiet(tmp_path):
-    # like 한 페이지가 될 수 있게: the last note before a rest is held until the next onset
+    # like 샘플 I: the last note before a rest is held until the next onset
     wav = tmp_path / "guitar.wav"
     sf.write(str(wav), np.concatenate([tone(4, 0.3), tone(10, 0.001), tone(4, 0.3)]), RATE, subtype="FLOAT")
     midi = pretty_midi.PrettyMIDI()
@@ -136,8 +136,8 @@ def test_sparse_stem_is_absent_only_when_original_unknown(tmp_path):
 
 
 @pytest.mark.parametrize("pan,two", [
-    ("apart", True),       # different guitars on the left and the right (21 Guns, 한 페이지가 될 수 있게)
-    ("one_side", False),   # one guitar panned hard to one side (Immigrant Song)
+    ("apart", True),       # different guitars on the left and the right (샘플 F, 샘플 I)
+    ("one_side", False),   # one guitar panned hard to one side (샘플 N)
     ("centre", False),     # one guitar in the middle
 ])
 def test_guitar_stereo_check(tmp_path, pan, two):

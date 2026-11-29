@@ -159,7 +159,7 @@ stem's loudest 23 ms frame from just before the onset to 0.2 s after it
 MuScriptor writes from the residue of a resting stem. Except for drums, the
 gate also cuts a note's end where its stem stays more than 30 dB below its
 playing level for 0.5 s: MuScriptor can hold the last note before a rest until
-the next onset (한 페이지가 될 수 있게 held one E♭5 for 11 s over bars 113-120,
+the next onset (샘플 I held one E♭5 for 11 s over bars 113-120,
 which the TAB showed as one tied note per bar). Contract 12 adds this trim.
 The gated MIDI goes to `stem_midi_gated/`; the raw MuScriptor output stays in
 `stem_midi/`, and `note_gate.json` records per-stem counts.
@@ -199,7 +199,7 @@ python measure_gates.py /data/output_unified/hanpe --rest guitar:212.0-224.5
 
 It needs runs that still have `stems/` (run with `--no-publish`; the server
 deletes stems after a song is complete). Choose `--min-band-ratio` below the
-lowest band14 song with a margin and above the non-band audio, and
+lowest bandvalidation input with a margin and above the non-band audio, and
 `--note-floor-db` between the rest-passage notes and the played notes.
 
 ## Automatic score and playback publication
@@ -227,7 +227,7 @@ MP3 exports with two workers by default (the CPU Pod passes
 `--render-workers 2` explicitly). Set `--render-workers 1` to compare against
 sequential export, or use up to four after checking CPU and memory headroom.
 It writes the publication contract only after every export succeeds.
-Before the two-stage MP3 patch, on the Immigrant Song validation CPU Pod,
+Before the two-stage MP3 patch, on the 샘플 N validation CPU Pod,
 forced exports with one, two, then
 one worker took 115, 67, and 117 seconds respectively; the second serial run
 checks that the gain was not just a warm-cache effect. Package installation
@@ -306,7 +306,7 @@ From the repository root:
 Example:
 
 ```bash
-./ml/pipeline/audio_to_midi.sh "data/audio/band_songs/21 Guns - Green Day.wav"
+./ml/pipeline/audio_to_midi.sh "data/audio/band_songs/input.wav"
 ```
 
 The default model, `large`, is meant for a CUDA GPU, where transcription
@@ -369,7 +369,7 @@ The unified runner defaults to two concurrent MuScriptor stem processes on
 the SGS A100, starting with guitar and bass to reduce time waiting for the
 longest stem. `--transcription-workers 1` uses one process and loads the model
 once for all stems; `--transcription-workers 4` is available for comparison.
-On the Immigrant Song validation, the one-process stage took 200.54 seconds,
+On the 샘플 N validation, the one-process stage took 200.54 seconds,
 two workers took 160.82 seconds with the long-stem-first order (166.03 seconds
 in the old order), and four took 159.23 seconds. Peak GPU memory
 for two/four workers was 22,343/44,684 MiB. All four MIDI files were
@@ -400,7 +400,7 @@ against the source run's MIDI in `summary.json`. For PDF/MP3 comparison,
 rerun `publish_scores.py` on the same completed score with `--force` and
 `--render-workers 1` or `2`, keeping the CPU Pod's limits unchanged.
 
-The 12-song November 3 validation gave a baseline median of 807.5 seconds
+The November 3 validation gave a baseline median of 807.5 seconds
 per song (GPU stage 629.5 seconds, CPU publication 178 seconds). Stem
 separation was only 14.1 seconds median; the sum of MuScriptor chunk times
 was 302.9 seconds median. These chunk times omit model loading and setup.
