@@ -107,7 +107,10 @@ def keyboard_notation(source: Path, target: Path, musescore: str, *, force: bool
               flush=True)
         stamp.unlink(missing_ok=True)
         musescore_score(source, target, musescore, force=True)
-        stamp.write_text(piano_score.cache_key(source) + " fallback\n", encoding="ascii")
+        # MuseScore killed, timed out or out of memory may work next time: only remember
+        # failures of the arrangement itself, so the next publish retries the others.
+        if not isinstance(exc, (subprocess.SubprocessError, MemoryError)):
+            stamp.write_text(piano_score.cache_key(source) + " fallback\n", encoding="ascii")
 
 
 def gp5_score(source: Path, target: Path, parts: list[tuple[str, int]], *, force: bool = False,

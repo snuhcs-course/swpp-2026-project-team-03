@@ -1,6 +1,7 @@
 """Two-hand keyboard notation: arrangement and MSCX post-processing (no MuseScore needed)."""
 
 from pathlib import Path
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
@@ -65,6 +66,29 @@ def test_thin_keeps_outer_notes_and_new_pitch_classes():
     kept = sorted(n.pitch for n in thin(chord, 3))
     assert kept[0] == 60 and kept[-1] == 76
     assert len(kept) == 3 and {p % 12 for p in kept} == {0, 4, 7}
+
+
+def test_thin_does_not_take_a_pitch_class_twice_while_a_new_one_is_left():
+    chord = [Note(0, 480, p, 90) for p in (36, 43, 52, 64, 72)]  # C2 G2 E3 E4 C5
+    kept = sorted(n.pitch for n in thin(chord, 4))
+    assert kept == [36, 43, 64, 72]  # G2 kept, not a second E
+
+
+def test_tempo_and_meter_changes_keep_their_ticks():
+    score = pretty_midi.PrettyMIDI(resolution=480, initial_tempo=100.0)
+    # tempo 100 -> 150 at tick 1440; 3/4, then 4/4 from tick 2880 (two 3/4 bars later)
+    score._tick_scales = [(0, 60.0 / (100.0 * 480)), (1440, 60.0 / (150.0 * 480))]
+    score._update_tick_to_time(10000)
+    score.time_signature_changes = [pretty_midi.TimeSignature(3, 4, 0.0),
+                                    pretty_midi.TimeSignature(4, 4, score.tick_to_time(2880))]
+    track = pretty_midi.Instrument(program=0)
+    for tick in (0, 1440, 2880, 4800, 6720):
+        track.notes.append(pretty_midi.Note(90, 72, score.tick_to_time(tick), score.tick_to_time(tick + 480)))
+    score.instruments.append(track)
+    hands, _ = arrange(score)
+    assert [hands.time_to_tick(ts.time) for ts in hands.time_signature_changes] == [0, 2880]
+    assert sorted(hands.time_to_tick(n.start) for n in hands.instruments[0].notes) == [0, 1440, 2880, 4800, 6720]
+    assert list(hands.get_tempo_changes()[1].round(3)) == [100.0, 150.0]
 
 
 def mscx(parts_pitches, measures=6, kind="quarter"):
@@ -171,3 +195,18 @@ def test_keyboard_pdf_falls_back_to_musescore_import(tmp_path, monkeypatch):
     source.write_bytes(b"MThd changed")
     publish_scores.keyboard_notation(source, target, "musescore3")
     assert len(calls) == 2
+
+
+def test_a_musescore_crash_is_not_cached_as_a_fallback(tmp_path, monkeypatch):
+    attempts = []
+    def killed(*args, **kwargs):
+        attempts.append(1)
+        raise subprocess.CalledProcessError(-9, ["musescore3"])
+    monkeypatch.setattr(piano_score, "piano_notation", killed)
+    monkeypatch.setattr(publish_scores, "musescore_score",
+                        lambda source, target, musescore, force=False: target.write_text("<museScore/>"))
+    source, target = tmp_path / "piano.mid", tmp_path / "piano_render.mscx"
+    source.write_bytes(b"MThd")
+    publish_scores.keyboard_notation(source, target, "musescore3")
+    publish_scores.keyboard_notation(source, target, "musescore3")  # retried, not skipped
+    assert len(attempts) == 2

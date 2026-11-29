@@ -6,7 +6,8 @@ on the bass staff (four or five ledger lines), both staves switching to treble c
 for a few bars, and stacks of voice rests. Here the hands are decided before MuseScore
 sees the notes:
 
-1. snap to a sixteenth grid (the MIDI is already beat-aligned, one tempo);
+1. snap to a sixteenth grid in ticks (the MIDI is already beat-aligned; its tempo map,
+   meters and keys are kept as they are);
 2. split every onset between the hands with a Viterbi pass that keeps each hand
    within five notes and a fourteen-semitone span, near its usual register, and
    moving little from the previous onset;
@@ -38,7 +39,7 @@ import pretty_midi
 
 # Bump when the arrangement or the MSCX post-processing changes, so finished runs
 # get a new PDF on the next publish instead of keeping the cached one.
-NOTATION_VERSION = "two-hand-1"
+NOTATION_VERSION = "two-hand-2"
 
 GRID = 16                 # note value of the onset grid
 MIN_STEPS = 0.5           # notes shorter than this many grid steps are dropped
@@ -193,9 +194,11 @@ def thin(hand: list[Note], cap: int) -> list[Note]:
             continue
         chosen = [group[-1], group[0]]
         classes = {n.pitch % 12 for n in chosen}
-        for n in sorted(group[1:-1], key=lambda n: (n.pitch % 12 in classes, -n.pitch)):
-            if len(chosen) == cap:
-                break
+        inner = group[1:-1]
+        while len(chosen) < cap and inner:
+            # re-rank after every pick: a pitch class just taken is no longer new
+            n = min(inner, key=lambda n: (n.pitch % 12 in classes, -n.pitch))
+            inner.remove(n)
             chosen.append(n)
             classes.add(n.pitch % 12)
         out += chosen
@@ -228,10 +231,10 @@ def arrange(score: pretty_midi.PrettyMIDI) -> tuple[pretty_midi.PrettyMIDI, dict
     right = fold(thin(block_chords(right, step), MAX_RIGHT), *FOLD_RIGHT)
     left = fold(thin(block_chords(left, step), MAX_LEFT), *FOLD_LEFT)
 
-    tempi = score.get_tempo_changes()[1]
-    out = pretty_midi.PrettyMIDI(resolution=score.resolution, initial_tempo=float(tempi[0]) if len(tempi) else 120.0)
-    out.time_signature_changes = list(score.time_signature_changes)
-    out.key_signature_changes = list(score.key_signature_changes)
+    # Keep the source's tempo map, meters and keys (all on its time axis) and swap in the
+    # hands, so bar lines stay where the band score and measures.json have them.
+    out = copy.deepcopy(score)
+    out.instruments = []
     for name, program, hand in (("Upper", RIGHT_PROGRAM, right), ("Lower", LEFT_PROGRAM, left)):
         track = pretty_midi.Instrument(program=program, name=name)
         track.notes = [pretty_midi.Note(n.velocity, n.pitch, out.tick_to_time(n.start), out.tick_to_time(n.end))
