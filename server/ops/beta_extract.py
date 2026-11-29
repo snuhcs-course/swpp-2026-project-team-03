@@ -2,7 +2,9 @@
 
 Copies the rows of one period from the server DB (rocky.db) into CSV files for analysis.
 Accounts appear only as their number (users.id): no email, nickname, password, photo,
-session token, invite code or song title is written.
+session token, invite code, song title or bug-report contact is written. Rating comments and
+bug-report text are kept: they are the testers' feedback on score quality and on problems
+(reported outside the team only as summarized themes, Beta Testing Plan 3.6).
 
 Run inside the rocky-api Pod (python:3.12-slim, standard library only):
 
@@ -10,7 +12,8 @@ Run inside the rocky-api Pod (python:3.12-slim, standard library only):
     python beta_extract.py --since 2026-12-07 --until 2026-12-11 --out /tmp/beta
 
 --since / --until are dates in KST, both days included. The live DB is not changed:
-the script reads a copy made with SQLite's backup API.
+the script reads an in-memory copy made with SQLite's backup API (nothing is written to disk
+except the CSV files).
 
 Tables that do not exist yet (app_events for I5, request_log for I8) are skipped and noted
 in manifest.json. New columns (for example I2 audio length, I6 stage times) are exported
@@ -24,7 +27,6 @@ import json
 import os
 import sqlite3
 import sys
-import tempfile
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -40,6 +42,7 @@ TABLES = {
     "works": ("saved_at", "ms"),
     "users": (None, None),            # every account; filter by analysis scope later
     "band_members": ("joined_at", "ms"),
+    "bug_reports": ("created_at", "ms"),  # I10 (#67)
     "app_events": ("created_at", None),   # I5, not in the DB yet; unit guessed from values
     "request_log": ("created_at", None),  # I8, not in the DB yet; unit guessed from values
 }
@@ -49,11 +52,14 @@ DROP = {
     "users": {"email", "password_hash", "nickname", "photo_at"},
     "ratings": {"title"},
     "works": {"title"},
+    "bug_reports": {"contact"},
     "*": {"email", "nickname", "password_hash", "token", "token_hash", "device_hash",
           "invite_code", "title", "name"},
 }
 # Renamed so every file calls the account column user_id.
 RENAME = {"users": {"id": "user_id"}, "ratings": {"rater": "user_id"}}
+# Exported instead of a dropped column: whether the tester left a contact, not the contact itself.
+COMPUTED = {"bug_reports": [("contact", "contact != ''", "has_contact")]}
 
 
 def kst_range(since: str, until: str) -> tuple[float, float]:
@@ -68,9 +74,7 @@ def snapshot(db_path: Path) -> sqlite3.Connection:
     if not db_path.exists():
         sys.exit(f"no DB at {db_path}")
     src = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
-    tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
-    tmp.close()
-    dst = sqlite3.connect(tmp.name)
+    dst = sqlite3.connect(":memory:")  # no copy of emails or password hashes on disk
     src.backup(dst)
     src.close()
     dst.row_factory = sqlite3.Row
@@ -100,8 +104,10 @@ def export(db, table, start, end, out: Path) -> dict:
         where, args = f" WHERE {time_col} >= ? AND {time_col} < ?", (start * k, end * k)
     elif time_col:
         return {"table": table, "status": f"no {time_col} column", "columns": have}
-    rows = db.execute(f"SELECT {', '.join(keep)} FROM {table}{where} ORDER BY 1", args).fetchall()
-    names = [RENAME.get(table, {}).get(c, c) for c in keep]
+    extra = [(expr, name) for col, expr, name in COMPUTED.get(table, []) if col in have]
+    select = keep + [f"{expr} AS {name}" for expr, name in extra]
+    rows = db.execute(f"SELECT {', '.join(select)} FROM {table}{where} ORDER BY 1", args).fetchall()
+    names = [RENAME.get(table, {}).get(c, c) for c in keep] + [name for _, name in extra]
     with open(out / f"{table}.csv", "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
         w.writerow(names)

@@ -1,17 +1,20 @@
 """Keeps the gpu22 server log and Kubernetes events on the volume (Beta Testing Plan I3).
 
-Runs in its own small Pod (rocky-logkeeper) in the gpu22 workspace and, every INTERVAL seconds:
-  - reads the namespace's events and appends the ones not saved yet to
-        /data/logs/k8s-events/YYYY-MM-DD.jsonl      (one JSON object per event, KST day)
+Runs in its own small Pod (rocky-logkeeper) in the gpu22 workspace and, every INTERVAL seconds
+(LOGKEEPER_INTERVAL; the Pod manifest sets 60):
   - reads the rocky-api log since the last saved line and appends it to
         /data/logs/rocky-api/YYYY-MM-DD.log         (kubectl logs --timestamps format)
+    Query-string values are replaced with *** before saving (sign-up checks such as
+    GET /auth/taken?email=... would otherwise put emails and nicknames in the log).
   - lists the Pods and, when a Pod's status changes or the Pod disappears, appends one line to
         /data/logs/pods/YYYY-MM-DD.jsonl            (phase, waiting/terminated reason, exit code,
                                                      OOMKilled, scheduling messages, restarts)
     This needs only "list pods", so it still works where events cannot be read (HTTP 403).
+  - if the service account may list events, also appends new events to
+        /data/logs/k8s-events/YYYY-MM-DD.jsonl
+    On gpu22 it may not (HTTP 403), so this step is skipped there after the first try.
 
-Kubernetes keeps events for about an hour and a Pod's log only while the Pod exists, so
-polling every 5 minutes keeps them; a daily copy alone would lose most events.
+A Pod's log and status exist only while the Pod exists, so they are polled every minute.
 
 Standard library only (python:3.12-slim). Talks to the Kubernetes API with the Pod's own
 service account. Needs: list pods, get pods/log; list events is used when allowed. The first loop prints
@@ -21,6 +24,7 @@ Draft written with Claude (AI). Not part of the app.
 """
 import json
 import os
+import re
 import ssl
 import sys
 import time
@@ -37,6 +41,12 @@ ROOT = Path(os.environ.get("LOGKEEPER_DIR", "/data/logs"))
 POD = os.environ.get("LOGKEEPER_POD", "rocky-api")
 INTERVAL = int(os.environ.get("LOGKEEPER_INTERVAL", "300"))
 STATE = ROOT / ".logkeeper-state.json"
+# "?email=a@b.c&x=1" -> "?email=***&x=***": keep the parameter name, drop the value
+QUERY_VALUE = re.compile(r"([?&][^=\s&\"]+)=[^&\s\"]*")
+
+
+def mask_query(line: str) -> str:
+    return QUERY_VALUE.sub(r"\1=***", line)
 
 
 def log(msg):
@@ -166,6 +176,7 @@ def keep_log(kube, state):
         # sinceTime is inclusive and only to the second: skip lines already written
         if last and ts <= last:
             continue
+        line = mask_query(line)
         by_day.setdefault(kst_day(ts), []).append(line if line.endswith("\n") else line + "\n")
         last = ts
     for day, lines in by_day.items():

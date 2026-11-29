@@ -1,9 +1,10 @@
-# gpu22: keeps the rocky-api log and the workspace's Kubernetes events on the volume (Beta plan I3).
-# CPU only, stays up. Code: /data/ops/logkeeper.py. Output: /data/logs/{rocky-api,k8s-events}/YYYY-MM-DD.*
+# gpu22: keeps the rocky-api log and Pod status changes on the volume (Beta plan I3), every 60 s.
+# Events are skipped: the workspace's service account gets HTTP 403 on them.
+# CPU only, stays up. Code: /data/ops/logkeeper.py. Output: /data/logs/{rocky-api,pods}/YYYY-MM-DD.*
 #
 #   k22 cp logkeeper.py rocky-api:/data/ops/logkeeper.py
 #   k22 apply -f logkeeper-pod.yaml
-#   k22 logs -f rocky-logkeeper          # first lines say whether events and the log could be read
+#   k22 logs -f rocky-logkeeper          # first lines say what could be read (events: 403 is expected)
 apiVersion: v1
 kind: Pod
 metadata:
