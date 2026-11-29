@@ -20,7 +20,11 @@ five non-vocal stems including `other`; the original-lineup selection does not
 filter its audio. `vocals.wav` is not transcribed. `piano.wav` and `other.wav`
 are added sample by sample only when MuScriptor transcribes the keyboard part.
 Drum sync runs before alignment to Beat This!
-beats. Original instruments omitted from the requested output remain in the
+beats. When `modules_root/beat_fix/run_song.py` is deployed (`experiments/beat-fix` of
+`main`), the align stage uses it instead of `align.py` alone: beat and bar fixes from the keyboard parts
+(or guitar/bass when there is little keyboard), keyboard note fixes, and every other part aligned on the
+same beats and bar lines (`--beat-fix off` turns it off). `manifest.json` `alignment.method` says which
+one ran; `alignment.intro_bars` lists the lengths of intro bars written in their own meter. Original instruments omitted from the requested output remain in the
 MIDI-GPT context but are removed from the final score.
 MuScriptor receives acoustic piano, electric piano, organ, synth strings,
 synth lead, synth pad, and brass section as keyboard candidates. Their labels
@@ -79,7 +83,8 @@ larger of the audio duration and the aligned MIDI end before TAB and assembly.
 On SGS, model stages used the common Python 3.11
 environment and guitar/bass TAB used the isolated Python 3.10 environment.
 The source paths are `/data/pipeline` and
-`/data/rocky-unified/ml/{beat_align,guitar_tab,midigpt}`.
+`/data/rocky-unified/ml/{beat_align,beat_fix,guitar_tab,midigpt}` (`beat_fix` = `beat_fix.py` and
+`run_song.py` from `experiments/beat-fix`).
 Set `HF_HOME`, `TORCH_HOME` and the uv cache paths to `/data/cache`. The
 command below shows a MIDI/GP5-only run using the current source and the
 existing `/data` layout:
@@ -283,7 +288,7 @@ The branch's earlier `audio_to_midi.sh` remains a two-stage alternative.
 demo results. Instrument presence currently uses GM
 program groups and excludes tracks from the vocal stem; ambiguous instruments
 still need user review. Beat alignment assumes one tempo and one meter per
-song. The SW piano stem still requires listening and score review.
+song (with beat_fix, an intro may have its own meter). The SW piano stem still requires listening and score review.
 
 The sections below document the earlier `audio_to_midi.sh` alternative. Its
 stage table does not describe the full `unified.py` workflow above.

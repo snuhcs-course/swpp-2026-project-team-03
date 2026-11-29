@@ -446,6 +446,7 @@ class Runner:
             "transcription_workers": getattr(args, "transcription_workers", 2),
             "midigpt_model": args.midigpt_model, "device": args.device,
             "beat_checkpoint": args.beat_checkpoint, "seed": args.seed,
+            "beat_fix": getattr(args, "beat_fix", "auto"),
             "separator": PACKAGE_VERSION + "/BS-RoFormer-SW-6stem",
             "separator_checkpoint_sha256": CHECKPOINT_SHA256,
             "separator_config_sha256": CONFIG_SHA256,
@@ -567,6 +568,30 @@ class Runner:
     @staticmethod
     def stem_audio(stems_dir: Path, stem: str) -> Path:
         return stems_dir / ("piano_other.wav" if stem == "piano" else f"{stem}.wav")
+
+    def beat_fix_module(self) -> Path | None:
+        """modules_root/beat_fix/run_song.py (experiments/beat-fix of main, deployed next to beat_align),
+        unless --beat-fix off. None: the align stage uses align.py alone."""
+        path = self.modules / "beat_fix" / "run_song.py"
+        if getattr(self.args, "beat_fix", "auto") == "off" or not path.is_file():
+            return None
+        return path
+
+    def align_with_beat_fix(self, raw: Path, beats_file: Path, aligned: Path) -> dict:
+        """Align with beat_fix (run_song.align_song): beat and bar fixes from the keyboard parts (or
+        guitar/bass), keyboard note fixes, and every other part on the same beats and bar lines.
+        Returns the manifest alignment entry; intro_bars are bar lengths of an intro in its own meter
+        (publish_scores.measure_times)."""
+        sys.path.insert(0, str(self.beat_fix_module().parent))
+        from run_song import align_song
+        work = self.out / "beat_fix"
+        result = align_song(beats_file, work, "song", midi=raw, align_dir=self.modules / "beat_align")
+        shutil.copyfile(result["final"], aligned)
+        return {"method": "beat_fix", "bpm": result["bpm"], "meter": result["meter"],
+                "notes": result["note_count"], "drum_sync_moved": result["drum_sync_moved"],
+                "beats_per_bar": result["beats_per_bar"], "beat_offset": result["beat_offset"],
+                "beat_period": result["beat_period"], "beat_times": result["beat_times"],
+                "intro_bars": result["intro_bars"], "beats_from": result["beats_from"]}
 
     def guitar_scores(self, gated_guitar: Path, beats_file: Path,
                       stereo: dict, guitar_code: Path) -> tuple[dict, dict] | None:
@@ -843,9 +868,13 @@ class Runner:
         def align():
             sys.path.insert(0, str(self.modules / "beat_align"))
             from align import align_midi, load_beats
+            if self.beat_fix_module() is not None:
+                self.manifest["alignment"] = self.align_with_beat_fix(raw, beats_file, aligned)
+                return
             beats, downbeats = load_beats(beats_file)
             result = align_midi(raw, aligned, beats=beats, downbeats=downbeats, drum_sync=True)
-            self.manifest["alignment"] = {"bpm": result.bpm, "meter": result.meter,
+            self.manifest["alignment"] = {"method": "align",
+                                           "bpm": result.bpm, "meter": result.meter,
                                            "notes": result.note_count,
                                            "drum_sync_moved": result.drum_sync.moved_notes if result.drum_sync else 0,
                                            # publish_scores.py turns these into scores/measure_times.json so the
@@ -1083,6 +1112,8 @@ def cli(argv: list[str] | None = None) -> int:
     p.add_argument("--model", default="/data/model/model.safetensors", help="MuScriptor weights")
     p.add_argument("--midigpt-model", default="yellow_medium")
     p.add_argument("--beat-checkpoint", default="/data/cache/torch/hub/checkpoints/beat_this-final0.ckpt")
+    p.add_argument("--beat-fix", default="auto", choices=("auto", "off"),
+                   help="auto: align with modules_root/beat_fix/run_song.py when it is deployed; off: align.py only")
     p.add_argument("--bsroformer-models-dir", type=Path, default=Path("/data/bsrofo/models"))
     p.add_argument("--bsroformer-lib-dir", type=Path, default=Path("/data/bsrofo/pylib"))
     p.add_argument("--device", default="cuda", choices=("cpu", "cuda"))
