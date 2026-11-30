@@ -271,3 +271,27 @@ def test_band_score_falls_back_to_the_old_import_when_the_hands_fail(tmp_path, m
     parts = ET.parse(target).getroot().find("Score").findall("Part")
     assert [p.findtext("Instrument/longName") for p in parts] == ["Electric Guitar", "Piano", "Organ", "Drum Set"]
     assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" band fallback")
+
+
+def test_band_score_hands_ignore_the_clef_changes_musescore_adds(tmp_path, monkeypatch):
+    # the band import runs without the -M options file, so MuseScore may change clefs on the hands
+    def clefs_everywhere(cmd, **kwargs):
+        fake_musescore(cmd, **kwargs)
+        doc = ET.parse(cmd[-2])
+        for measure in doc.getroot().iter("Measure"):
+            clef = ET.Element("Clef")
+            ET.SubElement(clef, "concertClefType").text = "F8vb"
+            measure.find("voice").insert(0, clef)
+        doc.write(cmd[-2])
+        return subprocess.CompletedProcess(cmd, 0)
+    monkeypatch.setattr(publish_scores.subprocess, "run", clefs_everywhere)
+    source, target = tmp_path / "full_band_render.mid", tmp_path / "full_band_render.mscx"
+    band(source)
+    publish_scores.band_notation(source, target, "musescore3")
+    score = ET.parse(target).getroot().find("Score")
+    piano = next(p for p in score.findall("Part") if len(p.findall("Staff")) == 2)
+    for staff_id in (s.get("id") for s in piano.findall("Staff")):
+        body = next(b for b in score.findall("Staff") if b.get("id") == staff_id)
+        assert not list(body.iter("Clef"))  # only section_clefs() may add clefs; nothing is high or low here
+    guitar = score.findall("Staff")[0]
+    assert list(guitar.iter("Clef"))  # other parts keep what MuseScore wrote

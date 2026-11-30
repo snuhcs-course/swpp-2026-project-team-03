@@ -163,6 +163,9 @@ def band_notation(source: Path, target: Path, musescore: str, *, force: bool = F
         out = copy.deepcopy(score)
         out.instruments = others[:first] + hand_tracks + others[first:]
         out.write(str(combined))
+        # No `-M` import options here, unlike piano_notation(): they would apply to every track and
+        # take the clef changes off the guitar staves too. The hands do not need them, because
+        # join_hands() removes every clef MuseScore put on the hand staves and sets its own.
         subprocess.run([musescore, "-o", str(imported), str(combined)], check=True)
         document = ET.parse(imported)
         parts = document.getroot().find("Score").findall("Part")
