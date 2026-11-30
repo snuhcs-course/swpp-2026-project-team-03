@@ -67,5 +67,5 @@ object SignUpValidator {
         agreementError(form)?.let { put(Field.AGREEMENT, it) }
     }
 
-    enum class Field { EMAIL, PASSWORD, PASSWORD_CONFIRM, NICKNAME, AGREEMENT }
+    enum class Field { EMAIL, PASSWORD, PASSWORD_CONFIRM, NICKNAME, AGREEMENT, CODE }
 }

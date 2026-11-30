@@ -101,6 +101,7 @@ import androidx.compose.ui.unit.sp
 import com.team3.rocky.auth.AccountScreen
 import com.team3.rocky.auth.AuthRepository
 import com.team3.rocky.auth.LoginScreen
+import com.team3.rocky.auth.PasswordResetScreen
 import com.team3.rocky.auth.ProfileSync
 import com.team3.rocky.auth.SignUpScreen
 import com.team3.rocky.auth.User
@@ -133,6 +134,7 @@ import kotlinx.coroutines.withContext
 sealed class Screen {
     object Login : Screen()                                       // 0. 로그인
     object SignUp : Screen()                                      // 0-1. 회원가입
+    object ResetPassword : Screen()                               // 0-3. 비밀번호 찾기
     object Account : Screen()                                     // 0-2. 내 정보
     object Main : Screen()                                        // 1. 하단 탭 (홈 / 진행 상태 / 보관함 / 내 밴드)
     object Lineup : Screen()                                      // 2. 우리 밴드 구성 (1/2단계)
@@ -335,8 +337,10 @@ fun RockyApp() {
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when (val s = stack.last()) {
-            Screen.Login -> LoginScreen(auth, onLoggedIn = ::signedIn, onSignUp = { go(Screen.SignUp) })
+            Screen.Login -> LoginScreen(auth, onLoggedIn = ::signedIn, onSignUp = { go(Screen.SignUp) },
+                onForgotPassword = { go(Screen.ResetPassword) })
             Screen.SignUp -> SignUpScreen(auth, onBack = { back() }, onSignedUp = ::signedIn)
+            Screen.ResetPassword -> PasswordResetScreen(auth, onBack = { back() }, onDone = { back() })
             Screen.Account -> user?.let { u ->
                 AccountScreen(
                     u, auth, photoVersion,

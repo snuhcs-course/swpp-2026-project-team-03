@@ -19,10 +19,33 @@ object DeviceId {
 /** 로그인한 상태. [token]은 서버가 준 값 (폰 안에서만 쓰는 구현은 빈 문자열). */
 data class Session(val user: User, val token: String)
 
+/** 서버가 회원가입할 때 이메일 인증코드를 받는지([emailVerification]), 비밀번호 찾기가 되는지([passwordReset]). */
+data class AuthOptions(val emailVerification: Boolean, val passwordReset: Boolean) {
+    companion object { val NONE = AuthOptions(emailVerification = false, passwordReset = false) }
+}
+
+/** 이메일 인증코드를 어디에 쓰는지. [wire]는 서버에 보내는 값. */
+enum class CodePurpose(val wire: String) { SIGNUP("signup"), RESET("reset") }
+
 /** 회원 정보를 어디에 두는지. 화면 규칙과 세션은 [AuthRepository]가, 저장은 이 인터페이스가 맡는다. */
 interface AccountService {
-    /** 이메일·닉네임이 이미 있으면 [UserDatabase.DuplicateException]. */
-    fun signUp(email: String, password: String, nickname: String, instruments: List<String>, now: Long): Session
+    /**
+     * 이메일·닉네임이 이미 있으면 [UserDatabase.DuplicateException].
+     * 서버가 이메일 인증을 받으면 [code]가 맞아야 한다 (틀리면 MemberApiException, field "code").
+     */
+    fun signUp(email: String, password: String, nickname: String, instruments: List<String>, now: Long, code: String = ""): Session
+
+    /** 이메일 인증·비밀번호 찾기를 쓸 수 있는지. 예전 서버(이 기능 없음)는 둘 다 아님. */
+    fun options(): AuthOptions = AuthOptions.NONE
+
+    /** [email]로 6자리 인증코드를 보낸다. 거절되면 MemberApiException (field email / code). */
+    fun sendEmailCode(email: String, purpose: CodePurpose): Unit = throw UnsupportedOperationException()
+
+    /** 인증코드가 맞는지만 본다 (쓰지 않음). 틀리면 MemberApiException (field code). */
+    fun verifyEmailCode(email: String, purpose: CodePurpose, code: String): Unit = throw UnsupportedOperationException()
+
+    /** 이메일로 받은 코드로 비밀번호를 다시 정한다. 그 계정의 모든 폰이 로그아웃된다. */
+    fun resetPassword(email: String, code: String, password: String): Unit = throw UnsupportedOperationException()
 
     /**
      * 이메일이나 비밀번호가 틀리면 null. 다른 폰에 로그인되어 있으면 [LoggedInElsewhereException](경고),
@@ -58,12 +81,31 @@ class ServerAccounts(
 ) : AccountService {
     constructor(ctx: Context) : this({ DeviceId.of(ctx) }, { token -> MemberApi.from(ctx.applicationContext, token) })
 
-    override fun signUp(email: String, password: String, nickname: String, instruments: List<String>, now: Long): Session =
+    override fun signUp(email: String, password: String, nickname: String, instruments: List<String>, now: Long, code: String): Session =
         duplicates {
             session(api(null).post("/auth/signup", JSONObject()
                 .put("email", email).put("password", password).put("nickname", nickname)
-                .put("instruments", JSONArray(instruments)).put("device", device())))
+                .put("instruments", JSONArray(instruments)).put("device", device()).put("code", code)))
         }
+
+    override fun options(): AuthOptions = try {
+        val o = JSONObject(api(null).get("/auth/options"))
+        AuthOptions(o.optBoolean("email_verification"), o.optBoolean("password_reset"))
+    } catch (e: MemberApiException) {
+        if (e.code == 404) AuthOptions.NONE else throw e  // 이 기능이 없는 예전 서버
+    }
+
+    override fun sendEmailCode(email: String, purpose: CodePurpose) {
+        api(null).post("/auth/email-code", JSONObject().put("email", email).put("purpose", purpose.wire))
+    }
+
+    override fun verifyEmailCode(email: String, purpose: CodePurpose, code: String) {
+        api(null).post("/auth/email-code/verify", JSONObject().put("email", email).put("purpose", purpose.wire).put("code", code))
+    }
+
+    override fun resetPassword(email: String, code: String, password: String) {
+        api(null).post("/auth/password-reset", JSONObject().put("email", email).put("code", code).put("password", password))
+    }
 
     override fun login(email: String, password: String, now: Long, force: Boolean): Session? = try {
         session(api(null).post("/auth/login", JSONObject().put("email", email).put("password", password)
@@ -127,7 +169,7 @@ class ServerAccounts(
 
 /** 폰 안의 회원 DB. 서버 없이 화면을 시험할 때와 테스트에서 쓴다. */
 class LocalAccounts(val db: UserDatabase) : AccountService {
-    override fun signUp(email: String, password: String, nickname: String, instruments: List<String>, now: Long): Session {
+    override fun signUp(email: String, password: String, nickname: String, instruments: List<String>, now: Long, code: String): Session {
         if (db.emailExists(email)) throw UserDatabase.DuplicateException("email")
         if (db.nicknameExists(nickname)) throw UserDatabase.DuplicateException(UserDatabase.C_NICKNAME)
         val id = db.insert(email, PasswordHasher.hash(password), nickname, instruments, AuthProvider.EMAIL, now)
