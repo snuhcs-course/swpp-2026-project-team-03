@@ -446,15 +446,28 @@ def create_app(store: JobStore | None = None, runner=None, start_worker: bool = 
             raise AccountError(503, "지금은 인증 메일을 보낼 수 없어요", "email")
         email, purpose = str(body.get("email", ""))[:300], str(body.get("purpose", "signup"))
         code = accounts.new_email_code(email, purpose)
-        if code is not None:
+        to = email.strip().lower()
+        if purpose == "reset":
+            # Sent after answering, so the answer takes the same time whether or not the address has an
+            # account (an unknown address gets no mail). A failed send is only logged.
+            if code is not None:
+                threading.Thread(target=send_quietly, args=(to, purpose, code), daemon=True,
+                                 name="rocky-reset-mail").start()
+        elif code is not None:
             subject, text = code_mail(purpose, code)
             try:
-                mailer.send(email.strip().lower(), subject, text)
+                mailer.send(to, subject, text)
             except MailError:
                 accounts.forget_email_code(email, purpose)
                 raise AccountError(502, "인증 메일을 보내지 못했어요. 잠시 후 다시 해 주세요", "email")
-        # A reset for an unknown address answers the same, so nobody learns who has an account.
         return {"sent": True, "expires_in": 600, "resend_after": 60}
+
+    def send_quietly(to: str, purpose: str, code: str) -> None:
+        subject, text = code_mail(purpose, code)
+        try:
+            mailer.send(to, subject, text)
+        except MailError:
+            logging.warning("Could not send a password reset code")
 
     @app.post("/auth/email-code/verify", dependencies=keyed)
     def email_code_verify(body: dict = Body(...)) -> dict:

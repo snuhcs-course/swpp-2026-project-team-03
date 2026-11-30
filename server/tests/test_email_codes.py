@@ -1,6 +1,9 @@
 """이메일 인증코드: 회원가입 확인과 비밀번호 찾기."""
 
+import hashlib
 import re
+import sqlite3
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -34,7 +37,12 @@ def env(tmp_path, monkeypatch):
     return c, acc, mail, clock
 
 
-def last_code(mail):
+def last_code(mail, count=None):
+    # Reset mails go out after the answer (background thread): wait for them.
+    for _ in range(100):
+        if mail.sent and (count is None or len(mail.sent) >= count):
+            break
+        time.sleep(0.02)
     return re.search(r"\b(\d{6})\b", mail.sent[-1][2]).group(1)
 
 
@@ -139,7 +147,9 @@ def test_password_reset_changes_password_and_logs_out(env):
 def test_reset_for_unknown_email_looks_the_same_but_sends_nothing(env):
     c, acc, mail, _ = env
     r = c.post("/auth/email-code", json={"email": "nobody@snu.ac.kr", "purpose": "reset"})
-    assert r.status_code == 200 and r.json()["sent"] is True and mail.sent == []
+    assert r.status_code == 200 and r.json()["sent"] is True
+    time.sleep(0.2)
+    assert mail.sent == []
     r = c.post("/auth/password-reset", json={"email": "nobody@snu.ac.kr", "code": "123456", "password": "newpass2026"})
     assert r.status_code == 422 and r.json()["field"] == "code"
 
@@ -186,3 +196,68 @@ def test_verify_can_be_turned_off_but_reset_stays(tmp_path, monkeypatch):
 def test_mail_text():
     subject, body = code_mail("signup", "123456")
     assert "123456" in subject and "회원가입" in body
+
+
+def test_reset_limits_are_the_same_for_registered_and_unknown_addresses(env):
+    """Review #73: a second request within 60 s must not tell registered (429) from unknown (200)."""
+    c, acc, mail, clock = env
+    acc.email_verification = False
+    acc.sign_up("me@snu.ac.kr", "band2026", "나야", [])
+    acc.email_verification = True
+
+    def answers(email):
+        out = []
+        for _ in range(2):
+            r = c.post("/auth/email-code", json={"email": email, "purpose": "reset"})
+            out.append((r.status_code, r.json().get("field"), re.sub(r"\d+", "N", str(r.json().get("detail")))))
+        for _ in range(4):  # up to the hourly limit
+            clock.t += 61_000
+            r = c.post("/auth/email-code", json={"email": email, "purpose": "reset"})
+            out.append((r.status_code, r.json().get("detail")))
+        clock.t += 61_000
+        r = c.post("/auth/email-code", json={"email": email, "purpose": "reset"})
+        out.append((r.status_code, r.json().get("detail")))
+        return out
+
+    start = clock.t
+    known = answers("me@snu.ac.kr")
+    clock.t = start
+    unknown = answers("nobody@snu.ac.kr")
+    assert known == unknown
+    assert known[1][0] == 429 and known[-1][0] == 429
+
+
+def test_wrong_reset_code_answers_the_same_for_unknown_address(env):
+    c, acc, mail, _ = env
+    acc.email_verification = False
+    acc.sign_up("me@snu.ac.kr", "band2026", "나야", [])
+    acc.email_verification = True
+    for email in ("me@snu.ac.kr", "nobody@snu.ac.kr"):
+        c.post("/auth/email-code", json={"email": email, "purpose": "reset"})
+    known = c.post("/auth/password-reset", json={"email": "me@snu.ac.kr", "code": "000000", "password": "newpass2026"})
+    unknown = c.post("/auth/password-reset", json={"email": "nobody@snu.ac.kr", "code": "000000", "password": "newpass2026"})
+    if last_code(mail) != "000000":
+        assert (known.status_code, known.json()) == (unknown.status_code, unknown.json())
+
+
+def test_stored_code_cannot_be_found_from_the_db_alone(tmp_path):
+    """Review #73: the DB keeps an HMAC with a key that is not in the DB, so trying all codes offline fails."""
+    acc = Accounts(tmp_path / "rocky.db")
+    code = acc.new_email_code("new@snu.ac.kr", "signup")
+    stored = sqlite3.connect(tmp_path / "rocky.db").execute("SELECT code_hash FROM email_codes").fetchone()[0]
+    assert stored != hashlib.sha256(f"signup:new@snu.ac.kr:{code}".encode()).hexdigest()
+    # A second server with another key (what an attacker without the key has) cannot check codes either.
+    other = Accounts(tmp_path / "rocky.db")
+    with pytest.raises(Exception):
+        other.check_email_code("new@snu.ac.kr", "signup", code)
+    acc.check_email_code("new@snu.ac.kr", "signup", code)
+
+
+def test_reset_mail_failure_is_quiet(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROCKY_API_KEY", "k")
+    store = JobStore(tmp_path / "app", tmp_path / "runs", tmp_path / "input")
+    acc = Accounts(store.root / "rocky.db")
+    acc.sign_up("me@snu.ac.kr", "band2026", "나야", [])
+    c = TestClient(create_app(store, FakeRunner(), start_worker=False, accounts=acc, mailer=MemoryMailer(fail=True)))
+    c.headers["X-Rocky-Key"] = "k"
+    assert c.post("/auth/email-code", json={"email": "me@snu.ac.kr", "purpose": "reset"}).status_code == 200

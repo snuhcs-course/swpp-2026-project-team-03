@@ -118,8 +118,6 @@ def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def _code_hash(email: str, purpose: str, code: str) -> str:
-    return hashlib.sha256(f"{purpose}:{email}:{code}".encode()).hexdigest()
 
 
 def _check_new_password(password: str) -> None:
@@ -265,7 +263,8 @@ CREATE TABLE IF NOT EXISTS email_codes (
 class Accounts:
     """All member and band rules. One connection behind a lock: the API runs in one Pod."""
 
-    def __init__(self, path: Path | str, clock=now_ms, email_verification: bool = False):
+    def __init__(self, path: Path | str, clock=now_ms, email_verification: bool = False,
+                 code_key: bytes | None = None):
         if str(path) != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
@@ -276,6 +275,10 @@ class Accounts:
         self.clock = clock
         # New members must enter a code sent to their email (only when the server can send mail).
         self.email_verification = email_verification
+        # Emailed codes are stored as HMAC(code_key, …). The key never touches the DB, so a copy of the DB
+        # (or a backup) cannot be used to try all 1,000,000 codes offline. A new key on each start only means
+        # codes sent before a restart stop working (they last 10 minutes anyway).
+        self._code_key = code_key or secrets.token_bytes(32)
         with self.lock:
             self.db.executescript(SCHEMA)
             self._migrate()
@@ -429,17 +432,23 @@ class Accounts:
                     window_start, window_sends = row["window_start"], row["window_sends"]
                 if window_sends >= EMAIL_CODES_PER_HOUR:
                     raise AccountError(429, "인증코드를 너무 많이 요청했어요. 1시간 뒤에 다시 해 주세요", "code")
+            code = f"{secrets.randbelow(1_000_000):06d}"
+            # A reset for an address with no password account is recorded the same way (same resend wait and
+            # hourly limit), but with a hash no code can match, and nothing is sent. So the answers for
+            # registered and unknown addresses never differ.
+            send = True
             if purpose == "reset":
                 user = self._one("SELECT password_hash FROM users WHERE email = ?", email)
-                if user is None or not user["password_hash"]:
-                    return None
-            code = f"{secrets.randbelow(1_000_000):06d}"
+                send = user is not None and bool(user["password_hash"])
+            stored = self._code_hash(email, purpose, code) if send else "unusable:" + secrets.token_hex(32)
             self.db.execute(
                 "INSERT OR REPLACE INTO email_codes (email, purpose, code_hash, expires_at, attempts, sent_at,"
                 " window_start, window_sends) VALUES (?, ?, ?, ?, 0, ?, ?, ?)",
-                (email, purpose, _code_hash(email, purpose, code), now + EMAIL_CODE_TTL_MS, now,
-                 window_start, window_sends + 1))
-            return code
+                (email, purpose, stored, now + EMAIL_CODE_TTL_MS, now, window_start, window_sends + 1))
+            return code if send else None
+
+    def _code_hash(self, email: str, purpose: str, code: str) -> str:
+        return hmac.new(self._code_key, f"{purpose}:{email}:{code}".encode(), hashlib.sha256).hexdigest()
 
     def forget_email_code(self, email: str, purpose: str) -> None:
         """The mail could not be sent: let the member ask again at once."""
@@ -458,7 +467,7 @@ class Accounts:
         if row["attempts"] >= EMAIL_CODE_MAX_TRIES:
             raise AccountError(429, "인증코드를 여러 번 틀렸어요. 인증코드를 다시 받아 주세요", "code")
         given = re.sub(r"\s", "", str(code or ""))
-        if not hmac.compare_digest(_code_hash(email, purpose, given), row["code_hash"]):
+        if not hmac.compare_digest(self._code_hash(email, purpose, given), row["code_hash"]):
             # Counted outside the caller's transaction, which is rolled back by this error.
             self.db.execute("UPDATE email_codes SET attempts = attempts + 1 WHERE email = ? AND purpose = ?",
                             (email, purpose))
