@@ -277,6 +277,25 @@ PDF and MP3 source paths, converter, bytes and SHA-256, plus PDF page counts.
 `score_publication` becomes `complete` only after every requested artifact is
 valid. `--resume` rechecks the contract and regenerates missing artifacts.
 
+`scores/piano.pdf` is a two-hand grand staff (`piano_score.py`). MuseScore's own MIDI import
+chooses the hands by itself, which put high notes on the bass staff, switched clefs every few
+bars and gave piano, organ and synth separate staves. Instead, the notes are snapped to a
+sixteenth grid and every onset is split between the hands by a Viterbi pass (hand span, note
+count, register and movement). Each hand is written as block chords, at most 4 notes in the
+right hand and 3 in the left; inner notes and octave doubles go first, so dense multi-keyboard
+songs lose up to about 15 % of their notes in the PDF. The two hands are imported as single-staff
+parts with clef changes off and joined into one piano part; a clef changes only for runs of 4 or
+more bars in the other register, and long runs at E6 and above get an 8va line. The source's
+tempo map, meters and keys are kept, so the bars match the band score and `piano.measures.json`.
+Only the PDF changes: `scores/piano.mid`, `piano.mp3` and the keyboard staves of the full-band PDF
+still come from the original keyboard tracks. If the arrangement fails, the keyboard part is
+drawn by MuseScore's import as before, and that fallback is remembered (`*.source_sha256`) until
+the MIDI or `NOTATION_VERSION` changes; a MuseScore crash, timeout or out-of-memory is not
+remembered, so the next publish tries again. Bump `NOTATION_VERSION` when the arrangement or the
+MSCX post-processing changes so finished runs get a new PDF on the next publish. Deploy
+`piano_score.py` to `/data/pipeline` together with `publish_scores.py`; without it the piano PDF
+is still made the old way, and the two-hand score appears once the file is there.
+
 The branch's earlier `audio_to_midi.sh` remains a two-stage alternative.
 `unified.py` is an independent server workflow; Android still shows bundled
 demo results. Instrument presence currently uses GM
