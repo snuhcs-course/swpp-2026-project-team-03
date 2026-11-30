@@ -25,16 +25,17 @@ def one_track(part, start=0.0, notes=1):
     track = pretty_midi.Instrument(program, is_drum=part == "drums", name=part)
     for i in range(notes):
         track.notes.append(pretty_midi.Note(90, 36 if part == "drums" else 60,
-                                            start + i * 0.5, start + i * 0.5 + 0.3))
+                                            start + i * 0.5,
+                                            start + i * 0.5 + (1.0 if part == "piano" else 0.3)))
     score.instruments.append(track)
     return score
 
 
 def run_personal(tmp_path, monkeypatch, requested, *, in_song=True, workers=1,
-                 personal=True, absent=(), capture_logits=True):
+                 personal=True, absent=(), capture_logits=True, original="unknown"):
     audio = tmp_path / "song.wav"
     sf.write(str(audio), np.zeros((16000, 2), dtype="float32"), 8000, subtype="FLOAT")
-    args = SimpleNamespace(audio=audio, output_dir=tmp_path / "run", original="unknown",
+    args = SimpleNamespace(audio=audio, output_dir=tmp_path / "run", original=original,
                            requested=requested, personal=personal, model="large",
                            midigpt_model="yellow_medium", device="cpu", beat_checkpoint="checkpoint",
                            seed=0, resume=False, modules_root=tmp_path / "modules",
@@ -63,13 +64,14 @@ def run_personal(tmp_path, monkeypatch, requested, *, in_song=True, workers=1,
     def guitar_tracks(directory):
         return pretty_midi.PrettyMIDI(str(Path(directory) / "guitar.mid")).instruments
 
-    def build(aligned, guitars, basses):
+    def build(aligned, guitars, basses, keyboard_limit=True):
         output = pretty_midi.PrettyMIDI()
         output.instruments = guitars + basses + [track for track in aligned.instruments
                                                  if track.program not in range(24, 40)]
         return output
 
     monkeypatch.setitem(sys.modules, "full_score", SimpleNamespace(guitar_tracks=guitar_tracks, build=build))
+    monkeypatch.setitem(sys.modules, "piano_playable", SimpleNamespace(process=lambda midi: (midi, {})))
     monkeypatch.setattr(unified, "guitar_stereo", lambda path, cfg: {"two_guitars": False})
     runner = Runner(args)
     focus = next(iter(runner.requested_parts))
@@ -111,8 +113,9 @@ def run_personal(tmp_path, monkeypatch, requested, *, in_song=True, workers=1,
         elif stage == "midigpt":
             directory = Path(command[command.index("--out") + 1])
             directory.mkdir(exist_ok=True)
+            aligned_name = Path(command[2]).stem
             for target in command[3:command.index("--out")]:
-                one_track(target, 0.5).write(str(directory / f"aligned__+{target}_only.mid"))
+                one_track(target, 0.5).write(str(directory / f"{aligned_name}__+{target}_only.mid"))
         else:
             raise AssertionError(f"Unexpected stage: {stage}")
 
@@ -167,6 +170,15 @@ def test_personal_needs_one_instrument_and_unknown_original(tmp_path, capsys):
             cli([str(audio), str(tmp_path / "run"), "--personal", "--no-publish", *extra])
         assert "--personal" in capsys.readouterr().err
 
+
+def test_known_original_without_keyboard_generates_one_keyboard(tmp_path, monkeypatch):
+    monkeypatch.setattr(unified, "KEYBOARD_ARRANGEMENT_FILES", ("not_deployed.py",))
+    runner, commands, result, _ = run_personal(
+        tmp_path, monkeypatch, "keyboard,bass", personal=False, original="bass,drums")
+    assert sorted(transcribed(commands)) == ["bass", "drums"]
+    assert "keyboard_mix" not in runner.manifest["completed"]
+    assert runner.manifest["generated_targets"] == ["piano"]
+    assert sum(unified.family(track) == "piano" for track in result.instruments) == 1
 
 
 @pytest.mark.parametrize("workers", [1, 2])
