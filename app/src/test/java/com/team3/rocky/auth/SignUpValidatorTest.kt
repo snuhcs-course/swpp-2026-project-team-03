@@ -61,6 +61,7 @@ class SignUpValidatorTest {
         }
     }
 
+    // 이메일 인증코드(CODE)는 서버가 확인하므로 폰 안 검사에는 없다.
     @Test fun emptyFormReportsEveryField() =
-        assertEquals(Field.entries.toSet(), SignUpValidator.validate(SignUpForm()).keys)
+        assertEquals(Field.entries.toSet() - Field.CODE, SignUpValidator.validate(SignUpForm()).keys)
 }

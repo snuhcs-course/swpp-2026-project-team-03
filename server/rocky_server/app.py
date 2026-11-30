@@ -12,6 +12,10 @@ GET  /health              liveness check
 Members and bands (SQLite at ROCKY_HOME/rocky.db; see accounts.py). Login returns a token
 that later calls send as "Authorization: Bearer <token>":
 POST /auth/signup, POST /auth/login, POST /auth/logout, GET /auth/taken?email=|nickname=
+GET  /auth/options        whether sign-up needs an emailed code and password reset works (SMTP set)
+POST /auth/email-code     email a 6-digit code: {"email", "purpose": "signup" | "reset"}
+POST /auth/email-code/verify  check a code without using it up (the app's ✓ before the last step)
+POST /auth/password-reset {"email", "code", "password"}: new password, every phone logged out
   (signup and login take "device"; login is 409 field "session" (a warning) while another phone is
    logged in, and "force": true logs in anyway and logs the other phone out)
 GET|PATCH /me             my profile (nickname, instruments)
@@ -42,6 +46,8 @@ Settings (environment variables):
   ROCKY_SESSION_IDLE_DAYS  a phone unused this long no longer blocks a login elsewhere (default 14)
   ROCKY_AUDIO_TTL_SEC  listening MP3s are served and kept this long after a song finishes
                     (default 86400 = 24 h, 0 keeps them); PDF and MIDI are kept
+  ROCKY_SMTP_HOST, ROCKY_SMTP_PORT, ROCKY_SMTP_USER, ROCKY_SMTP_PASSWORD, ROCKY_SMTP_FROM,
+  ROCKY_EMAIL_VERIFY  emailed codes for sign-up and password reset (see mailer.py; unset = no mail)
 """
 
 from __future__ import annotations
@@ -61,6 +67,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 
 from .accounts import AccountError, Accounts, User
 from .jobs import JobStore, RetryRefused, Worker, audio_expired, audio_expires_at, without_audio
+from .mailer import MailError, Mailer, code_mail, email_verification_from_env, mailer_from_env
 from .lineup import APP_PARTS, LineupError, pipeline_args
 from .progress import allowed_paths, result_files, run_progress
 from .rating_model import model_assignment, rating_model
@@ -91,13 +98,15 @@ def job_stage_times(job, run: Path) -> dict | None:
 
 
 def create_app(store: JobStore | None = None, runner=None, start_worker: bool = True,
-               accounts: Accounts | None = None) -> FastAPI:
+               accounts: Accounts | None = None, mailer: Mailer | None = None) -> FastAPI:
     guitar_count_option()  # fail at startup for a mistyped classifier setting
     store = store or JobStore(Path(os.environ.get("ROCKY_HOME", "/data/rocky-unified/app")),
                               Path(os.environ.get("ROCKY_RUNS", "/data/rocky-unified/runs")),
                               Path(os.environ.get("ROCKY_INPUTS", "/data/input/app")))
     runner = runner or make_runner(os.environ.get("ROCKY_RUNNER", "kubernetes"))
     accounts = accounts or Accounts(store.root / "rocky.db")
+    if mailer is not None:  # passed in by app_from_env (SMTP settings) or a test
+        accounts.email_verification = email_verification_from_env(mailer)
     store.on_save = lambda job: accounts.record_experiment_job(
         job, model_assignment(store.run_dir(job.id)), job_stage_times(job, store.run_dir(job.id)))
     def purged(job_id: str) -> None:
@@ -424,8 +433,55 @@ def create_app(store: JobStore | None = None, runner=None, start_worker: bool = 
     def sign_up(body: dict = Body(...)) -> dict:
         user, token = accounts.sign_up(str(body.get("email", "")), str(body.get("password", "")),
                                        str(body.get("nickname", "")), body.get("instruments") or [],
-                                       str(body.get("device", ""))[:200])
+                                       str(body.get("device", ""))[:200], str(body.get("code", ""))[:20])
         return session(user, token)
+
+    @app.get("/auth/options", dependencies=keyed)
+    def auth_options() -> dict:
+        return {"email_verification": accounts.email_verification, "password_reset": mailer is not None}
+
+    @app.post("/auth/email-code", dependencies=keyed)
+    def email_code(body: dict = Body(...)) -> dict:
+        if mailer is None:
+            raise AccountError(503, "지금은 인증 메일을 보낼 수 없어요", "email")
+        email, purpose = str(body.get("email", ""))[:300], str(body.get("purpose", "signup"))
+        code = accounts.new_email_code(email, purpose)
+        to = email.strip().lower()
+        if purpose == "reset":
+            # Sent after answering, so the answer takes the same time whether or not the address has an
+            # account (an unknown address gets no mail). A failed send is only logged.
+            if code is not None:
+                threading.Thread(target=send_quietly, args=(to, purpose, code), daemon=True,
+                                 name="rocky-reset-mail").start()
+        elif code is not None:
+            subject, text = code_mail(purpose, code)
+            try:
+                mailer.send(to, subject, text)
+            except MailError:
+                accounts.forget_email_code(email, purpose)
+                raise AccountError(502, "인증 메일을 보내지 못했어요. 잠시 후 다시 해 주세요", "email")
+        return {"sent": True, "expires_in": 600, "resend_after": 60}
+
+    def send_quietly(to: str, purpose: str, code: str) -> None:
+        subject, text = code_mail(purpose, code)
+        try:
+            mailer.send(to, subject, text)
+        except MailError:
+            logging.warning("Could not send a password reset code")
+
+    @app.post("/auth/email-code/verify", dependencies=keyed)
+    def email_code_verify(body: dict = Body(...)) -> dict:
+        accounts.check_email_code(str(body.get("email", ""))[:300], str(body.get("purpose", "signup")),
+                                  str(body.get("code", ""))[:20])
+        return {"ok": True}
+
+    @app.post("/auth/password-reset", dependencies=keyed)
+    def password_reset(body: dict = Body(...)) -> dict:
+        if mailer is None:
+            raise AccountError(503, "지금은 비밀번호를 다시 정할 수 없어요", "email")
+        accounts.reset_password(str(body.get("email", ""))[:300], str(body.get("code", ""))[:20],
+                                str(body.get("password", "")))
+        return {"ok": True}
 
     @app.post("/auth/login", dependencies=keyed)
     def login(body: dict = Body(...)) -> dict:
@@ -619,4 +675,4 @@ def create_app(store: JobStore | None = None, runner=None, start_worker: bool = 
 
 
 def app_from_env() -> FastAPI:
-    return create_app()
+    return create_app(mailer=mailer_from_env())

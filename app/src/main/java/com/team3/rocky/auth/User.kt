@@ -25,4 +25,6 @@ data class SignUpForm(
     val over14: Boolean = false,
     val agreeTerms: Boolean = false,
     val agreePrivacy: Boolean = false,
+    /** 이메일로 받은 6자리 인증코드 (서버가 이메일 인증을 받을 때만). */
+    val code: String = "",
 )

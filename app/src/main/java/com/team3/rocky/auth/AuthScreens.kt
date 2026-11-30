@@ -81,7 +81,7 @@ import java.util.Locale
 
 // ---------- 로그인 ----------
 @Composable
-fun LoginScreen(auth: AuthRepository, onLoggedIn: (User) -> Unit, onSignUp: () -> Unit) {
+fun LoginScreen(auth: AuthRepository, onLoggedIn: (User) -> Unit, onSignUp: () -> Unit, onForgotPassword: () -> Unit = {}) {
     val cs = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
@@ -141,7 +141,11 @@ fun LoginScreen(auth: AuthRepository, onLoggedIn: (User) -> Unit, onSignUp: () -
             if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = cs.onPrimary)
             else Text(tr("로그인", "Log in"), fontSize = 17.sp)
         }
-        Spacer(Modifier.height(12.dp))
+        TextButton(onClick = onForgotPassword, enabled = !busy,
+            modifier = Modifier.align(Alignment.End).testTag("login_forgot")) {
+            Text(tr("비밀번호를 잊으셨나요?", "Forgot your password?"), fontSize = 13.sp)
+        }
+        Spacer(Modifier.height(4.dp))
         OutlinedButton(shape = ButtonShape,
             onClick = onSignUp, enabled = !busy,
             modifier = Modifier.fillMaxWidth().height(52.dp).testTag("go_signup"),
@@ -198,6 +202,41 @@ fun SignUpScreen(auth: AuthRepository, onBack: () -> Unit, onSignedUp: (User) ->
         if (SignUpValidator.nicknameError(form.nickname) == null) { delay(300); nicknameTaken = auth.isNicknameTaken(form.nickname) }
     }
 
+    // 이메일 인증: 서버가 받을 때만 (메일 설정이 없는 서버는 예전처럼 바로 가입).
+    var options by remember { mutableStateOf<AuthOptions?>(null) }
+    LaunchedEffect(Unit) { options = auth.options() }
+    var serverNeedsCode by remember { mutableStateOf(false) }  // 처음에 서버에 닿지 않았는데 가입할 때 코드를 요구한 경우
+    val needCode = options?.emailVerification == true || serverNeedsCode
+    var codeSentTo by remember { mutableStateOf<String?>(null) }   // 인증코드를 보낸 이메일
+    var codeVerified by remember { mutableStateOf(false) }
+    var codeMsg by remember { mutableStateOf<String?>(null) }
+    var sending by remember { mutableStateOf(false) }
+    var checking by remember { mutableStateOf(false) }
+    var resendIn by remember { mutableStateOf(0) }
+    LaunchedEffect(resendIn) { if (resendIn > 0) { delay(1000); resendIn -= 1 } }
+    val typedEmail = SignUpValidator.normalizeEmail(form.email)
+    // 인증한 뒤 이메일을 바꾸면 다시 인증한다.
+    LaunchedEffect(typedEmail) {
+        if (codeSentTo != null && codeSentTo != typedEmail) {
+            codeSentTo = null; codeVerified = false; codeMsg = null; resendIn = 0
+            form = form.copy(code = "")
+        }
+    }
+
+    fun verifyCode() {
+        if (checking || codeSentTo == null || codeVerified) return
+        checking = true
+        scope.launch {
+            when (val r = auth.verifyEmailCode(typedEmail, CodePurpose.SIGNUP, form.code)) {
+                CodeResult.Ok -> { codeVerified = true; codeMsg = null; focus.moveFocus(FocusDirection.Down) }
+                is CodeResult.Error -> codeMsg = r.message
+            }
+            checking = false
+        }
+    }
+    // 6자리를 다 넣으면 바로 확인한다.
+    LaunchedEffect(form.code) { if (form.code.length == 6 && codeSentTo != null && !codeVerified) verifyCode() }
+
     // 프로필 사진 (선택)
     var photoUri by remember { mutableStateOf<Uri?>(null) }
     var photo by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -209,6 +248,8 @@ fun SignUpScreen(auth: AuthRepository, onBack: () -> Unit, onSignedUp: (User) ->
     val emailErr = serverErrors[SignUpValidator.Field.EMAIL]
         ?: SignUpValidator.emailError(form.email)?.takeIf { show(form.email) }
         ?: tr("이미 가입된 이메일이에요", "This email is already registered").takeIf { emailTaken }
+        ?: codeMsg.takeIf { codeSentTo == null }
+    val codeErr = serverErrors[SignUpValidator.Field.CODE] ?: codeMsg.takeIf { codeSentTo != null }
     val passwordErr = SignUpValidator.passwordError(form.password)?.takeIf { show(form.password) }
     val confirmErr = SignUpValidator.passwordConfirmError(form.password, form.passwordConfirm)
         ?.takeIf { show(form.passwordConfirm) }
@@ -223,12 +264,36 @@ fun SignUpScreen(auth: AuthRepository, onBack: () -> Unit, onSignedUp: (User) ->
         failure = null
     }
 
+    fun sendCode() {
+        if (sending || resendIn > 0) return
+        if (SignUpValidator.emailError(form.email) != null || emailTaken) { submitted = true; return }
+        sending = true
+        codeMsg = null
+        scope.launch {
+            when (val r = auth.sendEmailCode(typedEmail, CodePurpose.SIGNUP)) {
+                CodeResult.Ok -> {
+                    codeSentTo = typedEmail; codeVerified = false; resendIn = 60
+                    form = form.copy(code = "")
+                    serverErrors = serverErrors - SignUpValidator.Field.CODE
+                }
+                is CodeResult.Error ->
+                    if (r.field == "email") serverErrors = mapOf(SignUpValidator.Field.EMAIL to r.message) else codeMsg = r.message
+            }
+            sending = false
+        }
+    }
+
     fun submit() {
         if (busy) return
         focus.clearFocus()
         submitted = true
         val local = SignUpValidator.validate(form)
         if (local.isNotEmpty() || emailTaken || nicknameTaken) return
+        if (needCode && !codeVerified) {
+            codeMsg = if (codeSentTo == null) tr("이메일 인증코드를 받아 주세요", "Get an email code first")
+                else tr("받은 인증코드를 입력해 주세요", "Enter the code we emailed you")
+            return
+        }
         busy = true
         scope.launch {
             when (val r = auth.signUp(form)) {
@@ -236,7 +301,15 @@ fun SignUpScreen(auth: AuthRepository, onBack: () -> Unit, onSignedUp: (User) ->
                     photoUri?.let { ProfileStore.save(ctx, r.user.id, it) }
                     onSignedUp(r.user)
                 }
-                is AuthResult.Invalid -> serverErrors = r.errors
+                is AuthResult.Invalid -> {
+                    serverErrors = r.errors
+                    if (SignUpValidator.Field.CODE in r.errors) {
+                        serverNeedsCode = true
+                        codeVerified = false
+                        // 코드를 받기 전이면 이메일 칸에 안내하고, 받은 뒤면 코드 칸에 보여 준다.
+                        if (codeSentTo == null) { codeMsg = r.errors[SignUpValidator.Field.CODE]; serverErrors = serverErrors - SignUpValidator.Field.CODE }
+                    }
+                }
                 is AuthResult.Failure -> failure = r.message
                 is AuthResult.LoggedInElsewhere -> failure = r.message  // 가입은 새 계정이라 오지 않는다
             }
@@ -264,10 +337,47 @@ fun SignUpScreen(auth: AuthRepository, onBack: () -> Unit, onSignedUp: (User) ->
                 onValueChange = { v -> edit { it.copy(email = v) } },
                 label = tr("이메일", "Email"), keyboardType = KeyboardType.Email, tag = "signup_email",
                 error = emailErr,
-                hint = if (form.email.isNotEmpty()) tr("✓ 사용할 수 있는 이메일이에요", "✓ This email works")
-                else tr("로그인할 때 아이디로 써요", "You'll use this to log in"),
-                onNext = { focus.moveFocus(FocusDirection.Down) },
+                hint = when {
+                    needCode && codeVerified -> tr("✓ 이메일 인증을 마쳤어요", "✓ Email verified")
+                    needCode && form.email.isNotEmpty() -> tr("가입하려면 이 이메일로 받은 인증코드가 필요해요", "You'll need a code sent to this email")
+                    form.email.isNotEmpty() -> tr("✓ 사용할 수 있는 이메일이에요", "✓ This email works")
+                    else -> tr("로그인할 때 아이디로 써요", "You'll use this to log in")
+                },
+                trailing = if (!needCode || codeVerified) null else ({
+                    TextButton(
+                        onClick = { sendCode() },
+                        enabled = !sending && resendIn == 0 && SignUpValidator.emailError(form.email) == null && !emailTaken,
+                        modifier = Modifier.testTag("signup_send_code"),
+                    ) {
+                        Text(
+                            when {
+                                sending -> tr("보내는 중", "Sending")
+                                resendIn > 0 -> tr("${resendIn}초", "${resendIn}s")
+                                codeSentTo != null -> tr("다시 받기", "Resend")
+                                else -> tr("인증코드 받기", "Get code")
+                            },
+                            fontSize = 13.sp,
+                        )
+                    }
+                }),
+                onNext = { if (needCode && !codeVerified) sendCode() else focus.moveFocus(FocusDirection.Down) },
             )
+            if (needCode && codeSentTo != null && !codeVerified) {
+                Spacer(Modifier.height(8.dp))
+                AuthField(
+                    value = form.code,
+                    onValueChange = { v -> edit { it.copy(code = v.filter { c -> c.isDigit() }.take(6)) }; codeMsg = null },
+                    label = tr("인증코드 6자리", "6-digit code"), keyboardType = KeyboardType.NumberPassword, tag = "signup_code",
+                    error = codeErr,
+                    hint = tr("${codeSentTo}로 보냈어요. 10분 안에 입력해 주세요 (메일이 없으면 스팸함도 확인해 주세요)",
+                        "Sent to $codeSentTo. Enter it within 10 minutes (check spam if you can't find it)"),
+                    trailing = {
+                        TextButton(onClick = { verifyCode() }, enabled = form.code.length == 6 && !checking,
+                            modifier = Modifier.testTag("signup_verify_code")) { Text(tr("확인", "Verify"), fontSize = 13.sp) }
+                    },
+                    imeAction = ImeAction.Done, onDone = { verifyCode() },
+                )
+            }
             Spacer(Modifier.height(8.dp))
             PasswordField(
                 value = form.password, onValueChange = { v -> edit { it.copy(password = v) } },
@@ -344,6 +454,135 @@ fun SignUpScreen(auth: AuthRepository, onBack: () -> Unit, onSignedUp: (User) ->
             title = { Text(title) },
             text = { Text(body, fontSize = 14.sp, modifier = Modifier.verticalScroll(rememberScrollState())) },
         )
+    }
+}
+
+// ---------- 비밀번호 찾기 ----------
+/**
+ * 가입한 이메일로 인증코드를 받아 비밀번호를 다시 정한다. 바꾸면 이 계정은 모든 폰에서 로그아웃된다.
+ * 가입 여부를 알려주지 않으려고, 없는 이메일이어도 "보냈어요"로 넘어간다 (메일은 가지 않음).
+ */
+@Composable
+fun PasswordResetScreen(auth: AuthRepository, onBack: () -> Unit, onDone: () -> Unit) {
+    val ctx = LocalContext.current
+    val cs = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
+    var options by remember { mutableStateOf<AuthOptions?>(null) }
+    LaunchedEffect(Unit) { options = auth.options() }
+    var email by remember { mutableStateOf("") }
+    var sentTo by remember { mutableStateOf<String?>(null) }
+    var code by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var resendIn by remember { mutableStateOf(0) }
+    LaunchedEffect(resendIn) { if (resendIn > 0) { delay(1000); resendIn -= 1 } }
+    val unavailable = options?.passwordReset == false
+
+    fun send() {
+        if (busy || resendIn > 0) return
+        SignUpValidator.emailError(email)?.let { errors = mapOf("email" to it); return }
+        focus.clearFocus()
+        busy = true
+        errors = emptyMap(); message = null
+        scope.launch {
+            when (val r = auth.sendEmailCode(email, CodePurpose.RESET)) {
+                CodeResult.Ok -> { sentTo = SignUpValidator.normalizeEmail(email); resendIn = 60; code = "" }
+                is CodeResult.Error -> if (r.field == "email") errors = mapOf("email" to r.message) else message = r.message
+            }
+            busy = false
+        }
+    }
+
+    fun change() {
+        if (busy) return
+        focus.clearFocus()
+        busy = true
+        errors = emptyMap(); message = null
+        scope.launch {
+            when (val r = auth.resetPassword(sentTo ?: email, code, password, confirm)) {
+                CodeResult.Ok -> {
+                    Toast.makeText(ctx, tr("비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요", "Password changed. Log in with the new one"),
+                        Toast.LENGTH_LONG).show()
+                    onDone()
+                }
+                is CodeResult.Error -> if (r.field != null) errors = mapOf(r.field to r.message) else message = r.message
+            }
+            busy = false
+        }
+    }
+
+    Page(tr("비밀번호 찾기", "Reset password"), onBack, dividers = true, bottom = {
+        Button(shape = ButtonShape,
+            onClick = { if (sentTo == null) send() else change() }, enabled = !busy && !unavailable,
+            modifier = Modifier.fillMaxWidth().height(56.dp).testTag("reset_submit"),
+        ) {
+            if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = cs.onPrimary)
+            else Text(if (sentTo == null) tr("인증코드 받기", "Get code") else tr("비밀번호 바꾸기", "Change password"), fontSize = 17.sp)
+        }
+    }) {
+        Column(Modifier.fillMaxWidth().weight(1f).imePadding().verticalScroll(rememberScrollState())) {
+            Spacer(Modifier.height(16.dp))
+            Text(tr("가입한 이메일로 인증코드를 보내 드려요", "We'll email a code to your account"),
+                fontSize = 22.sp, fontWeight = FontWeight.Bold, lineHeight = 30.sp)
+            Spacer(Modifier.height(8.dp))
+            Text(tr("비밀번호를 바꾸면 다른 폰에서도 로그아웃돼요", "Changing it logs you out on every phone"),
+                fontSize = 13.sp, color = cs.onSurfaceVariant)
+            Spacer(Modifier.height(20.dp))
+            if (unavailable) {
+                Text(tr("지금은 비밀번호 찾기를 쓸 수 없어요", "Password reset isn't available right now"),
+                    color = cs.error, fontSize = 13.sp, modifier = Modifier.testTag("reset_unavailable"))
+                Spacer(Modifier.height(12.dp))
+            }
+            AuthField(
+                value = email,
+                onValueChange = { v ->
+                    email = v; errors = errors - "email"; message = null
+                    if (sentTo != null && SignUpValidator.normalizeEmail(v) != sentTo) { sentTo = null; resendIn = 0 }
+                },
+                label = tr("이메일", "Email"), keyboardType = KeyboardType.Email, tag = "reset_email",
+                error = errors["email"],
+                trailing = if (sentTo == null) null else ({
+                    TextButton(onClick = { send() }, enabled = !busy && resendIn == 0, modifier = Modifier.testTag("reset_resend")) {
+                        Text(if (resendIn > 0) tr("${resendIn}초", "${resendIn}s") else tr("다시 받기", "Resend"), fontSize = 13.sp)
+                    }
+                }),
+                imeAction = if (sentTo == null) ImeAction.Done else ImeAction.Next,
+                onDone = { send() }, onNext = { focus.moveFocus(FocusDirection.Down) },
+            )
+            if (sentTo != null) {
+                Spacer(Modifier.height(8.dp))
+                AuthField(
+                    value = code, onValueChange = { v -> code = v.filter { it.isDigit() }.take(6); errors = errors - "code" },
+                    label = tr("인증코드 6자리", "6-digit code"), keyboardType = KeyboardType.NumberPassword, tag = "reset_code",
+                    error = errors["code"],
+                    hint = tr("가입한 이메일이면 ${sentTo}로 인증코드가 가요. 10분 안에 입력해 주세요 (스팸함도 확인)",
+                        "If $sentTo has an account, a code is on its way. Enter it within 10 minutes (check spam)"),
+                    onNext = { focus.moveFocus(FocusDirection.Down) },
+                )
+                Spacer(Modifier.height(8.dp))
+                PasswordField(
+                    value = password, onValueChange = { password = it; errors = errors - "password" },
+                    label = tr("새 비밀번호", "New password"), tag = "reset_password", error = errors["password"],
+                    hint = tr("영문과 숫자를 포함해 ${SignUpValidator.PASSWORD_MIN}자 이상", "${SignUpValidator.PASSWORD_MIN}+ characters with letters and numbers"),
+                    onNext = { focus.moveFocus(FocusDirection.Down) },
+                )
+                Spacer(Modifier.height(8.dp))
+                PasswordField(
+                    value = confirm, onValueChange = { confirm = it; errors = errors - "password_confirm" },
+                    label = tr("새 비밀번호 확인", "Confirm new password"), tag = "reset_password_confirm",
+                    error = errors["password_confirm"], imeAction = ImeAction.Done, onDone = { change() },
+                )
+            }
+            message?.let {
+                Spacer(Modifier.height(6.dp))
+                Text(it, color = cs.error, fontSize = 13.sp, modifier = Modifier.testTag("reset_error"))
+            }
+            Spacer(Modifier.height(16.dp))
+        }
     }
 }
 

@@ -33,6 +33,11 @@ spec:
           pip install -q --cache-dir /data/cache/pip-api -r /data/server/requirements.txt;
           cd /data/server && exec uvicorn rocky_server.app:app_from_env --factory
           --host 0.0.0.0 --port 8000
+      # Mail for sign-up codes and password reset (rocky_server/mailer.py): ROCKY_SMTP_HOST, ROCKY_SMTP_PORT,
+      # ROCKY_SMTP_USER, ROCKY_SMTP_PASSWORD, ROCKY_SMTP_FROM. Optional: without this Secret no mail is sent and
+      # sign-up works without a code, as before.
+      envFrom:
+        - secretRef: {name: rocky-smtp, optional: true}
       env:
         # The workspace's default service account can create, watch and delete Pods (checked
         # 2026-11-20), so this pod starts the GPU and PDF Pods itself; no laptop agent is needed.

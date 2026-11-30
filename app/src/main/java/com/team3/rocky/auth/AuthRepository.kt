@@ -19,6 +19,12 @@ sealed class AuthResult {
     data class LoggedInElsewhere(val message: String) : AuthResult()
 }
 
+/** 인증코드 보내기·확인·비밀번호 다시 정하기의 결과. [field]는 잘못된 칸(email, code, password), 모르면 null. */
+sealed class CodeResult {
+    object Ok : CodeResult()
+    data class Error(val field: String?, val message: String) : CodeResult()
+}
+
 /**
  * 회원가입·로그인·로그아웃과 로그인 상태(세션)를 맡는다.
  * 회원 정보는 [accounts]에 둔다 (앱은 ROCKY 서버, 테스트는 폰 안의 DB).
@@ -37,7 +43,8 @@ class AuthRepository(
         val email = SignUpValidator.normalizeEmail(form.email)
         val nickname = form.nickname.trim()
         try {
-            val s = accounts.signUp(email, form.password, nickname, INSTRUMENT_ORDER.filter { it in form.instruments }, clock())
+            val s = accounts.signUp(email, form.password, nickname, INSTRUMENT_ORDER.filter { it in form.instruments }, clock(),
+                form.code.filter { it.isDigit() })
             // 가입하면 바로 로그인된 상태로 시작한다.
             startSession(s)
             AuthResult.Success(s.user)
@@ -47,9 +54,44 @@ class AuthRepository(
                 else tr("이미 가입된 이메일이에요", "This email is already registered")
             AuthResult.Invalid(mapOf(field to message))
         } catch (e: MemberApiException) {
-            AuthResult.Failure(e.message ?: OFFLINE)
+            if (e.field == "code") AuthResult.Invalid(mapOf(SignUpValidator.Field.CODE to (e.message ?: CODE_WRONG)))
+            else AuthResult.Failure(e.message ?: OFFLINE)
         } catch (e: IOException) {
             AuthResult.Failure(OFFLINE)
+        }
+    }
+
+    /** 서버가 이메일 인증·비밀번호 찾기를 쓰는지. 서버에 닿지 않으면 null (화면은 가입할 때 서버 답을 따른다). */
+    suspend fun options(): AuthOptions? = withContext(Dispatchers.IO) { runCatching { accounts.options() }.getOrNull() }
+
+    /** [email]로 인증코드를 보낸다. 가입 여부를 숨기기 위해 비밀번호 찾기는 없는 이메일이어도 Ok. */
+    suspend fun sendEmailCode(email: String, purpose: CodePurpose): CodeResult = codeCall {
+        accounts.sendEmailCode(SignUpValidator.normalizeEmail(email), purpose)
+    }
+
+    suspend fun verifyEmailCode(email: String, purpose: CodePurpose, code: String): CodeResult = codeCall {
+        accounts.verifyEmailCode(SignUpValidator.normalizeEmail(email), purpose, code.filter { it.isDigit() })
+    }
+
+    /** 비밀번호를 다시 정한다. 성공하면 이 계정은 모든 폰에서 로그아웃되고, 새 비밀번호로 로그인한다. */
+    suspend fun resetPassword(email: String, code: String, password: String, confirm: String): CodeResult {
+        SignUpValidator.passwordError(password)?.let { return CodeResult.Error("password", it) }
+        SignUpValidator.passwordConfirmError(password, confirm)?.let { return CodeResult.Error("password_confirm", it) }
+        return codeCall {
+            accounts.resetPassword(SignUpValidator.normalizeEmail(email), code.filter { it.isDigit() }, password)
+        }
+    }
+
+    private suspend fun codeCall(block: () -> Unit): CodeResult = withContext(Dispatchers.IO) {
+        try {
+            block()
+            CodeResult.Ok
+        } catch (e: MemberApiException) {
+            CodeResult.Error(e.field, e.message ?: OFFLINE)
+        } catch (e: UnsupportedOperationException) {
+            CodeResult.Error(null, tr("지금은 이메일 인증을 쓸 수 없어요", "Email codes aren't available right now"))
+        } catch (e: IOException) {
+            CodeResult.Error(null, OFFLINE)
         }
     }
 
@@ -161,6 +203,7 @@ class AuthRepository(
             "This account is logged in on another phone.\nAny song being made there will be cancelled",
         )
         val WRONG_PASSWORD get() = tr("비밀번호가 맞지 않아요", "Wrong password")
+        val CODE_WRONG get() = tr("인증코드가 맞지 않아요", "Wrong code")
         val OFFLINE get() = tr(
             "서버에 연결하지 못했어요. 인터넷이나 연결 설정을 확인해 주세요",
             "Can't reach the server. Check the internet or connection settings",

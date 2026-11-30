@@ -41,6 +41,11 @@ NAME_MAX = 20
 MEMBERS_MAX = 8  # a band (owner included) has at most this many members
 OLD_DEMO_CODE = "BAND33"  # the removed demo band; see Accounts._remove_old_demo
 ITERATIONS = 120_000
+EMAIL_CODE_TTL_MS = 10 * 60_000      # an emailed code works this long
+EMAIL_CODE_RESEND_MS = 60_000        # wait this long before asking for another code
+EMAIL_CODE_MAX_TRIES = 5             # wrong codes before a new one is needed
+EMAIL_CODES_PER_HOUR = 5             # codes one address can get in an hour
+EMAIL_PURPOSES = ("signup", "reset")
 # A phone that has not called the server for this long no longer keeps the account from logging in elsewhere.
 SESSION_IDLE_DAYS = float(os.environ.get("ROCKY_SESSION_IDLE_DAYS", "14"))
 SEEN_EVERY_MS = 60_000  # last_seen_at is written at most this often per session
@@ -111,6 +116,14 @@ def clean_instruments(items) -> list[str]:
 
 def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+
+
+def _check_new_password(password: str) -> None:
+    if (not 8 <= len(password) <= 64 or any(c.isspace() for c in password)
+            or not any(c.isalpha() for c in password) or not any(c.isdigit() for c in password)):
+        raise AccountError(422, "비밀번호는 영문과 숫자를 섞어 8~64자로 정해 주세요", "password")
 
 
 def _device_hash(device: str | None) -> str | None:
@@ -233,13 +246,25 @@ CREATE TABLE IF NOT EXISTS bug_reports (
     device      TEXT NOT NULL DEFAULT '',
     os          TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS email_codes (
+    email        TEXT    NOT NULL,
+    purpose      TEXT    NOT NULL,          -- signup or reset
+    code_hash    TEXT    NOT NULL,
+    expires_at   INTEGER NOT NULL,
+    attempts     INTEGER NOT NULL DEFAULT 0,
+    sent_at      INTEGER NOT NULL,
+    window_start INTEGER NOT NULL,          -- codes sent to this address since window_start (one hour)
+    window_sends INTEGER NOT NULL,
+    PRIMARY KEY (email, purpose)
+);
 """
 
 
 class Accounts:
     """All member and band rules. One connection behind a lock: the API runs in one Pod."""
 
-    def __init__(self, path: Path | str, clock=now_ms):
+    def __init__(self, path: Path | str, clock=now_ms, email_verification: bool = False,
+                 code_key: bytes | None = None):
         if str(path) != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
@@ -248,6 +273,12 @@ class Accounts:
         self.db.execute("PRAGMA journal_mode = WAL")
         self.lock = threading.RLock()
         self.clock = clock
+        # New members must enter a code sent to their email (only when the server can send mail).
+        self.email_verification = email_verification
+        # Emailed codes are stored as HMAC(code_key, …). The key never touches the DB, so a copy of the DB
+        # (or a backup) cannot be used to try all 1,000,000 codes offline. A new key on each start only means
+        # codes sent before a restart stop working (they last 10 minutes anyway).
+        self._code_key = code_key or secrets.token_bytes(32)
         with self.lock:
             self.db.executescript(SCHEMA)
             self._migrate()
@@ -319,13 +350,11 @@ class Accounts:
                          nickname.strip(), except_user or 0) is not None
 
     def sign_up(self, email: str, password: str, nickname: str, instruments,
-                device: str | None = None) -> tuple[User, str]:
+                device: str | None = None, code: str | None = None) -> tuple[User, str]:
         email, nickname = normalize_email(email), nickname.strip()
         if len(email) > 254 or not EMAIL_RE.match(email):
             raise AccountError(422, "이메일 형식이 올바르지 않아요", "email")
-        if (not 8 <= len(password) <= 64 or any(c.isspace() for c in password)
-                or not any(c.isalpha() for c in password) or not any(c.isdigit() for c in password)):
-            raise AccountError(422, "비밀번호는 영문과 숫자를 섞어 8~64자로 정해 주세요", "password")
+        _check_new_password(password)
         if not NICK_RE.match(nickname):
             raise AccountError(422, "닉네임은 한글, 영문, 숫자, _로 2~12자예요", "nickname")
         hashed = hash_password(password)  # slow; outside the lock
@@ -334,6 +363,8 @@ class Accounts:
                 raise AccountError(409, "이미 가입된 이메일이에요", "email")
             if self.nickname_taken(nickname):
                 raise AccountError(409, "이미 사용 중인 닉네임이에요", "nickname")
+            if self.email_verification:  # used up only if the account is really made (same transaction)
+                self._use_email_code(email, "signup", code or "", consume=True)
             now = self.clock()
             cur = self.db.execute(
                 "INSERT INTO users (email, password_hash, nickname, instruments, terms_agreed_at, created_at)"
@@ -375,6 +406,90 @@ class Accounts:
         row = self._one("SELECT password_hash FROM users WHERE id = ?", user.id)
         if row is None or not verify_password(str(password or ""), row["password_hash"]):
             raise AccountError(401, "비밀번호가 맞지 않아요", "password")
+
+    # ---------- emailed codes (sign-up check, password reset) ----------
+
+    def new_email_code(self, email: str, purpose: str) -> str | None:
+        """A fresh 6-digit code for this address, to be emailed. None when nothing should be sent: a reset for
+        an address with no password account (the answer looks the same, so nobody learns who has an account).
+        AccountError: bad address, already registered (signup), or asked again too soon."""
+        email = normalize_email(email)
+        if purpose not in EMAIL_PURPOSES:
+            raise AccountError(422, "알 수 없는 요청이에요", "purpose")
+        if len(email) > 254 or not EMAIL_RE.match(email):
+            raise AccountError(422, "이메일 형식이 올바르지 않아요", "email")
+        with self.lock, self._tx():
+            if purpose == "signup" and self.email_taken(email):
+                raise AccountError(409, "이미 가입된 이메일이에요", "email")
+            now = self.clock()
+            row = self._one("SELECT * FROM email_codes WHERE email = ? AND purpose = ?", email, purpose)
+            window_start, window_sends = now, 0
+            if row is not None:
+                wait = row["sent_at"] + EMAIL_CODE_RESEND_MS - now
+                if wait > 0:
+                    raise AccountError(429, f"{(wait + 999) // 1000}초 뒤에 다시 받을 수 있어요", "code")
+                if now - row["window_start"] < 3_600_000:
+                    window_start, window_sends = row["window_start"], row["window_sends"]
+                if window_sends >= EMAIL_CODES_PER_HOUR:
+                    raise AccountError(429, "인증코드를 너무 많이 요청했어요. 1시간 뒤에 다시 해 주세요", "code")
+            code = f"{secrets.randbelow(1_000_000):06d}"
+            # A reset for an address with no password account is recorded the same way (same resend wait and
+            # hourly limit), but with a hash no code can match, and nothing is sent. So the answers for
+            # registered and unknown addresses never differ.
+            send = True
+            if purpose == "reset":
+                user = self._one("SELECT password_hash FROM users WHERE email = ?", email)
+                send = user is not None and bool(user["password_hash"])
+            stored = self._code_hash(email, purpose, code) if send else "unusable:" + secrets.token_hex(32)
+            self.db.execute(
+                "INSERT OR REPLACE INTO email_codes (email, purpose, code_hash, expires_at, attempts, sent_at,"
+                " window_start, window_sends) VALUES (?, ?, ?, ?, 0, ?, ?, ?)",
+                (email, purpose, stored, now + EMAIL_CODE_TTL_MS, now, window_start, window_sends + 1))
+            return code if send else None
+
+    def _code_hash(self, email: str, purpose: str, code: str) -> str:
+        return hmac.new(self._code_key, f"{purpose}:{email}:{code}".encode(), hashlib.sha256).hexdigest()
+
+    def forget_email_code(self, email: str, purpose: str) -> None:
+        """The mail could not be sent: let the member ask again at once."""
+        with self.lock:
+            self.db.execute("DELETE FROM email_codes WHERE email = ? AND purpose = ?", (normalize_email(email), purpose))
+
+    def check_email_code(self, email: str, purpose: str, code: str) -> None:
+        """AccountError unless the code is right. Does not use it up (the app checks it before the last step)."""
+        with self.lock, self._tx():
+            self._use_email_code(normalize_email(email), purpose, code, consume=False)
+
+    def _use_email_code(self, email: str, purpose: str, code: str, consume: bool) -> None:
+        row = self._one("SELECT * FROM email_codes WHERE email = ? AND purpose = ?", email, purpose)
+        if row is None or row["expires_at"] < self.clock():
+            raise AccountError(422, "인증코드가 없거나 만료됐어요. 인증코드를 다시 받아 주세요", "code")
+        if row["attempts"] >= EMAIL_CODE_MAX_TRIES:
+            raise AccountError(429, "인증코드를 여러 번 틀렸어요. 인증코드를 다시 받아 주세요", "code")
+        given = re.sub(r"\s", "", str(code or ""))
+        if not hmac.compare_digest(self._code_hash(email, purpose, given), row["code_hash"]):
+            # Counted outside the caller's transaction, which is rolled back by this error.
+            self.db.execute("UPDATE email_codes SET attempts = attempts + 1 WHERE email = ? AND purpose = ?",
+                            (email, purpose))
+            if self.db.in_transaction:
+                self.db.execute("COMMIT")
+                self.db.execute("BEGIN IMMEDIATE")
+            raise AccountError(422, "인증코드가 맞지 않아요", "code")
+        if consume:
+            self.db.execute("DELETE FROM email_codes WHERE email = ? AND purpose = ?", (email, purpose))
+
+    def reset_password(self, email: str, code: str, password: str) -> None:
+        """Sets a new password with an emailed reset code and logs the account out on every phone."""
+        email = normalize_email(email)
+        _check_new_password(password)
+        hashed = hash_password(password)  # slow; outside the lock
+        with self.lock, self._tx():
+            self._use_email_code(email, "reset", code, consume=True)
+            row = self._one("SELECT id FROM users WHERE email = ?", email)
+            if row is None:  # deleted after the code was sent
+                raise AccountError(422, "인증코드가 없거나 만료됐어요. 인증코드를 다시 받아 주세요", "code")
+            self.db.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hashed, row["id"]))
+            self.db.execute("DELETE FROM sessions WHERE user_id = ?", (row["id"],))
 
     def owned_jobs(self, user: User) -> set[str]:
         """Job ids in this member's library."""
