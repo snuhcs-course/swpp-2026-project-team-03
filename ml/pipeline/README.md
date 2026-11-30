@@ -294,8 +294,12 @@ songs lose up to about 15 % of their notes in the PDF. The two hands are importe
 parts with clef changes off and joined into one piano part; a clef changes only for runs of 4 or
 more bars in the other register, and long runs at E6 and above get an 8va line. The source's
 tempo map, meters and keys are kept, so the bars match the band score and `piano.measures.json`.
-Only the PDF changes: `scores/piano.mid`, `piano.mp3` and the keyboard staves of the full-band PDF
-still come from the original keyboard tracks. If the arrangement fails, the keyboard part is
+The full-band PDF draws its keyboard part the same way (`band_notation` in `publish_scores.py`):
+the keyboard tracks of `full_band_render.mid` are replaced by the two hands, the whole band is
+imported once, and the hands become one `Piano` grand staff between bass and drums, note for note
+the same as `piano.pdf`. Guitar, bass and drums are imported as before.
+Only the PDFs change: `scores/piano.mid`, `band.mid` and the MP3s still come from the original
+keyboard tracks. If the arrangement fails, the keyboard part is
 drawn by MuseScore's import as before, and that fallback is remembered (`*.source_sha256`) until
 the MIDI or `NOTATION_VERSION` changes; a MuseScore crash, timeout or out-of-memory is not
 remembered, so the next publish tries again. Bump `NOTATION_VERSION` when the arrangement or the

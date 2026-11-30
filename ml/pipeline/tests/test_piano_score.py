@@ -225,3 +225,73 @@ def test_keyboard_pdf_without_piano_score_deployed_uses_musescore_import(tmp_pat
     publish_scores.keyboard_notation(source, target, "musescore3")
     assert calls == [False] and target.is_file()
     assert not (tmp_path / "piano_render.mscx.source_sha256").exists()  # no fallback remembered
+
+
+def band(path):
+    """Guitar, two keyboard tracks and drums, as in full_band_render.mid."""
+    score = pretty_midi.PrettyMIDI(initial_tempo=120.0)
+    score.time_signature_changes = [pretty_midi.TimeSignature(4, 4, 0)]
+    for program, name, drum, pitches in ((26, "guitar", False, (52, 55)), (0, "piano: piano", False, (36, 72, 76)),
+                                         (16, "piano: organ", False, (43, 79)), (0, "drums: drums", True, (36,))):
+        track = pretty_midi.Instrument(program=program, name=name, is_drum=drum)
+        for beat in range(8):
+            track.notes += [pretty_midi.Note(90, p, beat * 0.5, beat * 0.5 + 0.5) for p in pitches]
+        score.instruments.append(track)
+    score.write(str(path))
+
+
+def fake_musescore(cmd, **kwargs):
+    """`musescore -o x.mscx y.mid`: one single-staff part per MIDI track."""
+    target, source = Path(cmd[-2]), Path(cmd[-1])
+    tracks = [t for t in pretty_midi.PrettyMIDI(str(source)).instruments if t.notes]
+    mscx([[sorted({n.pitch for n in t.notes})[:4]] * 2 for t in tracks], measures=2).write(target)
+    return subprocess.CompletedProcess(cmd, 0)
+
+
+def test_band_score_draws_the_keyboards_as_one_two_hand_grand_staff(tmp_path, monkeypatch):
+    monkeypatch.setattr(publish_scores.subprocess, "run", fake_musescore)
+    source, target = tmp_path / "full_band_render.mid", tmp_path / "full_band_render.mscx"
+    band(source)
+    publish_scores.band_notation(source, target, "musescore3")
+    parts = ET.parse(target).getroot().find("Score").findall("Part")
+    assert [p.findtext("Instrument/longName") for p in parts] == ["Electric Guitar", "Piano", "Drum Set"]
+    assert [len(p.findall("Staff")) for p in parts] == [1, 2, 1]
+    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" two-hand-2 band")
+    assert not list(tmp_path.glob("*_hands.*"))  # temporary files removed
+
+
+def test_band_score_falls_back_to_the_old_import_when_the_hands_fail(tmp_path, monkeypatch):
+    monkeypatch.setattr(publish_scores.subprocess, "run", fake_musescore)
+    def broken(*args, **kwargs):
+        raise ValueError("no hands")
+    monkeypatch.setattr(piano_score, "arrange", broken)
+    source, target = tmp_path / "full_band_render.mid", tmp_path / "full_band_render.mscx"
+    band(source)
+    publish_scores.band_notation(source, target, "musescore3")
+    parts = ET.parse(target).getroot().find("Score").findall("Part")
+    assert [p.findtext("Instrument/longName") for p in parts] == ["Electric Guitar", "Piano", "Organ", "Drum Set"]
+    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" band fallback")
+
+
+def test_band_score_hands_ignore_the_clef_changes_musescore_adds(tmp_path, monkeypatch):
+    # the band import runs without the -M options file, so MuseScore may change clefs on the hands
+    def clefs_everywhere(cmd, **kwargs):
+        fake_musescore(cmd, **kwargs)
+        doc = ET.parse(cmd[-2])
+        for measure in doc.getroot().iter("Measure"):
+            clef = ET.Element("Clef")
+            ET.SubElement(clef, "concertClefType").text = "F8vb"
+            measure.find("voice").insert(0, clef)
+        doc.write(cmd[-2])
+        return subprocess.CompletedProcess(cmd, 0)
+    monkeypatch.setattr(publish_scores.subprocess, "run", clefs_everywhere)
+    source, target = tmp_path / "full_band_render.mid", tmp_path / "full_band_render.mscx"
+    band(source)
+    publish_scores.band_notation(source, target, "musescore3")
+    score = ET.parse(target).getroot().find("Score")
+    piano = next(p for p in score.findall("Part") if len(p.findall("Staff")) == 2)
+    for staff_id in (s.get("id") for s in piano.findall("Staff")):
+        body = next(b for b in score.findall("Staff") if b.get("id") == staff_id)
+        assert not list(body.iter("Clef"))  # only section_clefs() may add clefs; nothing is high or low here
+    guitar = score.findall("Staff")[0]
+    assert list(guitar.iter("Clef"))  # other parts keep what MuseScore wrote

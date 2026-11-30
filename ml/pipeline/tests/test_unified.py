@@ -27,10 +27,11 @@ def fake_score_export(cmd):
     target = Path(cmd[2] if cmd[0] == "musescore3" else cmd[3])
     if target.suffix == ".mscx":
         count = len([track for track in pretty_midi.PrettyMIDI(cmd[3]).instruments if track.notes])
-        parts = "".join("<Part><trackName>old</trackName><Instrument><longName>old</longName>"
+        parts = "".join(f"<Part><Staff id='{i}'/><trackName>old</trackName><Instrument><longName>old</longName>"
                         "<shortName>old</shortName><trackName>old</trackName></Instrument></Part>"
-                        for _ in range(count))
-        target.write_text(f"<museScore><Score>{parts}</Score></museScore>", encoding="utf-8")
+                        for i in range(1, count + 1))
+        staves = "".join(f"<Staff id='{i}'><Measure><voice/></Measure></Staff>" for i in range(1, count + 1))
+        target.write_text(f"<museScore><Score>{parts}{staves}</Score></museScore>", encoding="utf-8")
     else:
         target.write_bytes((b"ID3" if target.suffix == ".mp3" else b"%PDF-1.7\n") + b"\0" * 1100)
 
@@ -275,6 +276,7 @@ def test_publication_adds_demo_audio_and_scores_to_completed_run(tmp_path, monke
                                 (2, "piano: electric piano", False),
                                 (16, "piano: organ", False), (0, "drums: drums", True)):
         score.instruments.append(instrument(program, name, drum=drum))
+    score.instruments[2].notes.append(pretty_midi.Note(100, 36, 0.0, 0.4))  # a left hand for the two-hand part
     score.write(str(runner.out / "full_score.mid"))
     for part in ("guitar", "bass"):
         directory = runner.out / part
@@ -310,7 +312,8 @@ def test_publication_adds_demo_audio_and_scores_to_completed_run(tmp_path, monke
     assert [track.program for track in pretty_midi.PrettyMIDI(str(runner.out / "scores" / "band.mid")).instruments] == [26, 33, 0, 2, 16, 0]
     names = [part.findtext("Instrument/longName") for part in
              ET.parse(runner.out / "scores" / "full_band_render.mscx").getroot().findall("Score/Part")]
-    assert names == ["Electric Guitar", "Electric Bass", "Piano", "Electric Piano", "Organ", "Drum Set"]
+    # the three keyboard tracks are one two-hand piano part, as in piano.pdf
+    assert names == ["Electric Guitar", "Electric Bass", "Piano", "Drum Set"]
     assert set(contract["instruments"]) == {"guitar", "bass", "piano", "drums"}
     assert all((runner.out / "scores" / f"{part}.mid").is_file()
                for part in ("guitar", "bass", "piano", "drums"))
