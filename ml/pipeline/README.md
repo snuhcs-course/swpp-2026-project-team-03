@@ -292,7 +292,9 @@ still come from the original keyboard tracks. If the arrangement fails, the keyb
 drawn by MuseScore's import as before, and that fallback is remembered (`*.source_sha256`) until
 the MIDI or `NOTATION_VERSION` changes; a MuseScore crash, timeout or out-of-memory is not
 remembered, so the next publish tries again. Bump `NOTATION_VERSION` when the arrangement or the
-MSCX post-processing changes so finished runs get a new PDF on the next publish.
+MSCX post-processing changes so finished runs get a new PDF on the next publish. Deploy
+`piano_score.py` to `/data/pipeline` together with `publish_scores.py`; without it the piano PDF
+is still made the old way, and the two-hand score appears once the file is there.
 
 The branch's earlier `audio_to_midi.sh` remains a two-stage alternative.
 `unified.py` is an independent server workflow; Android still shows bundled

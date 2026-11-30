@@ -210,3 +210,18 @@ def test_a_musescore_crash_is_not_cached_as_a_fallback(tmp_path, monkeypatch):
     publish_scores.keyboard_notation(source, target, "musescore3")
     publish_scores.keyboard_notation(source, target, "musescore3")  # retried, not skipped
     assert len(attempts) == 2
+
+
+def test_keyboard_pdf_without_piano_score_deployed_uses_musescore_import(tmp_path, monkeypatch):
+    # /data/pipeline updated with publish_scores.py but not piano_score.py: draw the old way, do not fail
+    monkeypatch.setitem(sys.modules, "piano_score", None)  # makes `import piano_score` raise ImportError
+    calls = []
+    def fake_import(source, target, musescore, force=False):
+        calls.append(force)
+        target.write_text("<museScore/>")
+    monkeypatch.setattr(publish_scores, "musescore_score", fake_import)
+    source, target = tmp_path / "piano.mid", tmp_path / "piano_render.mscx"
+    source.write_bytes(b"MThd")
+    publish_scores.keyboard_notation(source, target, "musescore3")
+    assert calls == [False] and target.is_file()
+    assert not (tmp_path / "piano_render.mscx.source_sha256").exists()  # no fallback remembered

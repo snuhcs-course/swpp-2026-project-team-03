@@ -95,12 +95,20 @@ def musescore_score(source: Path, target: Path, musescore: str, *, force: bool =
 def keyboard_notation(source: Path, target: Path, musescore: str, *, force: bool = False) -> None:
     """Keyboard PDF source: one player's two-hand grand staff (piano_score.py).
     The two-hand arrangement is an improvement, not a requirement: if it fails, the
-    keyboard part is drawn the old way (MuseScore's own MIDI import) and the run goes on."""
-    import piano_score
-    stamp = target.with_suffix(target.suffix + ".source_sha256")
-    if not force and piano_score.cached(source, target, " fallback"):
-        return  # this MIDI already failed the arrangement: keep its MuseScore import, do not retry
+    keyboard part is drawn the old way (MuseScore's own MIDI import) and the run goes on.
+    That includes a deployment without piano_score.py next to this file."""
     try:
+        import piano_score
+    except ImportError as exc:
+        # nothing to remember: musescore_score's own stamp (the MIDI's hash alone) never matches
+        # piano_score's, so the two-hand score is made once piano_score.py is deployed
+        print(f"two-hand piano notation unavailable, using MuseScore's import: {exc}", flush=True)
+        musescore_score(source, target, musescore, force=force)
+        return
+    stamp = target.with_suffix(target.suffix + ".source_sha256")
+    try:
+        if not force and piano_score.cached(source, target, " fallback"):
+            return  # this MIDI already failed the arrangement: keep its MuseScore import, do not retry
         piano_score.piano_notation(source, target, musescore, force=force)
     except Exception as exc:  # see docstring: never lose the keyboard PDF over the arrangement
         print(f"two-hand piano notation failed, using MuseScore's import: {type(exc).__name__}: {exc}",
