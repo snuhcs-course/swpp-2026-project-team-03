@@ -299,11 +299,13 @@ def section_clefs(body: ET.Element, home: str, min_bars: int = SECTION_CLEF_BARS
     return added
 
 
-def join_hands(document: ET.ElementTree, name: str = "Piano", short: str = "Pno.") -> tuple[str, str]:
+def join_hands(document: ET.ElementTree, name: str = "Piano", short: str = "Pno.",
+               hands: tuple[ET.Element, ET.Element] | None = None) -> tuple[str, str]:
     """Replace the two single-staff hand parts by one piano part with a grand staff.
-    Returns the right- and left-hand staff ids."""
+    `hands` names them in a score with other parts (the band score); by default they are
+    the only two parts. Returns the right- and left-hand staff ids."""
     score = document.getroot().find("Score")
-    parts = score.findall("Part")
+    parts = list(hands) if hands is not None else score.findall("Part")
     if len(parts) != 2 or any(len(part.findall("Staff")) != 1 for part in parts):
         raise ValueError(f"expected two single-staff hand parts, found {[len(p.findall('Staff')) for p in parts]}")
     right, left = parts

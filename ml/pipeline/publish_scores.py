@@ -70,6 +70,13 @@ def musescore_score(source: Path, target: Path, musescore: str, *, force: bool =
     tracks = [track for track in pretty_midi.PrettyMIDI(str(source)).instruments if track.notes]
     if len(parts) != len(tracks):
         raise ValueError(f"MuseScore imported {len(parts)} parts for {len(tracks)} MIDI tracks: {source}")
+    name_parts(parts, tracks, target)
+    document.write(target, encoding="utf-8", xml_declaration=True)
+    stamp.write_text(source_hash + "\n", encoding="ascii")
+
+
+def name_parts(parts: list[ET.Element], tracks: list[pretty_midi.Instrument], target: Path) -> None:
+    """Print each imported part under its instrument's name (parts[i] came from tracks[i])."""
     guitar_count = sum(family(track) == "guitar" for track in tracks)
     guitar_number = 0
     for part, track in zip(parts, tracks):
@@ -88,8 +95,6 @@ def musescore_score(source: Path, target: Path, musescore: str, *, force: bool =
                 elements = [ET.SubElement(parent, tag)]
             for element in elements:
                 element.text = value
-    document.write(target, encoding="utf-8", xml_declaration=True)
-    stamp.write_text(source_hash + "\n", encoding="ascii")
 
 
 def keyboard_notation(source: Path, target: Path, musescore: str, *, force: bool = False) -> None:
@@ -119,6 +124,65 @@ def keyboard_notation(source: Path, target: Path, musescore: str, *, force: bool
         # failures of the arrangement itself, so the next publish retries the others.
         if not isinstance(exc, (subprocess.SubprocessError, MemoryError)):
             stamp.write_text(piano_score.cache_key(source) + " fallback\n", encoding="ascii")
+
+
+BAND_NOTATION = "band"  # full-band stamps: "<MIDI sha256> <piano_score version> band"
+
+
+def band_notation(source: Path, target: Path, musescore: str, *, force: bool = False) -> None:
+    """Full-band PDF source: the keyboard tracks become the same two-hand grand staff as
+    piano.pdf; guitar, bass and drums are imported as before. Like keyboard_notation, a
+    failure of the two-hand part draws the whole score the old way instead."""
+    score = pretty_midi.PrettyMIDI(str(source))
+    tracks = [track for track in score.instruments if track.notes]
+    if not any(family(track) == "piano" for track in tracks):
+        musescore_score(source, target, musescore, force=force)
+        return
+    try:
+        import piano_score
+    except ImportError as exc:
+        print(f"two-hand piano notation unavailable for the band score: {exc}", flush=True)
+        musescore_score(source, target, musescore, force=force)
+        return
+    stamp = target.with_suffix(target.suffix + ".source_sha256")
+    key = f"{piano_score.cache_key(source)} {BAND_NOTATION}"
+    if not force and target.is_file() and stamp.is_file() and stamp.read_text().strip() in (key, key + " fallback"):
+        return
+    combined = target.with_name(target.stem + "_hands.mid")
+    imported = target.with_name(target.stem + "_hands.mscx")
+    try:
+        keyboard = copy.deepcopy(score)
+        keyboard.instruments = [track for track in tracks if family(track) == "piano"]
+        hands, _ = piano_score.arrange(keyboard)
+        # band order kept; the hands take the place of the first keyboard track
+        first = next(i for i, track in enumerate(tracks) if family(track) == "piano")
+        others = [track for track in tracks if family(track) != "piano"]
+        hand_tracks = [track for track in hands.instruments if track.notes]
+        if len(hand_tracks) != 2:
+            raise ValueError("the keyboard arrangement left a hand without notes")
+        out = copy.deepcopy(score)
+        out.instruments = others[:first] + hand_tracks + others[first:]
+        out.write(str(combined))
+        subprocess.run([musescore, "-o", str(imported), str(combined)], check=True)
+        document = ET.parse(imported)
+        parts = document.getroot().find("Score").findall("Part")
+        if len(parts) != len(out.instruments):
+            raise ValueError(f"MuseScore imported {len(parts)} parts for {len(out.instruments)} MIDI tracks")
+        name_parts(parts[:first] + parts[first + 2:], others, target)
+        right_id, _ = piano_score.join_hands(document, hands=(parts[first], parts[first + 1]))
+        piano_score.add_ottavas(document, right_id)
+        document.write(target, encoding="utf-8", xml_declaration=True)
+        stamp.write_text(key + "\n", encoding="ascii")
+    except Exception as exc:  # never lose the band PDF over the keyboard arrangement
+        print(f"two-hand piano notation failed in the band score, using MuseScore's import: "
+              f"{type(exc).__name__}: {exc}", flush=True)
+        stamp.unlink(missing_ok=True)
+        musescore_score(source, target, musescore, force=True)
+        if not isinstance(exc, (subprocess.SubprocessError, MemoryError)):
+            stamp.write_text(key + " fallback\n", encoding="ascii")
+    finally:
+        for path in (combined, imported):
+            path.unlink(missing_ok=True)
 
 
 def gp5_score(source: Path, target: Path, parts: list[tuple[str, int]], *, force: bool = False,
@@ -592,7 +656,7 @@ def publish(run: Path, musescore: str, node: str, gp5_converter: Path, pdfinfo: 
     full_render = out / "full_band_render.mid"
     drum_mapping_counts = notation_midi(score, full_render)
     full_notation = out / "full_band_render.mscx"
-    musescore_score(full_render, full_notation, musescore, force=force)
+    band_notation(full_render, full_notation, musescore, force=force)
     render("full_band", full_notation, "musescore-score", [musescore, "-o", str(out / "full_band.pdf"), str(full_notation)],
            [{"name": str(t.name), "program": int(t.program), "notes": len(t.notes)} for t in score.instruments if t.notes])
     for part in ("piano", "drums"):
