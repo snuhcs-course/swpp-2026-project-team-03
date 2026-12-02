@@ -12,6 +12,7 @@ has the pipeline installed locally (or for trying the server by hand).
 
 from __future__ import annotations
 
+import json
 import os
 import shlex
 import shutil
@@ -48,6 +49,20 @@ def guitar_count_option() -> str:
     choice = os.environ.get("ROCKY_GUITAR_COUNT_CLASSIFIER", "extra_trees").strip()
     if choice not in ("alpha_three_arm", "extra_trees", "rule"):
         raise ValueError("ROCKY_GUITAR_COUNT_CLASSIFIER must be rule, alpha_three_arm, or extra_trees")
+    return choice
+
+
+def guitar_count_for_run(run: Path) -> str:
+    """Resume with the classifier recorded by the pipeline, not today's default."""
+    manifest = run / "manifest.json"
+    if not manifest.is_file():
+        return guitar_count_option()
+    try:
+        choice = json.loads(manifest.read_text(encoding="utf-8"))["config"]["guitar_count_classifier"]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise RunnerError("Cannot resume: manifest has no readable guitar-count classifier") from exc
+    if choice not in ("alpha_three_arm", "extra_trees", "rule"):
+        raise RunnerError("Cannot resume: manifest has an unsupported guitar-count classifier")
     return choice
 
 
@@ -116,7 +131,8 @@ class SubprocessRunner:
         cmd = template.format(audio=shlex.quote(str(audio)), run=shlex.quote(str(run)),
                               requested=shlex.quote(requested), original=shlex.quote(original),
                               personal="--personal" if personal else "",
-                              guitar_count=f"--guitar-count-classifier {guitar_count_option()}")
+                              guitar_count=(f"--guitar-count-classifier {guitar_count_for_run(run)}"
+                                            if "{guitar_count}" in template else ""))
         with log.open("a", encoding="utf-8") as out:
             with self.lock:
                 if job_id in self.cancelled:
@@ -247,7 +263,7 @@ class KubernetesRunner:
 
     def midi_pod(self, job_id: str, audio: Path, run: Path, requested: str, original: str = "unknown",
                  personal: bool = False):
-        classifier = guitar_count_option()
+        classifier = guitar_count_for_run(run)
         script = (
             "set -euo pipefail; "
             "export HF_HOME=/data/cache/hf TORCH_HOME=/data/cache/torch "

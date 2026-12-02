@@ -76,9 +76,12 @@ Only one alpha rating was submitted, so it cannot rank the three arms. Per the
 predeclared sparse-feedback fallback, the API now selects the bundled four-score
 ExtraTrees model for new jobs. This choice uses development evidence and runtime
 cost; it is not a new independent accuracy claim. The server always passes the
-classifier explicitly to the GPU pipeline. A prior alpha job can be resumed
-only with its original assignment, explicit `alpha_three_arm`, and matching
-model files. `ROCKY_GUITAR_COUNT_CLASSIFIER=rule` rolls back new jobs. Validate
+classifier explicitly to the GPU pipeline. For a run with an existing
+`manifest.json`, both Kubernetes and local runners pass its recorded
+`config.guitar_count_classifier`, including `alpha_three_arm` for an alpha
+resume or retry; the environment default applies only to new runs. Matching
+model files must remain available. `ROCKY_GUITAR_COUNT_CLASSIFIER=rule` rolls
+back new jobs. Validate
 the selector at API startup. A custom `ROCKY_MIDI_CMD` must include
 `{guitar_count}` so it cannot silently use the wrong model.
 The assigned arm is written by the GPU

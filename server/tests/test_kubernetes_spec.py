@@ -1,3 +1,4 @@
+import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -106,6 +107,35 @@ def test_local_runner_passes_selected_classifier(tmp_path, monkeypatch, choice):
     SubprocessRunner().run_midi("abc123abc123", tmp_path / "a.wav", tmp_path / "run",
                                 "guitar", tmp_path / "midi.log")
     assert f"--guitar-count-classifier {choice}" in seen[0]
+
+
+def test_resume_keeps_manifest_classifier_in_both_runners(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROCKY_GUITAR_COUNT_CLASSIFIER", "extra_trees")
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "manifest.json").write_text(json.dumps({
+        "config": {"guitar_count_classifier": "alpha_three_arm"}}), encoding="utf-8")
+
+    pod = runner().midi_pod("abc123abc123", tmp_path / "a.wav", run, "guitar")
+    assert "--guitar-count-classifier alpha_three_arm" in pod.spec.containers[0].args[0]
+
+    seen = []
+    class Finished:
+        def wait(self):
+            return 0
+    monkeypatch.setattr("rocky_server.runners.subprocess.Popen", lambda cmd, **_kwargs:
+                        seen.append(cmd) or Finished())
+    SubprocessRunner().run_midi("abc123abc123", tmp_path / "a.wav", run,
+                                "guitar", tmp_path / "midi.log")
+    assert "--guitar-count-classifier alpha_three_arm" in seen[0]
+
+
+def test_resume_rejects_missing_manifest_classifier(tmp_path):
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "manifest.json").write_text(json.dumps({"config": {}}), encoding="utf-8")
+    with pytest.raises(RunnerError, match="manifest"):
+        runner().midi_pod("abc123abc123", tmp_path / "a.wav", run, "guitar")
 
 
 def test_custom_midi_command_requires_classifier_placeholder(monkeypatch):
