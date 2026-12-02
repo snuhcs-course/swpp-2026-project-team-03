@@ -97,7 +97,8 @@ def name_parts(parts: list[ET.Element], tracks: list[pretty_midi.Instrument], ta
                 element.text = value
 
 
-def keyboard_notation(source: Path, target: Path, musescore: str, *, force: bool = False) -> None:
+def keyboard_notation(source: Path, target: Path, musescore: str, *, force: bool = False,
+                      chords: dict[int, list[tuple[float, str]]] | None = None) -> None:
     """Keyboard PDF source: one player's two-hand grand staff (piano_score.py).
     The two-hand arrangement is an improvement, not a requirement: if it fails, the
     keyboard part is drawn the old way (MuseScore's own MIDI import) and the run goes on.
@@ -114,7 +115,7 @@ def keyboard_notation(source: Path, target: Path, musescore: str, *, force: bool
     try:
         if not force and piano_score.cached(source, target, " fallback"):
             return  # this MIDI already failed the arrangement: keep its MuseScore import, do not retry
-        piano_score.piano_notation(source, target, musescore, force=force)
+        piano_score.piano_notation(source, target, musescore, force=force, chords=chords)
     except Exception as exc:  # see docstring: never lose the keyboard PDF over the arrangement
         print(f"two-hand piano notation failed, using MuseScore's import: {type(exc).__name__}: {exc}",
               flush=True)
@@ -695,6 +696,15 @@ def publish(run: Path, musescore: str, node: str, gp5_converter: Path, pdfinfo: 
     band_notation(full_render, full_notation, musescore, force=force)
     render("full_band", full_notation, "musescore-score", [musescore, "-o", str(out / "full_band.pdf"), str(full_notation)],
            [{"name": str(t.name), "program": int(t.program), "notes": len(t.notes)} for t in score.instruments if t.notes])
+    # Chord symbols are an aid: a failure here must not lose the finished score.
+    try:
+        from chord_symbols import estimate_chords
+        chords = estimate_chords(score)
+        score_meters = score_bar_meters(score)
+        score_bars = len(score_meters)
+    except Exception as exc:
+        print(f"chord symbols skipped: {exc}", flush=True)
+        chords, score_bars, score_meters = {}, None, None
     for part in ("piano", "drums"):
         if part not in families:
             continue
@@ -705,20 +715,11 @@ def publish(run: Path, musescore: str, node: str, gp5_converter: Path, pdfinfo: 
             notation_midi(pretty_midi.PrettyMIDI(str(part_midi)), render_midi)
         notation = out / f"{part}_render.mscx"
         if part == "piano":
-            keyboard_notation(render_midi, notation, musescore, force=force)
+            keyboard_notation(render_midi, notation, musescore, force=force, chords=chords)
         else:
             musescore_score(render_midi, notation, musescore, force=force)
         render(part, notation, "musescore-score",
                [musescore, "-o", str(out / f"{part}.pdf"), str(notation)], tracks)
-    # Chord symbols are an aid: a failure here must not lose the finished score.
-    try:
-        from chord_symbols import estimate_chords
-        chords = estimate_chords(score)
-        score_meters = score_bar_meters(score)
-        score_bars = len(score_meters)
-    except Exception as exc:
-        print(f"chord symbols skipped: {exc}", flush=True)
-        chords, score_bars, score_meters = {}, None, None
 
     def single_guitar_pdf(key: str, gp5: Path, keep_track: int | None) -> None:
         guitar = pretty_midi.PrettyMIDI(str(part_midis[key])).instruments[0]
