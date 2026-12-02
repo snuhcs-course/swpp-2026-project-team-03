@@ -23,6 +23,9 @@ GET  /me/works            my library (보관함), the same on every phone
 POST /me/delete           회원 탈퇴 (password in the body); the member's songs go unless a band uses them
 PUT  /me/settings         My info dark mode / language, so another phone shows the same (GET /me returns them)
 POST /bug-reports         report a problem with the app (login optional); GET /bug-reports lists them
+POST /events              app events in batches (beta plan I5, login optional): {"events": [{"name",
+                          "at", "job_id", "props"}], "app_version", "device", "os"}; see telemetry.py
+Every request is also timed into the request_log table (beta plan I8; route template, status, ms).
 PUT  /me/works/{work_id}  save a score to my library (403 for a song another member uploaded);
                           DELETE /me/works/{work_id}  remove it
 PATCH /me/works/{work_id}  rename my score in my library and every band I shared it to
@@ -48,6 +51,7 @@ Settings (environment variables):
                     (default 86400 = 24 h, 0 keeps them); PDF and MIDI are kept
   ROCKY_SMTP_HOST, ROCKY_SMTP_PORT, ROCKY_SMTP_USER, ROCKY_SMTP_PASSWORD, ROCKY_SMTP_FROM,
   ROCKY_EMAIL_VERIFY  emailed codes for sign-up and password reset (see mailer.py; unset = no mail)
+  ROCKY_REQUEST_LOG  0 turns off the request_log timing rows (default on)
 """
 
 from __future__ import annotations
@@ -72,6 +76,7 @@ from .lineup import APP_PARTS, LineupError, pipeline_args
 from .progress import allowed_paths, result_files, run_progress
 from .rating_model import model_assignment, rating_model
 from .runners import guitar_count_option, make_runner
+from .telemetry import MAX_EVENTS, RequestLog, clean_event, route_of, text
 
 INSTRUMENTS = ("piano", "guitar", "bass", "drums")
 AUDIO_EXT = (".wav", ".mp3", ".flac", ".m4a", ".ogg")
@@ -128,15 +133,37 @@ def create_app(store: JobStore | None = None, runner=None, start_worker: bool = 
     transpose_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="rocky-transpose")
     transpose_tasks: dict[tuple[str, int], Future] = {}
     transpose_job_locks: dict[str, threading.Lock] = {}
+    request_log = (RequestLog(accounts.save_request_times)
+                   if os.environ.get("ROCKY_REQUEST_LOG", "1") != "0" else None)
 
     @asynccontextmanager
     async def lifespan(_app):
         if start_worker:
             worker.start()
-        yield
+        if request_log is not None:
+            request_log.start()
+        try:
+            yield
+        finally:
+            if request_log is not None:
+                request_log.stop()  # write what is still waiting
 
     app = FastAPI(title="ROCKY API", version="1.0", lifespan=lifespan)
     app.state.store, app.state.worker, app.state.accounts = store, worker, accounts
+    app.state.request_log = request_log
+
+    if request_log is not None:
+        @app.middleware("http")
+        async def time_requests(request: Request, call_next):
+            started, status = time.perf_counter(), 500
+            try:
+                response = await call_next(request)
+                status = response.status_code
+                return response
+            finally:
+                # time until the response starts (headers); a file download keeps streaming after this
+                request_log.add(int(time.time() * 1000), request.method, route_of(request), status,
+                                (time.perf_counter() - started) * 1000)
 
     @app.exception_handler(AccountError)
     async def account_error(_request, exc: AccountError):
@@ -288,6 +315,20 @@ def create_app(store: JobStore | None = None, runner=None, start_worker: bool = 
     @app.post("/bug-reports", status_code=201, dependencies=[Depends(check_key)])
     def report_bug(body: dict = Body(...), user: User | None = Depends(optional_user)) -> dict:
         return accounts.report_bug(user, body)
+
+    @app.post("/events", dependencies=[Depends(check_key)])
+    def app_events(body: dict = Body(...), user: User | None = Depends(optional_user)) -> dict:
+        events = body.get("events")
+        if not isinstance(events, list):
+            raise HTTPException(422, "events must be a list")
+        if len(events) > MAX_EVENTS:
+            raise HTTPException(413, f"at most {MAX_EVENTS} events at once")
+        now = int(time.time() * 1000)
+        rows = [r for r in (clean_event(e, now) for e in events) if r is not None]
+        accounts.save_events(user, rows, text(body, "app_version", 40), text(body, "device", 80),
+                             text(body, "os", 40))
+        # skipped: unknown event names; the app keeps nothing to resend for them
+        return {"saved": len(rows), "skipped": len(events) - len(rows)}
 
     @app.get("/bug-reports", dependencies=[Depends(check_key)])
     def all_bug_reports() -> dict:

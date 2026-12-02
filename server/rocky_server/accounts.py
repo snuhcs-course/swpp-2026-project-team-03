@@ -246,6 +246,31 @@ CREATE TABLE IF NOT EXISTS bug_reports (
     device      TEXT NOT NULL DEFAULT '',
     os          TEXT NOT NULL DEFAULT ''
 );
+-- App events (beta plan I5): funnel, feature use, progress shown, errors and phone-side times.
+-- user_id is null before login. created_at is the server time (ms), client_at the phone's clock (ms).
+CREATE TABLE IF NOT EXISTS app_events (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER,
+    created_at  INTEGER NOT NULL,
+    client_at   INTEGER,
+    event       TEXT NOT NULL,          -- event name (plan 3.2); not 'name', which the extract drops
+    job_id      TEXT,
+    props_json  TEXT NOT NULL DEFAULT '{}',
+    app_version TEXT NOT NULL DEFAULT '',
+    device      TEXT NOT NULL DEFAULT '',
+    os          TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_app_events_time ON app_events(created_at);
+-- API response times (beta plan I8): one row per request, route template only (no ids, no query values).
+CREATE TABLE IF NOT EXISTS request_log (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at  INTEGER NOT NULL,
+    method      TEXT NOT NULL,
+    route       TEXT NOT NULL,
+    status      INTEGER NOT NULL,
+    duration_ms REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_request_log_time ON request_log(created_at);
 CREATE TABLE IF NOT EXISTS email_codes (
     email        TEXT    NOT NULL,
     purpose      TEXT    NOT NULL,          -- signup or reset
@@ -500,7 +525,7 @@ class Accounts:
         """회원 탈퇴. The account, its sessions, library rows and band memberships go.
         Bands keep going without the member (the earliest member becomes owner, an empty band is deleted),
         scores the member shared stay in the band under the band owner's name (terms article 5).
-        Ratings, job records and problem reports stay for the beta analysis but no longer point to the account
+        Ratings, job records, problem reports and app events stay for the beta analysis but no longer point to the account
         (ratings of songs that stay become anonymous, rater 0, and ratings of the member's own songs are deleted with them; the contact left in a problem report is erased)."""
         with self.lock, self._tx():
             bands = [r["band_id"] for r in self.db.execute(
@@ -523,6 +548,7 @@ class Accounts:
             self.db.execute("DELETE FROM ratings WHERE rater = ?", (user.id,))
             self.db.execute("UPDATE experiment_jobs SET user_id = NULL WHERE user_id = ?", (user.id,))
             self.db.execute("UPDATE bug_reports SET user_id = NULL, contact = '' WHERE user_id = ?", (user.id,))
+            self.db.execute("UPDATE app_events SET user_id = NULL WHERE user_id = ?", (user.id,))
             self.db.execute("DELETE FROM users WHERE id = ?", (user.id,))  # sessions, works cascade
 
     def update_profile(self, user: User, nickname: str, instruments) -> User:
@@ -901,6 +927,24 @@ class Accounts:
                  job_id if re.fullmatch(r"[0-9a-f]{12}", job_id) else None, what, text("steps", 2000),
                  text("contact", 200), text("app_version", 40), text("device", 80), text("os", 40)))
         return {"id": cur.lastrowid}
+
+    def save_events(self, user: User | None, rows: list[dict], app_version: str, device: str, os_name: str) -> None:
+        """Store app events already checked by telemetry.clean_event (beta plan I5)."""
+        if not rows:
+            return
+        uid = user.id if user else None
+        with self.lock, self._tx():
+            self.db.executemany(
+                """INSERT INTO app_events (user_id, created_at, client_at, event, job_id, props_json,
+                                           app_version, device, os) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                [(uid, r["created_at"], r["client_at"], r["name"], r["job_id"], r["props_json"],
+                  app_version, device, os_name) for r in rows])
+
+    def save_request_times(self, rows: list[tuple]) -> None:
+        """(created_at ms, method, route, status, duration ms) rows from telemetry.RequestLog (beta plan I8)."""
+        with self.lock, self._tx():
+            self.db.executemany("INSERT INTO request_log (created_at, method, route, status, duration_ms)"
+                                " VALUES (?, ?, ?, ?, ?)", rows)
 
     def bug_reports(self) -> list[dict]:
         """Every problem report, newest first (for the team's daily triage).

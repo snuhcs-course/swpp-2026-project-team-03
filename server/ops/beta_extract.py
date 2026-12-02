@@ -15,8 +15,8 @@ Run inside the rocky-api Pod (python:3.12-slim, standard library only):
 the script reads an in-memory copy made with SQLite's backup API (nothing is written to disk
 except the CSV files).
 
-Tables that do not exist yet (app_events for I5, request_log for I8) are skipped and noted
-in manifest.json. New columns (for example I2 audio length, I6 stage times) are exported
+Tables missing from an older DB are skipped and noted in manifest.json (app_events for I5 and
+request_log for I8 exist from the server with telemetry.py on). New columns (for example I2 audio length, I6 stage times) are exported
 automatically unless their name is on the DROP list below.
 
 Draft written with Claude (AI). Not part of the app.
@@ -43,8 +43,8 @@ TABLES = {
     "users": (None, None),            # every account; filter by analysis scope later
     "band_members": ("joined_at", "ms"),
     "bug_reports": ("created_at", "ms"),  # I10 (#67)
-    "app_events": ("created_at", None),   # I5, not in the DB yet; unit guessed from values
-    "request_log": ("created_at", None),  # I8, not in the DB yet; unit guessed from values
+    "app_events": ("created_at", "ms"),   # I5: server time; the phone's clock is client_at
+    "request_log": ("created_at", "ms"),  # I8: route template, status, duration_ms
 }
 
 # Columns never written (personal data, secrets, song titles).
