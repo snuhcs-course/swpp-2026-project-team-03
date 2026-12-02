@@ -2,7 +2,6 @@ package com.team3.rocky
 
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.OutlinedTextField
-import kotlin.math.roundToInt
 import androidx.compose.ui.layout.layout
 import android.Manifest
 import android.media.MediaPlayer
@@ -306,7 +305,7 @@ fun ResultScreen(
     val currentBox = currentMeasure?.let { measures?.box(it) }?.takeIf { duration > 0 }
     fun seekMeasure(measure: Int) {
         if (!audioOn || changingKey) return
-        val start = clock?.startsMs?.getOrNull(measure)?.roundToInt() ?: return
+        val start = clock?.seekPositionMs(measure) ?: return
         dragging = null
         if (loadedBase != audioBase) {
             val wasPlaying = playing
@@ -447,7 +446,10 @@ fun ResultScreen(
             bleed = bleed,
             box = currentBox,
             followBox = follow && playing,
-            tapLayout = measures?.takeIf { it.exact && clock != null && audioOn && !changingKey },
+            tapLayout = measures?.takeIf {
+                it.exact && clock != null && audioOn && !changingKey &&
+                    local?.audio(serverPart(audioBase)) != null
+            },
             onMeasureTap = ::seekMeasure,
             ratingPage = ratingPage,
             modifier = modifier,

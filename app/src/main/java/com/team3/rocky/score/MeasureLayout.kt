@@ -15,7 +15,9 @@ class MeasureLayout(val boxes: List<MeasureBox>, val exact: Boolean) {
     /** 악보 이미지 좌표의 마디. 경계를 추정한 악보에서는 잘못된 시점으로 이동하지 않는다. */
     fun measureAt(page: Int, x: Int, y: Int): Int? =
         if (!exact) null else boxes.indexOfFirst {
-            it.page == page && x >= it.left && x < it.right && y >= it.top && y < it.bottom
+            // Match the 12-pixel vertical padding used by the score highlight.
+            it.page == page && x >= it.left && x < it.right &&
+                y >= it.top - 12 && y < it.bottom + 12
         }.takeIf { it >= 0 }
 
     companion object {

@@ -80,6 +80,14 @@ class MeasureTest {
         assertNull(MeasureClock.fromFile(File("no-such.mid")))
     }
 
+    @Test fun fractionalMeasureStartSeeksInsideTheTappedMeasure() {
+        val clock = MeasureClock(doubleArrayOf(0.0, 6857.14))
+        assertEquals(0, clock.measureAt(6857))
+        assertEquals(6858, clock.seekPositionMs(1))
+        assertEquals(1, clock.measureAt(clock.seekPositionMs(1)!!.toLong()))
+        assertNull(clock.seekPositionMs(2))
+    }
+
     // ----- 둘을 맞추기 -----
 
     private fun sys(top: Int, vararg bars: Int) = StaffSystem(top, top + 50, 100, 1000, bars.toList())
@@ -95,7 +103,8 @@ class MeasureTest {
         assertEquals(2, layout.measureAt(0, 700, 25))
         assertEquals(3, layout.measureAt(1, 500, 25))
         assertNull(layout.measureAt(0, 1000, 25))
-        assertNull(layout.measureAt(0, 500, 50))
+        assertEquals(1, layout.measureAt(0, 500, 50))  // highlight padding is tappable
+        assertNull(layout.measureAt(0, 500, 62))
     }
 
     @Test fun wrongBarCountFallsBackToEvenSplit() {
