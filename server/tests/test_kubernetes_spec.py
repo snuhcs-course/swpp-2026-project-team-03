@@ -73,9 +73,13 @@ def test_solo_practice_passes_personal_to_unified():
     assert env(solo)["ROCKY_PERSONAL"] == "1" and env(band)["ROCKY_PERSONAL"] == ""
 
 
-def test_three_arm_is_default_and_rule_rollback_is_explicit(monkeypatch):
+def test_extra_trees_is_default_and_prior_modes_are_explicit(monkeypatch):
+    monkeypatch.delenv("ROCKY_GUITAR_COUNT_CLASSIFIER", raising=False)
     default = runner().midi_pod("abc123abc123", Path("/a.wav"), Path("/r"), "guitar", "unknown")
-    assert "--guitar-count-classifier" not in default.spec.containers[0].args[0]
+    assert "--guitar-count-classifier extra_trees" in default.spec.containers[0].args[0]
+    monkeypatch.setenv("ROCKY_GUITAR_COUNT_CLASSIFIER", "alpha_three_arm")
+    alpha = runner().midi_pod("abc123abc123", Path("/a.wav"), Path("/r"), "guitar", "unknown")
+    assert "--guitar-count-classifier alpha_three_arm" in alpha.spec.containers[0].args[0]
     monkeypatch.setenv("ROCKY_GUITAR_COUNT_CLASSIFIER", "rule")
     rollback = runner().midi_pod("abc123abc123", Path("/a.wav"), Path("/r"), "guitar", "unknown")
     assert "--guitar-count-classifier rule" in rollback.spec.containers[0].args[0]
@@ -85,7 +89,29 @@ def test_three_arm_is_default_and_rule_rollback_is_explicit(monkeypatch):
     monkeypatch.setattr(local, "_run", lambda _job, template, *_args: commands.append(template))
     local.run_midi("abc123abc123", Path("/a.wav"), Path("/r"), "guitar", Path("/log"))
     assert commands and "{guitar_count}" in commands[0]
-    assert "--guitar-count-classifier alpha_three_arm" not in commands[0]
+
+
+@pytest.mark.parametrize("choice", ["extra_trees", "alpha_three_arm"])
+def test_local_runner_passes_selected_classifier(tmp_path, monkeypatch, choice):
+    monkeypatch.setenv("ROCKY_GUITAR_COUNT_CLASSIFIER", choice)
+    monkeypatch.delenv("ROCKY_MIDI_CMD", raising=False)
+    seen = []
+
+    class Finished:
+        def wait(self):
+            return 0
+
+    monkeypatch.setattr("rocky_server.runners.subprocess.Popen", lambda cmd, **_kwargs:
+                        seen.append(cmd) or Finished())
+    SubprocessRunner().run_midi("abc123abc123", tmp_path / "a.wav", tmp_path / "run",
+                                "guitar", tmp_path / "midi.log")
+    assert f"--guitar-count-classifier {choice}" in seen[0]
+
+
+def test_custom_midi_command_requires_classifier_placeholder(monkeypatch):
+    monkeypatch.setenv("ROCKY_MIDI_CMD", "python unified.py")
+    with pytest.raises(ValueError, match="guitar_count"):
+        SubprocessRunner()
 
 
 def test_pdf_pod_has_no_gpu():

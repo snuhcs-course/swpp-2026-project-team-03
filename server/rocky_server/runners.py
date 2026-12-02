@@ -44,8 +44,8 @@ TRANSIENT_MARKER = "ROCKY_TRANSIENT_FAILURE"
 
 
 def guitar_count_option() -> str:
-    """Use the alpha arms by default; pass rollback choices explicitly."""
-    choice = os.environ.get("ROCKY_GUITAR_COUNT_CLASSIFIER", "alpha_three_arm").strip()
+    """Use the selected four-score model for new jobs unless explicitly overridden."""
+    choice = os.environ.get("ROCKY_GUITAR_COUNT_CLASSIFIER", "extra_trees").strip()
     if choice not in ("alpha_three_arm", "extra_trees", "rule"):
         raise ValueError("ROCKY_GUITAR_COUNT_CLASSIFIER must be rule, alpha_three_arm, or extra_trees")
     return choice
@@ -85,8 +85,8 @@ class SubprocessRunner:
             "--original {original} --requested {requested} {personal} "
             "--bsroformer-models-dir /data/bsrofo/models --bsroformer-lib-dir /data/bsrofo/pylib "
             "--resume --no-publish {guitar_count}")
-        if guitar_count_option() != "alpha_three_arm" and "{guitar_count}" not in self.midi_cmd:
-            raise ValueError("custom ROCKY_MIDI_CMD needs {guitar_count} for a classifier override")
+        if "{guitar_count}" not in self.midi_cmd:
+            raise ValueError("custom ROCKY_MIDI_CMD needs {guitar_count} for the selected classifier")
         self.pdf_cmd = os.environ.get(
             "ROCKY_PDF_CMD",
             "/data/rocky-unified/.venv/bin/python /data/pipeline/publish_scores.py {run}")
@@ -116,8 +116,7 @@ class SubprocessRunner:
         cmd = template.format(audio=shlex.quote(str(audio)), run=shlex.quote(str(run)),
                               requested=shlex.quote(requested), original=shlex.quote(original),
                               personal="--personal" if personal else "",
-                              guitar_count=(f"--guitar-count-classifier {guitar_count_option()}"
-                                            if guitar_count_option() != "alpha_three_arm" else ""))
+                              guitar_count=f"--guitar-count-classifier {guitar_count_option()}")
         with log.open("a", encoding="utf-8") as out:
             with self.lock:
                 if job_id in self.cancelled:
@@ -259,8 +258,7 @@ class KubernetesRunner:
             '--original "$ROCKY_ORIGINAL" --requested "$ROCKY_REQUESTED" ${ROCKY_PERSONAL:+--personal} '
             '--bsroformer-models-dir /data/bsrofo/models --bsroformer-lib-dir /data/bsrofo/pylib '
             '--resume --no-publish'
-            + (f' --guitar-count-classifier {classifier}'
-               if classifier != "alpha_three_arm" else ''))
+            + f' --guitar-count-classifier {classifier}')
         env = {"ROCKY_INPUT_AUDIO": str(audio), "ROCKY_OUTPUT_DIR": str(run),
                "ROCKY_ORIGINAL": original, "ROCKY_REQUESTED": requested,
                "ROCKY_PERSONAL": "1" if personal else "",
