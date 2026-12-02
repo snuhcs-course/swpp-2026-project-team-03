@@ -443,3 +443,59 @@ def test_band_score_without_keyboards_still_writes_guitar_and_bass_in_one_voice(
     parts = ET.parse(target).getroot().find("Score").findall("Part")
     assert [p.findtext("Instrument/longName") for p in parts] == ["Electric Guitar", "Electric Bass", "Drum Set"]
     assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" band-2")
+
+
+def drum_mscx(path, voices_per_measure):
+    """A pitched part and a drum part; each drum measure gets the given voices of 'C'/'R'."""
+    root = ET.Element("museScore", version="3.02")
+    score = ET.SubElement(root, "Score")
+    for pid, drums in (("1", False), ("2", True)):
+        part = ET.SubElement(score, "Part")
+        ET.SubElement(part, "Staff", id=pid)
+        instrument = ET.SubElement(part, "Instrument")
+        if drums:
+            ET.SubElement(instrument, "useDrumset").text = "1"
+    for pid in ("1", "2"):
+        staff = ET.SubElement(score, "Staff", id=pid)
+        for voices in voices_per_measure:
+            measure = ET.SubElement(staff, "Measure")
+            for kinds in voices:
+                voice = ET.SubElement(measure, "voice")
+                for kind in kinds:
+                    element = ET.SubElement(voice, "Chord" if kind == "C" else "Rest")
+                    ET.SubElement(element, "durationType").text = "quarter"
+    ET.ElementTree(root).write(path)
+
+
+def visible_rests(path, staff_id):
+    staff = next(s for s in ET.parse(path).getroot().find("Score").findall("Staff") if s.get("id") == staff_id)
+    return [[sum(r.findtext("visible") != "0" for r in v.findall("Rest")) for v in m.findall("voice")]
+            for m in staff.findall("Measure")]
+
+
+def test_only_the_lower_drum_voice_loses_its_rests(tmp_path):
+    path = tmp_path / "drums.mscx"
+    drum_mscx(path, [("CRCR", "CRRC"), ("RRRR",)])
+    document = ET.parse(path)
+    assert publish_scores.hide_lower_drum_rests(document) == 2
+    document.write(path)
+    assert visible_rests(path, "2") == [[2, 0], [4]]   # upper voice and empty bars keep theirs
+    assert visible_rests(path, "1") == [[2, 2], [4]]   # pitched parts are untouched
+
+
+def test_drum_score_hides_lower_rests_and_remembers_it(tmp_path, monkeypatch):
+    calls = []
+    def fake(cmd, **kwargs):
+        calls.append(cmd)
+        drum_mscx(cmd[-2], [("CRCR", "CRRC")])
+        return subprocess.CompletedProcess(cmd, 0)
+    monkeypatch.setattr(publish_scores.subprocess, "run", fake)
+    source, target = tmp_path / "drums_render.mid", tmp_path / "drums_render.mscx"
+    source.write_bytes(b"MThd")
+    monkeypatch.setattr(publish_scores, "musescore_score",
+                        lambda s, t, m, force=False: fake([m, "-o", str(t), str(s)]))
+    publish_scores.drum_notation(source, target, "musescore3")
+    assert visible_rests(target, "2") == [[2, 0]]
+    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" drums-1")
+    publish_scores.drum_notation(source, target, "musescore3")
+    assert len(calls) == 1  # cached

@@ -304,7 +304,12 @@ into voices wherever chord notes end at different times or ring into the next ch
 voice fills its gaps with rests and ties; this hit strummed and AI-generated guitar parts most
 (on 5 server runs, guitar and bass staves: bars with two voices 155 → 0, voice rests 216 → 0,
 all rests 1,202 → 789, sixteenth or shorter rests 96 → 27, ties 1,778 → 1,475, no notes dropped).
-Drums are imported as before.
+Drums, in `drums.pdf` (`drum_notation`) and in the band score, keep MuseScore's import, but the
+rests of the lower voice (bass drum, pedal hi-hat) are hidden (`hide_lower_drum_rests`). The drum
+MIDI is already on the sixteenth grid, and MuseScore ignores drum note lengths, so nothing in the
+MIDI changes the rests: about three quarters of them say only that the foot does not play here,
+which drum-kit parts usually leave out. Hidden rests keep their time, so nothing moves (5 server
+runs: drum rests shown 1,429 → 359; the upper voice keeps all of its rests).
 Only the PDFs change: `scores/piano.mid`, `band.mid` and the MP3s still come from the original
 keyboard tracks. If the arrangement fails, the keyboard part is
 drawn by MuseScore's import as before, and that fallback is remembered (`*.source_sha256`) until

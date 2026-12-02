@@ -127,6 +127,52 @@ def keyboard_notation(source: Path, target: Path, musescore: str, *, force: bool
             stamp.write_text(piano_score.cache_key(source) + " fallback\n", encoding="ascii")
 
 
+DRUM_NOTATION = "drums-1"  # drums.pdf stamps: "<MIDI sha256> drums-1"
+
+
+def hide_lower_drum_rests(document: ET.ElementTree) -> int:
+    """Hide the rests of the lower drum voice (bass drum, pedal hi-hat): MuseScore writes one
+    wherever the foot does not play, about three quarters of all drum rests. Drum-kit parts
+    usually leave them out; the upper voice already shows the beat. A hidden rest still
+    takes its time, so nothing moves. Returns the number of rests hidden."""
+    score = document.getroot().find("Score")
+    if score is None:
+        return 0
+    drum_staves = {staff.get("id") for part in score.findall("Part")
+                   if part.findtext("Instrument/useDrumset") == "1"
+                   for staff in part.findall("Staff")}
+    hidden = 0
+    for staff in score.findall("Staff"):
+        if staff.get("id") not in drum_staves:
+            continue
+        for measure in staff.findall("Measure"):
+            for voice in measure.findall("voice")[1:]:
+                for rest in voice.findall("Rest"):
+                    if rest.find("visible") is None:
+                        ET.SubElement(rest, "visible").text = "0"
+                        hidden += 1
+    return hidden
+
+
+def drum_notation(source: Path, target: Path, musescore: str, *, force: bool = False) -> None:
+    """Drums PDF source: MuseScore's import with the lower voice's rests hidden. MuseScore
+    ignores the length of drum notes, so the rests can only be changed in the score.
+    If the change fails, MuseScore's import is kept as it is."""
+    stamp = target.with_suffix(target.suffix + ".source_sha256")
+    key = f"{sha256(source)} {DRUM_NOTATION}"
+    if not force and target.is_file() and stamp.is_file() and stamp.read_text().strip() == key:
+        return
+    musescore_score(source, target, musescore, force=True)
+    try:
+        document = ET.parse(target)
+        hide_lower_drum_rests(document)
+        document.write(target, encoding="utf-8", xml_declaration=True)
+    except Exception as exc:  # the plain import is a complete score
+        print(f"drum rests left as imported: {type(exc).__name__}: {exc}", flush=True)
+        return
+    stamp.write_text(key + "\n", encoding="ascii")
+
+
 BAND_NOTATION = "band-2"  # full-band stamps: "<MIDI sha256> <piano_score version> band-2"
 ONE_VOICE_FAMILIES = ("guitar", "bass")
 
@@ -135,13 +181,11 @@ def band_notation(source: Path, target: Path, musescore: str, *, force: bool = F
     """Full-band PDF source: the keyboard tracks become the same two-hand grand staff as
     piano.pdf, and guitar and bass tracks are written in one voice per staff
     (piano_score.one_voice) so MuseScore's import does not stack voice rests and ties on
-    them; drums are imported as before. Like keyboard_notation, a failure of either step
-    draws the whole score the old way instead."""
+    them; drums keep MuseScore's import with the lower voice's rests hidden
+    (hide_lower_drum_rests). Like keyboard_notation, a failure of any step draws the whole
+    score the old way instead."""
     score = pretty_midi.PrettyMIDI(str(source))
     tracks = [track for track in score.instruments if track.notes]
-    if not any(family(track) in ("piano",) + ONE_VOICE_FAMILIES for track in tracks):
-        musescore_score(source, target, musescore, force=force)
-        return
     try:
         import piano_score
     except ImportError as exc:
@@ -185,6 +229,7 @@ def band_notation(source: Path, target: Path, musescore: str, *, force: bool = F
         if hand_tracks:
             right_id, _ = piano_score.join_hands(document, hands=(parts[first], parts[first + 1]))
             piano_score.add_ottavas(document, right_id)
+        hide_lower_drum_rests(document)
         document.write(target, encoding="utf-8", xml_declaration=True)
         stamp.write_text(key + "\n", encoding="ascii")
     except Exception as exc:  # never lose the band PDF over the rewritten tracks
@@ -764,7 +809,7 @@ def publish(run: Path, musescore: str, node: str, gp5_converter: Path, pdfinfo: 
         if part == "piano":
             keyboard_notation(render_midi, notation, musescore, force=force, chords=chords)
         else:
-            musescore_score(render_midi, notation, musescore, force=force)
+            drum_notation(render_midi, notation, musescore, force=force)
         render(part, notation, "musescore-score",
                [musescore, "-o", str(out / f"{part}.pdf"), str(notation)], tracks)
 
