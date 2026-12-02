@@ -334,6 +334,38 @@ def test_a_chord_under_a_held_note_uses_the_other_staff_or_is_left_out():
     assert add_chord_symbols(held, ("1", "2"), {0: [(0.5, "G")]}) == 0
 
 
+def test_band_score_shows_each_chord_once_above_the_top_pitched_staff(tmp_path, monkeypatch):
+    monkeypatch.setattr(publish_scores.subprocess, "run", fake_musescore)
+    source, target = tmp_path / "full_band_render.mid", tmp_path / "full_band_render.mscx"
+    band(source)
+    publish_scores.band_notation(source, target, "musescore3")
+    chords = {0: [(0.0, "C"), (0.5, "G")], 1: [(0.0, "Am")]}
+    assert publish_scores.band_chords(target, chords) == 3
+    score = ET.parse(target).getroot().find("Score")
+    guitar, right, left, drums = score.findall("Staff")
+    # each chord once: on the guitar (top staff) where it has a note at that position,
+    # otherwise on the next staff down; the fake guitar plays only beats 1-2, so G goes to the piano
+    assert [(bar, root, name) for bar, _, root, name in harmonies(guitar)] == [(0, "14", None), (1, "17", "m")]
+    assert [(bar, root, name) for bar, _, root, name in harmonies(right)] == [(0, "15", None)]
+    assert harmonies(left) == [] and harmonies(drums) == []
+    # a publish that reuses the cached .mscx replaces the chords instead of adding more
+    assert publish_scores.band_chords(target, {0: [(0.0, "F")]}) == 1
+    assert [h.findtext("root") for h in ET.parse(target).getroot().iter("Harmony")] == ["13"]
+    publish_scores.band_chords(target, {})
+    assert not list(ET.parse(target).getroot().iter("Harmony"))
+
+
+def test_band_score_chords_skip_drum_staves(tmp_path):
+    doc = mscx([[[36] * 4], [[72, 72, 72, 72]]], measures=1)  # drums on top, then a pitched part
+    drums = doc.getroot().find("Score").findall("Part")[0]
+    drums.find("Staff/StaffType").set("group", "percussion")
+    target = tmp_path / "full_band_render.mscx"
+    doc.write(target)
+    assert publish_scores.band_chords(target, {0: [(0.0, "D")]}) == 1
+    drum_body, pitched_body = ET.parse(target).getroot().find("Score").findall("Staff")
+    assert harmonies(drum_body) == [] and harmonies(pitched_body) == [(0, 0, "16", None)]
+
+
 def test_piano_score_carries_the_band_chords_and_remembers_them(tmp_path, monkeypatch):
     monkeypatch.setattr(publish_scores.subprocess, "run", fake_musescore)
     source, target = tmp_path / "piano.mid", tmp_path / "piano_render.mscx"

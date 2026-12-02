@@ -189,6 +189,38 @@ def band_notation(source: Path, target: Path, musescore: str, *, force: bool = F
             path.unlink(missing_ok=True)
 
 
+def _drum_part(part: ET.Element) -> bool:
+    if any(staff_type.get("group") == "percussion" for staff_type in part.iter("StaffType")):
+        return True
+    return (part.findtext("Instrument/useDrumset") == "1"
+            or part.findtext("Instrument/longName") == "Drum Set")
+
+
+def band_chords(target: Path, chords: dict[int, list[tuple[float, str]]] | None) -> int:
+    """Write the chord names once on the full-band score, above the highest pitched staff
+    that has a note or rest at each chord's position (piano_score.add_chord_symbols). The
+    keyboard, guitar and bass share the same chords, so they are not repeated per part, and
+    drum staves never carry them. Chord names already in the file are replaced, so a
+    publish that reuses a cached .mscx does not draw them twice. Returns the chords written."""
+    try:
+        import piano_score
+    except ImportError:
+        return 0
+    document = ET.parse(target)
+    score = document.getroot().find("Score")
+    removed = 0
+    for voice in score.iter("voice"):
+        for harmony in voice.findall("Harmony"):
+            voice.remove(harmony)
+            removed += 1
+    staff_ids = tuple(staff.get("id") for part in score.findall("Part") if not _drum_part(part)
+                      for staff in part.findall("Staff"))
+    written = piano_score.add_chord_symbols(document, staff_ids, chords) if chords and staff_ids else 0
+    if written or removed:
+        document.write(target, encoding="utf-8", xml_declaration=True)
+    return written
+
+
 def gp5_score(source: Path, target: Path, parts: list[tuple[str, int]], *, force: bool = False,
               keep_track: int | None = None,
               chords: dict[int, list[tuple[float, str]]] | None = None,
@@ -692,10 +724,6 @@ def publish(run: Path, musescore: str, node: str, gp5_converter: Path, pdfinfo: 
 
     full_render = out / "full_band_render.mid"
     drum_mapping_counts = notation_midi(score, full_render)
-    full_notation = out / "full_band_render.mscx"
-    band_notation(full_render, full_notation, musescore, force=force)
-    render("full_band", full_notation, "musescore-score", [musescore, "-o", str(out / "full_band.pdf"), str(full_notation)],
-           [{"name": str(t.name), "program": int(t.program), "notes": len(t.notes)} for t in score.instruments if t.notes])
     # Chord symbols are an aid: a failure here must not lose the finished score.
     try:
         from chord_symbols import estimate_chords
@@ -705,6 +733,14 @@ def publish(run: Path, musescore: str, node: str, gp5_converter: Path, pdfinfo: 
     except Exception as exc:
         print(f"chord symbols skipped: {exc}", flush=True)
         chords, score_bars, score_meters = {}, None, None
+    full_notation = out / "full_band_render.mscx"
+    band_notation(full_render, full_notation, musescore, force=force)
+    try:
+        band_chords(full_notation, chords)
+    except Exception as exc:
+        print(f"band score chord symbols skipped: {type(exc).__name__}: {exc}", flush=True)
+    render("full_band", full_notation, "musescore-score", [musescore, "-o", str(out / "full_band.pdf"), str(full_notation)],
+           [{"name": str(t.name), "program": int(t.program), "notes": len(t.notes)} for t in score.instruments if t.notes])
     for part in ("piano", "drums"):
         if part not in families:
             continue
