@@ -127,16 +127,19 @@ def keyboard_notation(source: Path, target: Path, musescore: str, *, force: bool
             stamp.write_text(piano_score.cache_key(source) + " fallback\n", encoding="ascii")
 
 
-BAND_NOTATION = "band"  # full-band stamps: "<MIDI sha256> <piano_score version> band"
+BAND_NOTATION = "band-2"  # full-band stamps: "<MIDI sha256> <piano_score version> band-2"
+ONE_VOICE_FAMILIES = ("guitar", "bass")
 
 
 def band_notation(source: Path, target: Path, musescore: str, *, force: bool = False) -> None:
     """Full-band PDF source: the keyboard tracks become the same two-hand grand staff as
-    piano.pdf; guitar, bass and drums are imported as before. Like keyboard_notation, a
-    failure of the two-hand part draws the whole score the old way instead."""
+    piano.pdf, and guitar and bass tracks are written in one voice per staff
+    (piano_score.one_voice) so MuseScore's import does not stack voice rests and ties on
+    them; drums are imported as before. Like keyboard_notation, a failure of either step
+    draws the whole score the old way instead."""
     score = pretty_midi.PrettyMIDI(str(source))
     tracks = [track for track in score.instruments if track.notes]
-    if not any(family(track) == "piano" for track in tracks):
+    if not any(family(track) in ("piano",) + ONE_VOICE_FAMILIES for track in tracks):
         musescore_score(source, target, musescore, force=force)
         return
     try:
@@ -152,16 +155,21 @@ def band_notation(source: Path, target: Path, musescore: str, *, force: bool = F
     combined = target.with_name(target.stem + "_hands.mid")
     imported = target.with_name(target.stem + "_hands.mscx")
     try:
-        keyboard = copy.deepcopy(score)
-        keyboard.instruments = [track for track in tracks if family(track) == "piano"]
-        hands, _ = piano_score.arrange(keyboard)
-        # band order kept; the hands take the place of the first keyboard track
-        first = next(i for i, track in enumerate(tracks) if family(track) == "piano")
-        others = [track for track in tracks if family(track) != "piano"]
-        hand_tracks = [track for track in hands.instruments if track.notes]
-        if len(hand_tracks) != 2:
-            raise ValueError("the keyboard arrangement left a hand without notes")
+        others = [piano_score.one_voice(score, track) if family(track) in ONE_VOICE_FAMILIES else track
+                  for track in tracks if family(track) != "piano"]
         out = copy.deepcopy(score)
+        first = next((i for i, track in enumerate(tracks) if family(track) == "piano"), None)
+        hand_tracks: list[pretty_midi.Instrument] = []
+        if first is not None:
+            keyboard = copy.deepcopy(score)
+            keyboard.instruments = [track for track in tracks if family(track) == "piano"]
+            hands, _ = piano_score.arrange(keyboard)
+            hand_tracks = [track for track in hands.instruments if track.notes]
+            if len(hand_tracks) != 2:
+                raise ValueError("the keyboard arrangement left a hand without notes")
+        else:
+            first = len(others)
+        # band order kept; the hands take the place of the first keyboard track
         out.instruments = others[:first] + hand_tracks + others[first:]
         out.write(str(combined))
         # No `-M` import options here, unlike piano_notation(): they would apply to every track and
@@ -172,13 +180,15 @@ def band_notation(source: Path, target: Path, musescore: str, *, force: bool = F
         parts = document.getroot().find("Score").findall("Part")
         if len(parts) != len(out.instruments):
             raise ValueError(f"MuseScore imported {len(parts)} parts for {len(out.instruments)} MIDI tracks")
-        name_parts(parts[:first] + parts[first + 2:], others, target)
-        right_id, _ = piano_score.join_hands(document, hands=(parts[first], parts[first + 1]))
-        piano_score.add_ottavas(document, right_id)
+        hand_count = len(hand_tracks)
+        name_parts(parts[:first] + parts[first + hand_count:], others, target)
+        if hand_tracks:
+            right_id, _ = piano_score.join_hands(document, hands=(parts[first], parts[first + 1]))
+            piano_score.add_ottavas(document, right_id)
         document.write(target, encoding="utf-8", xml_declaration=True)
         stamp.write_text(key + "\n", encoding="ascii")
-    except Exception as exc:  # never lose the band PDF over the keyboard arrangement
-        print(f"two-hand piano notation failed in the band score, using MuseScore's import: "
+    except Exception as exc:  # never lose the band PDF over the rewritten tracks
+        print(f"band notation failed, using MuseScore's import: "
               f"{type(exc).__name__}: {exc}", flush=True)
         stamp.unlink(missing_ok=True)
         musescore_score(source, target, musescore, force=True)

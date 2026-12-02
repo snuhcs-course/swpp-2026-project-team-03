@@ -256,7 +256,7 @@ def test_band_score_draws_the_keyboards_as_one_two_hand_grand_staff(tmp_path, mo
     parts = ET.parse(target).getroot().find("Score").findall("Part")
     assert [p.findtext("Instrument/longName") for p in parts] == ["Electric Guitar", "Piano", "Drum Set"]
     assert [len(p.findall("Staff")) for p in parts] == [1, 2, 1]
-    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" two-hand-2 band")
+    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" two-hand-2 band-2")
     assert not list(tmp_path.glob("*_hands.*"))  # temporary files removed
 
 
@@ -270,7 +270,7 @@ def test_band_score_falls_back_to_the_old_import_when_the_hands_fail(tmp_path, m
     publish_scores.band_notation(source, target, "musescore3")
     parts = ET.parse(target).getroot().find("Score").findall("Part")
     assert [p.findtext("Instrument/longName") for p in parts] == ["Electric Guitar", "Piano", "Organ", "Drum Set"]
-    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" band fallback")
+    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" band-2 fallback")
 
 
 def test_band_score_hands_ignore_the_clef_changes_musescore_adds(tmp_path, monkeypatch):
@@ -404,3 +404,42 @@ def test_piano_score_carries_the_band_chords_and_remembers_them(tmp_path, monkey
     assert stamp == piano_score.cache_key(source) + piano_score.chords_key(chords)
     assert piano_score.piano_notation(source, target, "musescore3", chords=chords) == {"cached": True}
     assert "chords" in piano_score.piano_notation(source, target, "musescore3", chords={0: [(0.0, "Am")]})
+
+
+def test_one_voice_gives_every_guitar_onset_one_length_on_the_grid():
+    score = pretty_midi.PrettyMIDI(initial_tempo=120.0)  # a beat is 0.5 s, a sixteenth 0.125 s
+    guitar = pretty_midi.Instrument(program=29, name="Guitar 2 (AI generated)")
+    guitar.notes = [pretty_midi.Note(90, 40, 0.01, 0.9),   # strummed chord: every string ends elsewhere
+                    pretty_midi.Note(90, 47, 0.02, 0.6),
+                    pretty_midi.Note(90, 52, 0.0, 1.4),    # still rings when the next chord comes
+                    pretty_midi.Note(90, 45, 1.0, 1.4),    # ends a little early (gap under an eighth)
+                    pretty_midi.Note(90, 52, 1.51, 2.0)]
+    voiced = piano_score.one_voice(score, guitar)
+    assert voiced.name == guitar.name and voiced.program == 29
+    spans = sorted((round(n.start, 3), round(n.end, 3), n.pitch) for n in voiced.notes)
+    assert spans == [(0.0, 1.0, 40), (0.0, 1.0, 47), (0.0, 1.0, 52), (1.0, 1.5, 45), (1.5, 2.0, 52)]
+
+
+def test_band_score_without_keyboards_still_writes_guitar_and_bass_in_one_voice(tmp_path, monkeypatch):
+    seen = []
+    def record(cmd, **kwargs):
+        seen.append(pretty_midi.PrettyMIDI(cmd[-1]))
+        return fake_musescore(cmd, **kwargs)
+    monkeypatch.setattr(publish_scores.subprocess, "run", record)
+    score = pretty_midi.PrettyMIDI(initial_tempo=120.0)
+    for program, name, drum, notes in ((26, "guitar", False, [(52, 0.0, 1.4), (55, 0.02, 0.6), (57, 1.0, 2.0)]),
+                                       (33, "bass", False, [(40, 0.0, 0.4), (40, 0.5, 0.9)]),
+                                       (0, "drums: drums", True, [(36, 0.0, 0.05), (36, 0.5, 0.55)])):
+        track = pretty_midi.Instrument(program=program, name=name, is_drum=drum)
+        track.notes = [pretty_midi.Note(90, p, s, e) for p, s, e in notes]
+        score.instruments.append(track)
+    source, target = tmp_path / "full_band_render.mid", tmp_path / "full_band_render.mscx"
+    score.write(str(source))
+    publish_scores.band_notation(source, target, "musescore3")
+    guitar, bass, drums = seen[0].instruments
+    assert {round(n.end, 3) for n in guitar.notes if n.start < 0.1} == {1.0}  # one length, cut at the next chord
+    assert [round(n.end, 3) for n in bass.notes] == [0.5, 0.875]  # short gap closed; the last end only snaps
+    assert [round(n.end, 3) for n in drums.notes] == [0.05, 0.55]             # drums untouched
+    parts = ET.parse(target).getroot().find("Score").findall("Part")
+    assert [p.findtext("Instrument/longName") for p in parts] == ["Electric Guitar", "Electric Bass", "Drum Set"]
+    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" band-2")

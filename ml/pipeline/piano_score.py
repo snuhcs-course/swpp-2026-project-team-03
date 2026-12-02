@@ -244,6 +244,23 @@ def arrange(score: pretty_midi.PrettyMIDI) -> tuple[pretty_midi.PrettyMIDI, dict
     return out, {"source_notes": len(notes), "right_notes": len(right), "left_notes": len(left)}
 
 
+def one_voice(score: pretty_midi.PrettyMIDI, track: pretty_midi.Instrument) -> pretty_midi.Instrument:
+    """A guitar or bass track written the way one hand is: onsets on the sixteenth grid and
+    every onset one chord with one length (block_chords). MuseScore's import splits notes of
+    one track into voices when their ends differ or a note still rings at the next onset; each
+    voice then fills its gaps with rests and ties. A track left without notes is returned as is."""
+    step = score.resolution * 4 // GRID
+    notes = [Note(score.time_to_tick(n.start), score.time_to_tick(n.end), n.pitch, n.velocity)
+             for n in track.notes]
+    notes = block_chords(snap([n for n in notes if n.end > n.start], step, int(MIN_STEPS * step)), step)
+    if not notes:
+        return track
+    out = copy.deepcopy(track)
+    out.notes = [pretty_midi.Note(n.velocity, n.pitch, score.tick_to_time(n.start), score.tick_to_time(n.end))
+                 for n in sorted(notes, key=lambda n: (n.start, n.pitch))]
+    return out
+
+
 # ---------------------------------------------------------------- MSCX
 
 def _clef(kind: str) -> ET.Element:

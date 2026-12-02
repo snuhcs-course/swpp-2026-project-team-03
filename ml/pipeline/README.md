@@ -297,7 +297,14 @@ tempo map, meters and keys are kept, so the bars match the band score and `piano
 The full-band PDF draws its keyboard part the same way (`band_notation` in `publish_scores.py`):
 the keyboard tracks of `full_band_render.mid` are replaced by the two hands, the whole band is
 imported once, and the hands become one `Piano` grand staff between bass and drums, note for note
-the same as `piano.pdf`. Guitar, bass and drums are imported as before.
+the same as `piano.pdf`. Guitar and bass tracks are written in one voice per staff first
+(`piano_score.one_voice`: onsets on the sixteenth grid, every onset one chord with one length,
+cut at the next onset, gaps under an eighth closed). MuseScore's import otherwise splits a track
+into voices wherever chord notes end at different times or ring into the next chord, and every
+voice fills its gaps with rests and ties; this hit strummed and AI-generated guitar parts most
+(on 5 server runs, guitar and bass staves: bars with two voices 155 → 0, voice rests 216 → 0,
+all rests 1,202 → 789, sixteenth or shorter rests 96 → 27, ties 1,778 → 1,475, no notes dropped).
+Drums are imported as before.
 Only the PDFs change: `scores/piano.mid`, `band.mid` and the MP3s still come from the original
 keyboard tracks. If the arrangement fails, the keyboard part is
 drawn by MuseScore's import as before, and that fallback is remembered (`*.source_sha256`) until
