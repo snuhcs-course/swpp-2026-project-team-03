@@ -59,8 +59,13 @@ numpy, scipy, scikit-learn, joblib and narwhals, and use a dry run to inspect
 the dependency changes. Install with dependencies enabled; `narwhals` is a
 required package. Check the model environment and a full pipeline smoke run
 before switching API Pods. The TAB subprocess uses its own environment.
-The deployment order is pipeline files and model packages on both PVCs,
-then PR #31's server version. PR merge alone does not update a PVC or Pod.
+Stage the model files and packages on both serving PVCs before new jobs.
+After that, the pipeline and server defaults can switch in either order:
+the new server passes `extra_trees` explicitly, while the new pipeline uses it
+when the prior server passes no classifier. Existing alpha jobs still need
+their manifest-recorded classifier on resume; deploy the companion server
+resume fix before restarting or retrying those jobs. PR merge alone does not
+update a PVC or Pod.
 
 The RoFormer summary currently requires a second model pass. Stem separation
 delegates to the upstream inference subprocess; changing it to capture a hook
