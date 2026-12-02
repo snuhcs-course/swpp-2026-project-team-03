@@ -84,6 +84,8 @@ tuttut는 0.0.7(2026-11-04 배포)을 씁니다. 0.0.6은 옛 numpy·networkx·m
 0.0.7은 같은 음을 B·1번·D 줄 4~6프렛에 둡니다. 이 파트에서 12프렛 이상인 음은 40%에서 14%로 줄었습니다.
 개방현을 고르는 경향은 두 버전이 비슷해서 `refine_positions`는 그대로 필요합니다.
 
+서면 인터뷰에서 운지·연주 문제가 지적된 구간(Sweet Child O' Mine 베이스·기타 1·기타 2, 우연을 믿어요 기타·베이스)의 인터뷰 당시 TAB(`main`, tuttut 0.0.6)과 #17 적용 후 TAB(운지 보정, 베이스 개방현 비용, 박 단위 분할, tuttut 0.0.7) 비교: [`results/interview-tab-before-after-20261111.pdf`](results/interview-tab-before-after-20261111.pdf)
+
 ## 사용법
 
 ```bash
