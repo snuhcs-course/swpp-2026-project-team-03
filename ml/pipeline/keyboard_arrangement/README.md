@@ -1,42 +1,27 @@
-# Piano and synth arrangement: soft chord
+# Piano and synth arrangement: audio chord prior
 
-This is the selected **all labels merged, soft chord score** arrangement. It is used by `ml/pipeline/unified.py` when the keyboard stem is transcribed. The source is the GPU experiment's `soft_chord` path; the alternative hard filter is excluded.
+The unified pipeline arranges the seven MuScriptor keyboard labels into one playable GM program 0 part. It first estimates chords from the **piano+other WAV**, independently of the transcription, then uses those chords to guide note reduction. The team's listening review preferred the corresponding GPU experiment for retaining the main melody while removing most audible stray notes. The integrated pipeline still needs its own end-to-end listening check.
 
 ## Input and output
 
-The pipeline adds the separated `piano.wav` and `other.wav` sample by sample as floating point audio. MuScriptor receives that WAV with `acoustic_piano,electric_piano,organ,synth_strings,synth_lead,synth_pad,brass_section`. Its seven labeled tracks pass the existing note gate. The band MIDI and a keyboard-only copy are aligned with Beat This! and drum timing. `arrange(raw_keyboard.mid, aligned_keyboard.mid, duration_sec, output.mid)` reads the gated pre-alignment and aligned keyboard copies. It writes one playable GM program 0 piano track and a JSON-compatible report with input and output hashes, coverage, filtering, chord evidence, and reduction counts. If no keyboard notes remain, it writes an empty MIDI so the existing MIDI-GPT missing-part path can run.
+`piano.wav` and `other.wav` are added sample by sample. MuScriptor receives the combined WAV with `acoustic_piano,electric_piano,organ,synth_strings,synth_lead,synth_pad,brass_section` hints. The existing note gate and drum-synced Beat This! alignment produce `keyboard_raw.mid` and `keyboard_aligned.mid`. `audio_chord.arrange(raw_midi, aligned_midi, combined_wav, duration_seconds, output_midi)` writes one playable piano track and a JSON-compatible report.
 
-The arrangement groups acoustic and electric piano, removes isolated short attacks, merges per-label duplicates and reattacks, and protects dense or repeated riff cells. Every remaining label contributes note candidates. Each candidate is scored by whole-song sounding duration, the current bar, the surrounding two bars, repeated melodic phrases, riff evidence, cross-label agreement, and compatibility with chords inferred from all candidates. Lower-scoring notes are removed when notes collide or violate two hands, five notes per hand, or fourteen semitones per hand. Chord incompatibility reduces a score; it does not delete a note outright.
+The pipeline stores `keyboard_audio_chord.mid`, `keyboard_audio_chord.json`, and `keyboard_chord_chart.txt`. The JSON report includes source hashes, per-bar audio chord symbols, confidence values, MIDI chord fallback evidence, rejected-note counts, and the two-hand audit. The text chart uses one-based bar numbers; `-` means the audio chord was not confident enough, so the MIDI-derived prior may have been used for reduction. An empty keyboard transcription yields an empty MIDI and lets the existing MIDI-GPT missing-part path run.
 
-`aligned_arranged.mid` replaces the seven source labels with this single keyboard track while keeping the other aligned parts. Downstream TAB, missing-part generation, full-score assembly, and publication read this file. Assembly skips a second keyboard reduction because this track has already passed the selected arrangement's playable-note audit.
+`aligned_arranged.mid` replaces the seven source labels with the single keyboard track while retaining all other aligned parts. Downstream TAB, missing-part generation, full-score assembly, and publication use that file. Assembly skips another keyboard reduction because this track has already passed the playable-note audit.
 
-If an original lineup explicitly excludes keyboard, MuScriptor skips this stem
-and MIDI-GPT supplies a requested keyboard. Unexpected GM piano (0–7) or organ
-(16–23) programs in a keyboard transcription are folded into the supported
-piano or organ labels before arrangement; the original tracks are all removed
-when the arranged track replaces them.
+## Note selection
 
-## Deployment checklist
+The WAV is converted to mono 11,025 Hz. Bar-wise chroma from 75–1,600 Hz is compared with major, minor, power, dominant-seven, major-seven, and minor-seven templates. An audio chord is adopted only when similarity is at least 0.70 and the margin over another root is at least 0.045. Other bars use the existing MIDI-derived chord prior.
 
-Deploy `unified.py` and the complete `keyboard_arrangement/` directory together
-to `/data/pipeline` on each serving PVC. Verify that the seven Python files in
-`KEYBOARD_ARRANGEMENT_FILES` are present and match the intended commit before
-starting app jobs. The app sends `--original unknown`, so `Runner.__init__`
-hashes these files for every app job, including songs with no keyboard; a
-missing file fails the job at startup. Keep the previous pipeline version
-available for rollback.
+The prior arrangement's acoustic/electric piano grouping, isolated-burst removal, per-label duplicate and reattack cleanup, whole-song and local sounding duration, repeated melodic phrase evidence, riff protection, cross-label support, and two-hand/five-notes-per-hand/fourteen-semitone-per-hand limits remain. On an audio-confident bar, a chord tone receives +0.18 and a non-chord tone -0.20 in the ranking score. On a fallback bar the old +0.10/-0.12 values remain. Only a non-chord note shorter than half a beat with no repetition, protected riff, local support, or cross-label copy is removed before ranking. Thus an intentional passing tone is not automatically deleted merely for lying outside the inferred chord.
 
-## Reproduction and checks
+If an original lineup explicitly excludes keyboard, MuScriptor skips this stem and MIDI-GPT supplies a requested keyboard. Unexpected GM piano (0–7) or organ (16–23) programs in a keyboard transcription are folded into supported labels before arrangement.
 
-Run the normal `ml/pipeline/unified.py` command on GPU05 in a new output directory. The run manifest records stage completion and prevents resuming an older pipeline contract. Inspect `stems/piano_other.wav`, `stem_midi/piano.mid`, `keyboard_raw.mid`, `keyboard_aligned.mid`, `keyboard_soft_chord.mid`, `keyboard_soft_chord.json`, `aligned_arranged.mid`, and `full_score.mid`. The `keyboard_soft_chord` stage rereads the MIDI and audits the hand limits. Run `pytest ml/pipeline/tests/test_keyboard_soft_chord.py ml/pipeline/tests/test_unified.py ml/pipeline/tests/test_personal_focus.py` in the pipeline environment before deployment.
+## Deployment, verification, and rollback
 
-The prior GPU experiment completed its input/output hash and playable-note audits. Listening UAT favored this soft-chord output over the other arrangements. This PR changes the orchestration, so a fresh GPU05 end-to-end alpha run and listening beta UAT are still required before merging or deploying. Verify a synth-dominant song, a piano-dominant song, an absent-keyboard song, and a personal keyboard request. Compare the published MIDI, PDF, and MP3 and confirm drum alignment and the selected riff parts.
+Deploy `unified.py` and the complete `keyboard_arrangement/` directory together to `/data/pipeline` on each serving PVC. `KEYBOARD_ARRANGEMENT_FILES` hashes all arrangement modules, including `audio_chord.py` and `audio_chords.py`, in the job manifest. The pipeline contract was bumped, so old run directories are not resumed with this code. The model environment needs the existing `numpy`, `scipy`, `soundfile`, and `pretty_midi` packages.
 
-Known follow-up: beat_fix can report `alignment.intro_bars` for an intro in a
-different meter, but the arrangement currently derives its bar boundaries from
-the aligned MIDI's `get_downbeats()`. Its intro bar context may therefore be
-shifted. Check such intros during listening UAT before relying on their local
-scores. The current alignment emits one tempo, which the riff, motif, and chord
-features use; a future tempo map also requires local beat lengths before use.
+Run the focused arrangement, routing, and personal-mode tests before deployment. Reproduce an app job in a new GPU output directory and inspect `stems/piano_other.wav`, `keyboard_raw.mid`, `keyboard_aligned.mid`, `keyboard_audio_chord.mid`, its JSON and text chart, `aligned_arranged.mid`, and the published MIDI/PDF/MP3. Check synth-dominant, piano-dominant, absent-keyboard, and personal-keyboard cases, including drum alignment, preserved riffs, and the playable-note audit. The previous GPU experiment passed input/output hash and MIDI hand-limit checks; this PR's integrated orchestration has not yet been run end to end on GPU05 or GPU22.
 
-Rollback: revert this PR or deploy the preceding pipeline commit, then run affected jobs in new output directories. Previous output directories and PVC data remain untouched. Because the pipeline contract has changed, old runs are not resumed with this code.
+Rollback by deploying the preceding pipeline commit and starting affected jobs in new output directories. Existing PVC results and app data are untouched. The current bar context follows aligned MIDI downbeats; an intro in a different meter and any future variable tempo map still need focused listening and timing checks.

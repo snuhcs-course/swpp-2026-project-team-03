@@ -39,7 +39,7 @@ HINTS = {
     "piano": "acoustic_piano,electric_piano,organ,synth_strings,synth_lead,synth_pad,brass_section",
 }
 KEYBOARD_PROGRAMS = frozenset((0, 2, 16, 50, 61, 80, 88))
-KEYBOARD_ARRANGEMENT_FILES = ("soft_chord.py", "note_limits.py", "core_base.py",
+KEYBOARD_ARRANGEMENT_FILES = ("audio_chord.py", "audio_chords.py", "note_limits.py", "core_base.py",
                               "bar_base.py", "riff_base.py", "onset_base.py", "melody_motifs.py")
 TARGETS = ("piano", "guitar", "bass", "drums")
 PIANO_STEM_PROGRAM = 0  # one acoustic-grand track for piano/electric-piano/organ labels
@@ -436,7 +436,7 @@ class Runner:
             note_floor_db=getattr(args, "note_floor_db", GateConfig.note_floor_db),
             min_notes_per_minute=getattr(args, "min_notes_per_minute", GateConfig.min_notes_per_minute))
         self.config = {
-            "pipeline_contract": 17,
+            "pipeline_contract": 18,
             "audio": str(self.audio), "audio_sha256": digest(self.audio),
             "original": "unknown" if self.original_unknown else sorted(self.original_parts),
             "original_guitars": self.original_guitars,
@@ -896,24 +896,30 @@ class Runner:
         if keyboard_arranged:
             raw_keyboard = self.out / "keyboard_raw.mid"
             aligned_keyboard = self.out / "keyboard_aligned.mid"
-            arranged_keyboard = self.out / "keyboard_soft_chord.mid"
-            arranged_report = self.out / "keyboard_soft_chord.json"
+            arranged_keyboard = self.out / "keyboard_audio_chord.mid"
+            arranged_report = self.out / "keyboard_audio_chord.json"
+            chord_chart = self.out / "keyboard_chord_chart.txt"
             aligned_arranged = self.out / "aligned_arranged.mid"
             def arrange_keyboard():
                 import soundfile as sf
                 sys.path.insert(0, str(self.pipeline / "keyboard_arrangement"))
-                from soft_chord import arrange
+                from audio_chord import arrange
                 keyboard_only(raw, raw_keyboard)
                 keyboard_only(aligned, aligned_keyboard)
-                report = arrange(raw_keyboard, aligned_keyboard,
+                report = arrange(raw_keyboard, aligned_keyboard, keyboard_mix,
                                  float(sf.info(str(keyboard_mix)).duration), arranged_keyboard,
                                  preserve_when_empty=(not self.original_unknown
                                                       and "piano" in self.original_parts
                                                       and "piano" in self.requested_parts))
                 atomic_json(arranged_report, report)
+                rows = report["audio_chord_chart"]
+                chord_chart.write_text(
+                    '\n'.join(f"{row['bar']:03d}\t{row['symbol'] or '-'}" for row in rows) + '\n'
+                    if rows else 'No keyboard notes\n', encoding='utf-8')
                 replace_keyboard(aligned, arranged_keyboard, aligned_arranged)
-            self.stage("keyboard_soft_chord", [raw_keyboard, aligned_keyboard,
-                                                arranged_keyboard, arranged_report, aligned_arranged],
+            self.stage("keyboard_audio_chord", [raw_keyboard, aligned_keyboard,
+                                                arranged_keyboard, arranged_report,
+                                                chord_chart, aligned_arranged],
                        arrange_keyboard, validate=lambda: valid_midi(aligned_arranged))
             aligned = aligned_arranged
 

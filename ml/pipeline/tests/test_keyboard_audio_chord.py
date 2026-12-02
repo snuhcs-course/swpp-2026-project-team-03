@@ -11,7 +11,9 @@ PIPELINE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PIPELINE))
 sys.path.insert(0, str(PIPELINE / "keyboard_arrangement"))
 
-from soft_chord import arrange  # noqa: E402
+from audio_chord import arrange  # noqa: E402
+import audio_chord  # noqa: E402
+from audio_chords import classify  # noqa: E402
 from note_limits import ALLOWED  # noqa: E402
 from unified import (KEYBOARD_PROGRAMS, keyboard_only, merge_stem_midis,
                      mix_keyboard_stem, replace_keyboard, transcription_family)  # noqa: E402
@@ -44,7 +46,9 @@ def test_other_gm_keyboard_programs_are_arranged_and_replaced(tmp_path):
     merged = merge_stem_midis({"piano": source}, tmp_path / "merged.mid",
                               ("piano",), keyboard_labels=True)
     assert {track.program for track in merged.instruments} == {0, 16, 50}
-    arrange(tmp_path / "merged.mid", tmp_path / "merged.mid", 2.0,
+    audio = tmp_path / "keyboard.wav"
+    sf.write(str(audio), np.zeros((22050, 2), dtype="float32"), 11025)
+    arrange(tmp_path / "merged.mid", tmp_path / "merged.mid", audio, 2.0,
             tmp_path / "reduced.mid")
     raw = tmp_path / "keyboard.mid"
     keyboard_only(source, raw)
@@ -84,10 +88,13 @@ def test_keyboard_mix_and_selected_reduction(tmp_path):
     assert {track.program for track in pretty_midi.PrettyMIDI(str(keyboard_raw)).instruments} == {0, 80, 88}
 
     arranged = tmp_path / "arranged.mid"
-    report = arrange(keyboard_raw, keyboard_aligned, 4.0, arranged)
+    arrangement_audio = tmp_path / "arrangement.wav"
+    sf.write(str(arrangement_audio), np.zeros((4 * 11025, 2), dtype="float32"), 11025)
+    report = arrange(keyboard_raw, keyboard_aligned, arrangement_audio, 4.0, arranged)
     notes = pretty_midi.PrettyMIDI(str(arranged)).instruments
     assert len(notes) == 1 and notes[0].program == 0 and notes[0].notes
     assert report["output"]["max_simultaneous_notes"] <= 10
+    assert report["audio_sha256"] and report["audio_chord_chart"]
 
     final = tmp_path / "with_strings.mid"
     replace_keyboard(aligned, arranged, final)
@@ -99,7 +106,48 @@ def test_empty_keyboard_allows_generation(tmp_path):
     empty = pretty_midi.PrettyMIDI()
     source = tmp_path / "empty.mid"
     empty.write(str(source))
+    audio = tmp_path / "empty.wav"
+    sf.write(str(audio), np.zeros((11025, 2), dtype="float32"), 11025)
     arranged = tmp_path / "arranged.mid"
-    report = arrange(source, source, 10.0, arranged)
+    report = arrange(source, source, audio, 10.0, arranged)
     assert report["candidate_notes"] == 0
+    assert report["audio_chord_chart"] == []
     assert not pretty_midi.PrettyMIDI(str(arranged)).instruments
+
+
+def test_audio_chord_classifier_requires_a_clear_root():
+    triad = np.zeros(12, dtype="float32")
+    triad[[0, 4, 7]] = [1.0, 0.8, 0.7]
+    candidates, symbol, similarity, margin = classify(triad)
+    assert symbol == "C"
+    assert {0, 4, 7} <= candidates[0]
+    assert similarity >= 0.70 and margin >= 0.045
+    assert classify(np.zeros(12, dtype="float32"))[1] is None
+
+
+def test_audio_prior_removes_only_unsupported_short_nonchord_notes(tmp_path, monkeypatch):
+    midi = pretty_midi.PrettyMIDI(initial_tempo=120)
+    piano = pretty_midi.Instrument(0)
+    piano.notes = [pretty_midi.Note(90, pitch, start, start + 0.8)
+                   for start in (0.0, 2.0, 4.0, 6.0) for pitch in (60, 64, 67)]
+    pad = pretty_midi.Instrument(88)
+    pad.notes = [pretty_midi.Note(70, pitch, start, start + 0.1)
+                 for start, pitch in ((0.3, 66), (4.3, 68))]
+    midi.instruments = [piano, pad]
+    source = tmp_path / "source.mid"
+    midi.write(str(source))
+    audio = tmp_path / "audio.wav"
+    sf.write(str(audio), np.zeros((8 * 11025, 2), dtype="float32"), 11025)
+
+    def c_major(_path, bounds):
+        return ({bar: (frozenset((0, 4, 7)),) for bar in range(len(bounds) - 1)},
+                [{"bar": bar + 1, "symbol": "C"} for bar in range(len(bounds) - 1)])
+
+    monkeypatch.setattr(audio_chord.audio_chords, "infer", c_major)
+    guided = arrange(source, source, audio, 8.0, tmp_path / "guided.mid")
+    assert guided["weak_audio_off_chord_removed"] == {"synth_pad": 2}
+    assert guided["audio_chord_bars"] > 0
+
+    monkeypatch.setattr(audio_chord.audio_chords, "infer", lambda _p, _b: ({}, []))
+    fallback = arrange(source, source, audio, 8.0, tmp_path / "fallback.mid")
+    assert fallback["weak_audio_off_chord_removed"] == {}
