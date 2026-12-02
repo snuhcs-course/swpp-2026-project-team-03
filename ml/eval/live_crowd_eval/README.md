@@ -1,7 +1,15 @@
 # Live-audio crowd removal evaluation (Iteration 4, 2026-11-19 – 11-22)
 
-Evaluation set, scripts and results for the experiment described in the Wiki page
-"Live-Audio Preprocessing (Crowd Removal) — AI Module Evaluation".
+Evaluation set, scripts and results for the experiment described on the Wiki page
+[Live-Audio Preprocessing (Crowd Removal) — AI Module Evaluation](https://github.com/snuhcs-course/swpp-2026-project-team-03/wiki/Live-Audio-Preprocessing-Evaluation)
+(summary in [Testing Documentation](https://github.com/snuhcs-course/swpp-2026-project-team-03/wiki/Testing-Documentation), 3.2).
+
+Results in short:
+- Crowd-removed input did not improve transcription overall. In a blind listening test by the four team members,
+  the original audio was better in 5 of 8 judged windows and the crowd-removed audio in 2 (both guitar).
+- Removing only the notes that start in crowd-only seconds also removed real playing in about half of the checked
+  cases (38 of 76 removed notes); only about 0.08% of all notes start in such seconds.
+
 Decision: keep the current pipeline; no live-audio preprocessing for now.
 
 Audio is **not** committed (copyrighted YouTube material, internal testing only).
