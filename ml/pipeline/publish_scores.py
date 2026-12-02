@@ -191,19 +191,23 @@ def band_notation(source: Path, target: Path, musescore: str, *, force: bool = F
 def gp5_score(source: Path, target: Path, parts: list[tuple[str, int]], *, force: bool = False,
               keep_track: int | None = None,
               chords: dict[int, list[tuple[float, str]]] | None = None,
-              score_bars: int | None = None) -> None:
+              score_bars: int | None = None,
+              score_meters: list[tuple[int, int]] | None = None) -> None:
     """Change only the publication copy of a TAB's title and playback patch.
 
     ``keep_track`` (0-based) keeps one track of a multi-track GP5, so the two
     skyline guitars of one TAB file can be published as separate PDFs.
-    ``chords`` ({measure: [(position, symbol)]}) are drawn above the TAB, only
-    if its bar count matches ``score_bars`` so no chord lands on the wrong bar.
+    ``chords`` ({measure: [(position, symbol)]}) are drawn above the TAB only
+    where no chord can land on the wrong bar (see ``chord_bars_match``).
+    ``score_meters`` is the score's meter per bar; without it only the bar
+    counts are compared (``score_bars``).
     """
     source_hash = sha256(source)
     stamp = target.with_suffix(target.suffix + ".source_sha256")
     settings = {"source_sha256": source_hash, "parts": parts, "keep_track": keep_track}
     if chords:
         settings["chords"] = {str(measure): found for measure, found in chords.items()}
+        settings["chord_check"] = CHORD_CHECK  # a new check redraws finished runs on the next publish
     config = json.dumps(settings, sort_keys=True)
     if not force and target.is_file() and stamp.is_file() and stamp.read_text().strip() == config:
         return
@@ -224,11 +228,40 @@ def gp5_score(source: Path, target: Path, parts: list[tuple[str, int]], *, force
     for track, (name, program) in zip(song.tracks, parts):
         track.name = name
         track.channel.instrument = program
-        if chords and score_bars is not None and abs(len(track.measures) - score_bars) <= 1:
+        if chords and chord_bars_match(song, score_bars, score_meters):
             from chord_symbols import add_chords_to_track
             add_chords_to_track(track, chords)
     guitarpro.write(song, str(target))
     stamp.write_text(config + "\n", encoding="ascii")
+
+
+CHORD_CHECK = "meters-prefix"
+
+
+def chord_bars_match(song, score_bars: int | None, score_meters: list[tuple[int, int]] | None) -> bool:
+    """Whether GP5 bar i is score bar i, so the score's chords can go on the TAB.
+    A TAB ends at its instrument's last note, so it is often a few bars shorter than
+    the score when other parts play on; that only drops chords past its end. Its bars
+    must have the score's meters (a different meter would shift every later bar), and
+    it may run at most one bar past the score."""
+    tab = [(header.timeSignature.numerator, header.timeSignature.denominator.value)
+           for header in song.measureHeaders]
+    if score_meters is None:
+        return score_bars is not None and abs(len(tab) - score_bars) <= 1
+    if not score_meters or len(tab) > len(score_meters) + 1:
+        return False
+    return tab[:len(score_meters)] == list(score_meters[:len(tab)])
+
+
+def score_bar_meters(score: pretty_midi.PrettyMIDI) -> list[tuple[int, int]]:
+    """The meter of every bar of ``score`` (one entry per downbeat)."""
+    changes = sorted(score.time_signature_changes, key=lambda change: change.time)
+    meters = []
+    for downbeat in score.get_downbeats():
+        current = [change for change in changes if change.time <= downbeat + 1e-6]
+        change = current[-1] if current else None
+        meters.append((change.numerator, change.denominator) if change else (4, 4))
+    return meters
 
 
 SKYLINE_ROLES = ("(lead)", "(rhythm)")
@@ -681,17 +714,18 @@ def publish(run: Path, musescore: str, node: str, gp5_converter: Path, pdfinfo: 
     try:
         from chord_symbols import estimate_chords
         chords = estimate_chords(score)
-        score_bars = len(score.get_downbeats())
+        score_meters = score_bar_meters(score)
+        score_bars = len(score_meters)
     except Exception as exc:
         print(f"chord symbols skipped: {exc}", flush=True)
-        chords, score_bars = {}, None
+        chords, score_bars, score_meters = {}, None, None
 
     def single_guitar_pdf(key: str, gp5: Path, keep_track: int | None) -> None:
         guitar = pretty_midi.PrettyMIDI(str(part_midis[key])).instruments[0]
         label, _ = score_part_name(guitar, int(key[-1]))
         prepared_gp5 = out / f"{key}_render.gp5"
         gp5_score(gp5, prepared_gp5, [(label, int(guitar.program))], force=force,
-                  keep_track=keep_track, chords=chords, score_bars=score_bars)
+                  keep_track=keep_track, chords=chords, score_bars=score_bars, score_meters=score_meters)
         command = [node, str(gp5_converter), str(prepared_gp5), str(out / f"{key}.pdf"),
                    "--timeout-ms", "180000"]
         if chrome is not None:
@@ -718,7 +752,8 @@ def publish(run: Path, musescore: str, node: str, gp5_converter: Path, pdfinfo: 
             labels = [(score_part_name(inst, index if part == "guitar" and len(instruments) > 1 else 0)[0],
                        int(inst.program)) for index, inst in enumerate(instruments, 1)]
             prepared_gp5 = out / f"{part}_render.gp5"
-            gp5_score(gp5, prepared_gp5, labels, force=force, chords=chords, score_bars=score_bars)
+            gp5_score(gp5, prepared_gp5, labels, force=force, chords=chords, score_bars=score_bars,
+                      score_meters=score_meters)
             command = [node, str(gp5_converter), str(prepared_gp5), str(out / f"{part}.pdf"),
                        "--timeout-ms", "180000"]
             if chrome is not None:
