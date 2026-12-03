@@ -33,10 +33,12 @@ def templates():
 TEMPLATES = templates()
 
 
-def audio_bounds(bounds: list[float], beat_duration: float, alignment: dict) -> list[float]:
+def audio_bounds(bounds: list[float], alignment: dict) -> list[float]:
     """Map aligned MIDI bar boundaries back to the original recording timeline."""
     beats = np.asarray(alignment.get('beat_times') or [], dtype=float)
     period = float(alignment.get('beat_period') or 0)
+    bpm = float(alignment.get('bpm') or 0)
+    beat_duration = 60.0 / bpm if bpm > 0 else 0
     if (len(beats) < 2 or beat_duration <= 0 or period <= 0
             or not np.all(np.isfinite(beats)) or np.any(np.diff(beats) <= 0)):
         raise ValueError('Alignment has no usable audio beat map')

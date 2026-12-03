@@ -80,7 +80,7 @@ def arrange(raw_path: Path, aligned_path: Path, audio_path: Path,
     bounds, clean_bars = bar_base.segment_bars(aligned, cleaned)
     try:
         audio_prior, chord_chart = audio_chords.infer(
-            audio_path, audio_chords.audio_bounds(bounds, beat, alignment))
+            audio_path, audio_chords.audio_bounds(bounds, alignment))
     except (ImportError, OSError, RuntimeError, ValueError) as exc:
         audio_prior = {}
         chord_chart = [{'bar': bar + 1, 'symbol': None, 'similarity': 0.0,

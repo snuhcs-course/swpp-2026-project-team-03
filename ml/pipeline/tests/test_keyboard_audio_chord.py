@@ -18,7 +18,7 @@ from note_limits import ALLOWED  # noqa: E402
 from unified import (KEYBOARD_PROGRAMS, keyboard_only, merge_stem_midis,
                      mix_keyboard_stem, replace_keyboard, transcription_family)  # noqa: E402
 
-ALIGNMENT = {"beat_times": [i * 0.5 for i in range(40)],
+ALIGNMENT = {"bpm": 120, "beat_times": [i * 0.5 for i in range(40)],
              "beat_period": 0.5, "beat_offset": 0}
 
 
@@ -151,7 +151,7 @@ def test_audio_prior_removes_only_unsupported_short_nonchord_notes(tmp_path, mon
                 [{"bar": bar + 1, "symbol": "C"} for bar in range(len(bounds) - 1)])
 
     monkeypatch.setattr(audio_chord.audio_chords, "infer", c_major)
-    shifted = {"beat_times": [0.5 + i * 0.5 for i in range(40)],
+    shifted = {"bpm": 120, "beat_times": [0.5 + i * 0.5 for i in range(40)],
                "beat_period": 0.5, "beat_offset": 0}
     guided = arrange(source, source, audio, 8.0, tmp_path / "guided.mid", shifted)
     assert np.isclose(seen_bounds[0], 0.5)
@@ -189,11 +189,19 @@ def test_audio_prior_removes_only_unsupported_short_nonchord_notes(tmp_path, mon
 
 
 def test_audio_bar_bounds_follow_original_beat_times():
-    alignment = {"beat_times": [0.4, 0.9, 1.41, 1.93, 2.46, 3.0],
+    alignment = {"bpm": 120, "beat_times": [0.4, 0.9, 1.41, 1.93, 2.46, 3.0],
                  "beat_period": 0.5, "beat_offset": 1,
                  "intro_bars": [3]}
-    assert np.allclose(audio_bounds([0, 0.5, 1, 2, 3], 0.5, alignment),
+    assert np.allclose(audio_bounds([0, 0.5, 1, 2, 3], alignment),
                        [-0.1, 0.4, 0.9, 1.93, 3.0])
-    assert np.allclose(audio_bounds([0, 1.5, 3], 0.5,
+    assert np.allclose(audio_bounds([0, 1.5, 3],
                                     {**alignment, "beat_offset": 0}),
                        [0.4, 1.93, 3.5])
+
+
+def test_audio_bar_bounds_use_dotted_quarter_beats_in_compound_meter():
+    alignment = {"bpm": 60, "meter": "12/8", "beat_times": [0.5 + i for i in range(12)],
+                 "beat_period": 1.0, "beat_offset": 0}
+    # The aligned MIDI tempo is 90 quarter notes/minute, but Beat This! has
+    # four dotted-quarter beats per bar at 60 beats/minute.
+    assert np.allclose(audio_bounds([0, 4, 8], alignment), [0.5, 4.5, 8.5])
