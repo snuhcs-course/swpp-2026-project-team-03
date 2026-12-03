@@ -535,8 +535,11 @@ stage can be rerun on a song without separating it again.
 `/data/pipeline/DEPLOYED_COMMITS.txt` on each workspace is the log of what was deployed to that volume. Add one line for every deployment, including a deployment of a single module, with `sgs/record_deploy.sh` from the laptop. The script only appends; do not write the file with `>` or copy another file over it.
 
 ```bash
-# after copying the files to the volume (gpu22 here); run inside the repository so the commit is checked
+# after copying the files to the volume (gpu22 here); run inside a checkout of this repository
 ml/pipeline/sgs/record_deploy.sh 22 beat_fix main 12795ef "PR #58 beat and bar correction" /data/rocky-unified/ml/beat_fix.backup-YYYYMMDD
 ```
 
-Arguments: workspace (`05` or `22`), part, branch, commit, note, and the backup path if one was made. To record a deployment that was not recorded at the time, set `DEPLOYED_AT=YYYY-MM-DD`; the line is then marked with the day it was written.
+- Arguments: workspace (`05` or `22`), part, branch, commit, note, and the backup path if one was made.
+- The script refuses a commit that is not on `origin/<branch>`; run `git fetch` first. Outside a git checkout it warns and writes the line unchecked.
+- To record a deployment that was not recorded at the time, set `DEPLOYED_AT=YYYY-MM-DD` (or `YYYY-MM-DDTHH:MM:SSZ`, UTC); the line is then marked with the day it was written.
+- Kube config: gpu22 uses `~/.kube/gpu22.yaml` with its login cache in `~/.kube/home22`. gpu05 uses your default kube config, which on some laptops cannot `exec` into `rocky-files`; then set `ROCKY_KUBECONFIG_05` to a personal gpu05 config (`ROCKY_KUBECONFIG_22` overrides the gpu22 file the same way).
