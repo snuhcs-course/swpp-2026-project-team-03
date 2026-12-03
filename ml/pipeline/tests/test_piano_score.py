@@ -334,6 +334,32 @@ def test_a_chord_under_a_held_note_uses_the_other_staff_or_is_left_out():
     assert add_chord_symbols(held, ("1", "2"), {0: [(0.5, "G")]}) == 0
 
 
+def test_chord_positions_count_tuplets_and_skip_grace_notes():
+    # 4/4: [triplet eighths x3] [grace + eighth] [eighth] [half]; the triplet takes one beat.
+    doc = mscx([[[72] * 6]], measures=1)
+    voice = doc.getroot().find("Score").find("Staff").find("Measure/voice")
+    chords = voice.findall("Chord")
+    for chord, kind in zip(chords, ["eighth", "eighth", "eighth", "eighth", "eighth", "half"]):
+        chord.find("durationType").text = kind
+    tuplet = ET.Element("Tuplet")
+    ET.SubElement(tuplet, "normalNotes").text = "2"
+    ET.SubElement(tuplet, "actualNotes").text = "3"
+    voice.insert(list(voice).index(chords[0]), tuplet)
+    voice.insert(list(voice).index(chords[2]) + 1, ET.Element("endTuplet"))
+    grace = ET.Element("Chord")
+    ET.SubElement(grace, "acciaccatura")
+    ET.SubElement(grace, "durationType").text = "eighth"
+    ET.SubElement(ET.SubElement(grace, "Note"), "pitch").text = "71"
+    voice.insert(list(voice).index(chords[3]), grace)
+    chords = [c for c in voice.findall("Chord") if c is not grace]
+    written = add_chord_symbols(doc, ("1",), {0: [(0.25, "G"), (0.5, "C")]})
+    assert written == 2
+    marks = list(voice)
+    assert marks[marks.index(chords[3]) - 2].tag == "Harmony"   # G before the grace note's main eighth
+    assert marks[marks.index(chords[3]) - 2].findtext("root") == "15"
+    assert marks[marks.index(chords[5]) - 1].findtext("root") == "14"   # C on the half note, not the 2nd eighth
+
+
 def test_band_score_shows_each_chord_once_above_the_top_pitched_staff(tmp_path, monkeypatch):
     monkeypatch.setattr(publish_scores.subprocess, "run", fake_musescore)
     source, target = tmp_path / "full_band_render.mid", tmp_path / "full_band_render.mscx"

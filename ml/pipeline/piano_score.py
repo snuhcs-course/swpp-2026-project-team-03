@@ -357,6 +357,34 @@ def _length(element: ET.Element, bar: Fraction) -> Fraction:
     return length
 
 
+_GRACE = ("acciaccatura", "appoggiatura", "grace4", "grace16", "grace32",
+          "grace8after", "grace16after", "grace32after")
+
+
+def _is_grace(element: ET.Element) -> bool:
+    return element.tag == "Chord" and any(element.find(g) is not None for g in _GRACE)
+
+
+def _voice_events(voice: ET.Element | None, bar: Fraction):
+    """(start in the bar, element) for each Chord and Rest of a voice. Inside a tuplet
+    (<Tuplet> ... <endTuplet/>, possibly nested) lengths are scaled by normal/actual notes,
+    so a triplet eighth takes 1/12; grace notes take no time and are skipped."""
+    t, ratios = Fraction(0), [Fraction(1)]
+    for element in list(voice) if voice is not None else []:
+        if element.tag == "Tuplet":
+            normal, actual = element.findtext("normalNotes"), element.findtext("actualNotes")
+            ratio = Fraction(int(normal), int(actual)) if normal and actual else Fraction(1)
+            ratios.append(ratios[-1] * ratio)
+        elif element.tag == "endTuplet":
+            if len(ratios) > 1:
+                ratios.pop()
+        elif element.tag in ("Chord", "Rest"):
+            if _is_grace(element):
+                continue
+            yield t, element
+            t += _length(element, bar) * ratios[-1]
+
+
 def _location(measures: int, fraction: Fraction) -> ET.Element:
     location = ET.Element("location")
     if measures:
@@ -503,17 +531,17 @@ def add_chord_symbols(document: ET.ElementTree, staff_ids: tuple[str, ...],
             target = Fraction(position).limit_denominator(64) * bar
             for measures in staves:
                 voice = measures[index].find("voice") if index < len(measures) else None
-                t, slot = Fraction(0), None
-                for element in list(voice) if voice is not None else []:
-                    if element.tag in ("Chord", "Rest"):
-                        if t == target:
-                            slot = element
-                            break
-                        t += _length(element, bar)
-                        if t > target:
-                            break
+                slot = None
+                for t, element in _voice_events(voice, bar):
+                    if t >= target:
+                        slot = element if t == target else None
+                        break
                 if slot is not None:
-                    voice.insert(list(voice).index(slot), harmony)
+                    elements = list(voice)
+                    at = elements.index(slot)
+                    while at > 0 and _is_grace(elements[at - 1]):
+                        at -= 1  # before the grace notes that lead into it
+                    voice.insert(at, harmony)
                     written += 1
                     break
     return written
