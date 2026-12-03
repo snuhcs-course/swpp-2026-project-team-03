@@ -182,8 +182,10 @@ def band_notation(source: Path, target: Path, musescore: str, *, force: bool = F
     piano.pdf, and guitar and bass tracks are written in one voice per staff
     (piano_score.one_voice) so MuseScore's import does not stack voice rests and ties on
     them; drums keep MuseScore's import with the lower voice's rests hidden
-    (hide_lower_drum_rests). Like keyboard_notation, a failure of any step draws the whole
-    score the old way instead."""
+    (hide_lower_drum_rests). The steps are independent: if one fails, only that part keeps
+    MuseScore's plain import (a guitar track, the keyboards, the 8va lines, the drum rests) and
+    the others keep their fixes. Only a failure of the import or of joining the hands draws
+    the whole score the old way."""
     score = pretty_midi.PrettyMIDI(str(source))
     tracks = [track for track in score.instruments if track.notes]
     try:
@@ -198,20 +200,37 @@ def band_notation(source: Path, target: Path, musescore: str, *, force: bool = F
         return
     combined = target.with_name(target.stem + "_hands.mid")
     imported = target.with_name(target.stem + "_hands.mscx")
+    def voiced(track: pretty_midi.Instrument) -> pretty_midi.Instrument:
+        if family(track) not in ONE_VOICE_FAMILIES:
+            return track
+        try:
+            return piano_score.one_voice(score, track)
+        except Exception as exc:  # this track only keeps MuseScore's own voices
+            print(f"one-voice notation failed for {track.name!r}, keeping the plain track: "
+                  f"{type(exc).__name__}: {exc}", flush=True)
+            return track
+
     try:
-        others = [piano_score.one_voice(score, track) if family(track) in ONE_VOICE_FAMILIES else track
-                  for track in tracks if family(track) != "piano"]
         out = copy.deepcopy(score)
-        first = next((i for i, track in enumerate(tracks) if family(track) == "piano"), None)
+        keyboards = [track for track in tracks if family(track) == "piano"]
         hand_tracks: list[pretty_midi.Instrument] = []
-        if first is not None:
-            keyboard = copy.deepcopy(score)
-            keyboard.instruments = [track for track in tracks if family(track) == "piano"]
-            hands, _ = piano_score.arrange(keyboard)
-            hand_tracks = [track for track in hands.instruments if track.notes]
-            if len(hand_tracks) != 2:
-                raise ValueError("the keyboard arrangement left a hand without notes")
+        if keyboards:
+            try:
+                keyboard = copy.deepcopy(score)
+                keyboard.instruments = keyboards
+                hands, _ = piano_score.arrange(keyboard)
+                hand_tracks = [track for track in hands.instruments if track.notes]
+                if len(hand_tracks) != 2:
+                    raise ValueError("the keyboard arrangement left a hand without notes")
+            except Exception as exc:  # the keyboards stay as imported; guitar and bass keep one voice
+                print(f"two-hand keyboard notation failed in the band score, keeping the keyboard tracks: "
+                      f"{type(exc).__name__}: {exc}", flush=True)
+                hand_tracks = []
+        if hand_tracks:
+            others = [voiced(track) for track in tracks if family(track) != "piano"]
+            first = next(i for i, track in enumerate(tracks) if family(track) == "piano")
         else:
+            others = [voiced(track) for track in tracks]
             first = len(others)
         # band order kept; the hands take the place of the first keyboard track
         out.instruments = others[:first] + hand_tracks + others[first:]
@@ -228,8 +247,14 @@ def band_notation(source: Path, target: Path, musescore: str, *, force: bool = F
         name_parts(parts[:first] + parts[first + hand_count:], others, target)
         if hand_tracks:
             right_id, _ = piano_score.join_hands(document, hands=(parts[first], parts[first + 1]))
-            piano_score.add_ottavas(document, right_id)
-        hide_lower_drum_rests(document)
+            try:
+                piano_score.add_ottavas(document, right_id)
+            except Exception as exc:  # high notes keep their ledger lines
+                print(f"8va lines failed in the band score: {type(exc).__name__}: {exc}", flush=True)
+        try:
+            hide_lower_drum_rests(document)
+        except Exception as exc:  # the drum staff keeps its rests
+            print(f"hiding drum rests failed in the band score: {type(exc).__name__}: {exc}", flush=True)
         document.write(target, encoding="utf-8", xml_declaration=True)
         stamp.write_text(key + "\n", encoding="ascii")
     except Exception as exc:  # never lose the band PDF over the rewritten tracks

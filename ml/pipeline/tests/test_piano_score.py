@@ -260,11 +260,49 @@ def test_band_score_draws_the_keyboards_as_one_two_hand_grand_staff(tmp_path, mo
     assert not list(tmp_path.glob("*_hands.*"))  # temporary files removed
 
 
-def test_band_score_falls_back_to_the_old_import_when_the_hands_fail(tmp_path, monkeypatch):
-    monkeypatch.setattr(publish_scores.subprocess, "run", fake_musescore)
+def recording_musescore(seen):
+    def run(cmd, **kwargs):
+        seen.append(pretty_midi.PrettyMIDI(cmd[-1]))
+        return fake_musescore(cmd, **kwargs)
+    return run
+
+
+def test_band_score_keeps_the_keyboard_tracks_when_the_hands_fail(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(publish_scores.subprocess, "run", recording_musescore(seen))
     def broken(*args, **kwargs):
         raise ValueError("no hands")
     monkeypatch.setattr(piano_score, "arrange", broken)
+    source, target = tmp_path / "full_band_render.mid", tmp_path / "full_band_render.mscx"
+    band(source)
+    publish_scores.band_notation(source, target, "musescore3")
+    parts = ET.parse(target).getroot().find("Score").findall("Part")
+    assert [p.findtext("Instrument/longName") for p in parts] == ["Electric Guitar", "Piano", "Organ", "Drum Set"]
+    assert [t.name for t in seen[0].instruments] == ["guitar", "piano: piano", "piano: organ", "drums: drums"]
+    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" band-2")  # not a fallback
+
+
+def test_one_failing_band_step_keeps_the_other_fixes(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(publish_scores.subprocess, "run", recording_musescore(seen))
+    def broken(*args, **kwargs):
+        raise ValueError("broken step")
+    monkeypatch.setattr(piano_score, "one_voice", broken)
+    monkeypatch.setattr(publish_scores, "hide_lower_drum_rests", broken)
+    source, target = tmp_path / "full_band_render.mid", tmp_path / "full_band_render.mscx"
+    band(source)
+    publish_scores.band_notation(source, target, "musescore3")
+    assert [t.name for t in seen[0].instruments] == ["guitar", "Upper", "Lower", "drums: drums"]  # hands still joined
+    parts = ET.parse(target).getroot().find("Score").findall("Part")
+    assert [p.findtext("Instrument/longName") for p in parts] == ["Electric Guitar", "Piano", "Drum Set"]
+    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" band-2")
+
+
+def test_band_score_falls_back_to_the_old_import_when_joining_the_hands_fails(tmp_path, monkeypatch):
+    monkeypatch.setattr(publish_scores.subprocess, "run", fake_musescore)
+    def broken(*args, **kwargs):
+        raise ValueError("cannot join")
+    monkeypatch.setattr(piano_score, "join_hands", broken)
     source, target = tmp_path / "full_band_render.mid", tmp_path / "full_band_render.mscx"
     band(source)
     publish_scores.band_notation(source, target, "musescore3")

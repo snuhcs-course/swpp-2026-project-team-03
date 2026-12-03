@@ -314,8 +314,15 @@ Only the PDFs change: `scores/piano.mid`, `band.mid` and the MP3s still come fro
 keyboard tracks. If the arrangement fails, the keyboard part is
 drawn by MuseScore's import as before, and that fallback is remembered (`*.source_sha256`) until
 the MIDI or `NOTATION_VERSION` changes; a MuseScore crash, timeout or out-of-memory is not
-remembered, so the next publish tries again. Bump `NOTATION_VERSION` when the arrangement or the
-MSCX post-processing changes so finished runs get a new PDF on the next publish. Deploy
+remembered, so the next publish tries again. In the band score each step falls back on its own:
+a guitar or bass track whose one-voice rewrite fails keeps its plain track, failed hands keep the
+keyboard tracks as imported, and failed 8va lines or drum-rest hiding leave those as they were,
+while the other parts keep their fixes; only a failed import or hand join draws the whole band
+score the old way. Bump `NOTATION_VERSION` (or `BAND_NOTATION`) when the arrangement or the
+MSCX post-processing changes, so a finished run gets the new PDF the next time
+`publish_scores.py` runs for it. The server does not republish finished runs on its own: old songs
+keep their PDFs until `publish_scores.py` is run for them again (for example from the run folder
+on the volume). Deploy
 `piano_score.py` to `/data/pipeline` together with `publish_scores.py`; without it the piano PDF
 is still made the old way, and the two-hand score appears once the file is there.
 
