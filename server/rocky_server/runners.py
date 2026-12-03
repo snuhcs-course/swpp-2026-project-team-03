@@ -58,9 +58,18 @@ def guitar_count_for_run(run: Path) -> str:
     if not manifest.is_file():
         return guitar_count_option()
     try:
-        choice = json.loads(manifest.read_text(encoding="utf-8"))["config"]["guitar_count_classifier"]
-    except (OSError, ValueError, KeyError, TypeError) as exc:
+        saved = json.loads(manifest.read_text(encoding="utf-8"))
+        config = saved["config"]
+        choice = config.get("guitar_count_classifier")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         raise RunnerError("Cannot resume: manifest has no readable guitar-count classifier") from exc
+    if (choice is None and isinstance(config.get("pipeline_contract"), int)
+            and config["pipeline_contract"] < 16 and saved.get("status") != "complete"
+            and "guitar_count_arm" not in config and config.get("original") == "unknown"
+            and isinstance(config.get("requested"), list)
+            and "guitar" in config["requested"]):
+        # The pipeline's pre-alpha restart path exists only under alpha_three_arm.
+        return "alpha_three_arm"
     if choice not in ("alpha_three_arm", "extra_trees", "rule"):
         raise RunnerError("Cannot resume: manifest has an unsupported guitar-count classifier")
     return choice

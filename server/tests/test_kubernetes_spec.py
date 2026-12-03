@@ -138,6 +138,27 @@ def test_resume_rejects_missing_manifest_classifier(tmp_path):
         runner().midi_pod("abc123abc123", tmp_path / "a.wav", run, "guitar")
 
 
+def test_unfinished_pre_alpha_manifest_uses_pipeline_restart_path(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROCKY_GUITAR_COUNT_CLASSIFIER", "extra_trees")
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "manifest.json").write_text(json.dumps({
+        "status": "failed", "config": {"pipeline_contract": 15,
+                                       "original": "unknown", "requested": ["guitar"]}}), encoding="utf-8")
+    pod = runner().midi_pod("abc123abc123", tmp_path / "a.wav", run, "guitar")
+    assert "--guitar-count-classifier alpha_three_arm" in pod.spec.containers[0].args[0]
+
+    seen = []
+    class Finished:
+        def wait(self):
+            return 0
+    monkeypatch.setattr("rocky_server.runners.subprocess.Popen", lambda cmd, **_kwargs:
+                        seen.append(cmd) or Finished())
+    SubprocessRunner().run_midi("abc123abc123", tmp_path / "a.wav", run,
+                                "guitar", tmp_path / "midi.log")
+    assert "--guitar-count-classifier alpha_three_arm" in seen[0]
+
+
 def test_custom_midi_command_requires_classifier_placeholder(monkeypatch):
     monkeypatch.setenv("ROCKY_MIDI_CMD", "python unified.py")
     with pytest.raises(ValueError, match="guitar_count"):

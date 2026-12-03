@@ -80,7 +80,9 @@ classifier explicitly to the GPU pipeline. For a run with an existing
 `manifest.json`, both Kubernetes and local runners pass its recorded
 `config.guitar_count_classifier`, including `alpha_three_arm` for an alpha
 resume or retry; the environment default applies only to new runs. Matching
-model files must remain available. `ROCKY_GUITAR_COUNT_CLASSIFIER=rule` rolls
+model files must remain available. An unfinished pre-alpha manifest uses the
+pipeline's historical `alpha_three_arm` restart path; a newer manifest missing
+its classifier is rejected. `ROCKY_GUITAR_COUNT_CLASSIFIER=rule` rolls
 back new jobs. Validate
 the selector at API startup. A custom `ROCKY_MIDI_CMD` must include
 `{guitar_count}` so it cannot silently use the wrong model.
