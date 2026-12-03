@@ -17,6 +17,26 @@ import unified  # noqa: E402
 MODEL = Path(__file__).resolve().parents[1] / "guitar_count_extra_trees_v1.json"
 
 
+def test_default_uses_frozen_four_score_model(tmp_path):
+    audio = tmp_path / "song.wav"
+    audio.write_bytes(b"fixture")
+    args = SimpleNamespace(audio=audio, output_dir=tmp_path / "out", original="unknown",
+                           requested="guitar1", model="large", midigpt_model="yellow_medium",
+                           device="cpu", beat_checkpoint="checkpoint", seed=0, resume=False,
+                           modules_root=tmp_path, model_python=Path(sys.executable),
+                           tab_python=Path(sys.executable), bsroformer_models_dir=tmp_path / "models",
+                           bsroformer_lib_dir=tmp_path / "pylib")
+    first = unified.Runner(args)
+    assert first.config["guitar_count_classifier"] == "extra_trees"
+    assert first.config["guitar_count_model_sha256"] == unified.digest(MODEL)
+    assert first.config["guitar_count_arm"] is None
+
+    args.resume = True
+    args.guitar_count_classifier = "alpha_three_arm"
+    with pytest.raises(ValueError, match="original alpha assignment"):
+        unified.Runner(args)  # an existing run cannot silently change models
+
+
 def test_portable_model_has_four_finite_scores():
     model = guitar_count_model.load_model(MODEL)
     assert len(model["trees"]) == 300

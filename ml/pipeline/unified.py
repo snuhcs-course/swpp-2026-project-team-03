@@ -392,7 +392,7 @@ class Runner:
         self.out = args.output_dir.resolve()
         self.pipeline = Path(__file__).resolve().parent
         self.modules = args.modules_root.resolve()
-        self.guitar_count_classifier = getattr(args, "guitar_count_classifier", "alpha_three_arm")
+        self.guitar_count_classifier = getattr(args, "guitar_count_classifier", "extra_trees")
         self.guitar_count_model = getattr(
             args, "guitar_count_model", self.pipeline / "guitar_count_extra_trees_v1.json")
         self.alpha_enabled = (self.guitar_count_classifier == "alpha_three_arm"
@@ -1141,7 +1141,7 @@ def cli(argv: list[str] | None = None) -> int:
     p.add_argument("--min-notes-per-minute", type=float, default=GateConfig.min_notes_per_minute,
                    help="original unknown: treat a stem with fewer notes as absent (default 20)")
     p.add_argument("--guitar-count-classifier", choices=("alpha_three_arm", "extra_trees", "rule"),
-                   default="alpha_three_arm", help="unknown original: three frozen alpha arms by default; choose a rollback explicitly")
+                   default="extra_trees", help="unknown original: four-score ExtraTrees by default; alpha and rule remain explicit options")
     p.add_argument("--guitar-count-model", type=Path,
                    default=Path(__file__).resolve().parent / "guitar_count_extra_trees_v1.json")
     p.add_argument("--alpha-models-dir", type=Path,

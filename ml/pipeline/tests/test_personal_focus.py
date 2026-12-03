@@ -32,7 +32,8 @@ def one_track(part, start=0.0, notes=1):
 
 
 def run_personal(tmp_path, monkeypatch, requested, *, in_song=True, workers=1,
-                 personal=True, absent=(), capture_logits=True, original="unknown"):
+                 personal=True, absent=(), capture_logits=True, original="unknown",
+                 classifier=None):
     audio = tmp_path / "song.wav"
     sf.write(str(audio), np.zeros((16000, 2), dtype="float32"), 8000, subtype="FLOAT")
     args = SimpleNamespace(audio=audio, output_dir=tmp_path / "run", original=original,
@@ -43,6 +44,8 @@ def run_personal(tmp_path, monkeypatch, requested, *, in_song=True, workers=1,
                            no_publish=True, bsroformer_models_dir=tmp_path / "models",
                            bsroformer_lib_dir=tmp_path / "pylib", transcription_workers=workers,
                            min_notes_per_minute=0.0)
+    if classifier is not None:
+        args.guitar_count_classifier = classifier
 
     def save_beats(path, beats, downbeats):
         Path(path).write_text(json.dumps({"beats": beats, "downbeats": downbeats}), encoding="utf-8")
@@ -206,7 +209,8 @@ def test_guitar_solo_transcribes_every_stem_for_the_guitar_count_redo(tmp_path, 
 
 
 def test_missing_decoder_feature_keeps_song_on_rule_path(tmp_path, monkeypatch):
-    runner, _, result, _ = run_personal(tmp_path, monkeypatch, "guitar1", capture_logits=False)
+    runner, _, result, _ = run_personal(tmp_path, monkeypatch, "guitar1", capture_logits=False,
+                                        classifier="alpha_three_arm")
     assert result.instruments
     assert runner.manifest["guitar_count"]["method"] == "rule_fallback"
     assert runner.manifest["guitar_count"]["experiment_eligible"] is False

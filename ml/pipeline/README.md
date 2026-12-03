@@ -125,7 +125,7 @@ can be changed with the two `--bsroformer-*` options. The sample command uses
 `--no-publish` because the GPU image may lack the PDF/MP3 tools;
 omit it once those tools are available to produce all deliverables.
 
-The current manifest contract is **16**. Start a **new** output directory;
+The manifest records the pipeline contract. Start a **new** output directory;
 older `manifest.json` files cannot be resumed with this code.
 
 `--requested` is required. The output directory must be new, or contain a
@@ -189,10 +189,10 @@ A declared instrument that the gate would empty or that keeps fewer than
 `manifest.json` `faint_parts` (`piano`, `guitar`, `bass`, `drums`); the server
 passes them to the app, which can warn that the part may be empty or inaccurate.
 
-**Guitar count (contract 16).** `alpha_three_arm` records the three frozen
-model predictions and uses only the job's assigned model to decide whether
-the original has one or two guitars. The assignment stays fixed on resume.
-`extra_trees` selects the bundled four-score fallback. `rule` selects the
+**Guitar count.** New jobs use the bundled four-score
+`extra_trees` model by default. The former `alpha_three_arm` mode remains
+available explicitly for existing alpha assignments and reproductions; its
+assignment stays fixed on resume. `rule` selects the
 stereo → skyline sequence with the development-fitted thresholds. Known original guitar
 counts bypass these classifiers. See `GUITAR_COUNT_MODELS.md` for each model's
 inputs, GPU verification, dependencies, and exact rollback steps.

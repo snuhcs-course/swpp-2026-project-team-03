@@ -28,22 +28,21 @@ model weights or assignment probabilities from star ratings.
 
 ## Decision after alpha testing
 
-After alpha testing, use the collected ratings and per-model job records to
-choose one of the three arms or roll back to the bundled four-score ExtraTrees
-model. Compare rating distribution and submission rate alongside completion,
-failure, and processing time. Keep the 1/3 assignment fixed during alpha.
-Selecting one alpha arm as the sole production model requires a reviewed
-code/configuration change; the ExtraTrees rollback is already bundled below.
-Do not use independent evaluation material to tune this decision or claim an
-independent result for a model chosen from that material.
+Only one star rating was submitted, so alpha ratings cannot distinguish the
+three arms. The agreed sparse-feedback fallback is the bundled four-score
+ExtraTrees model, now the default for new jobs. In development artist-grouped
+cross-validation, the best three-source arm was ahead by one correct case;
+that small exploratory difference does not justify its extra RoFormer pass and
+dependencies for the release. This is a deployment choice, not a new
+independent accuracy claim. Do not use independent evaluation material to
+tune it.
 
 Known original guitar counts bypass this selection. If stereo measurements
 are unavailable, or an alpha feature/model step fails, the pipeline uses its
 prior stereo then skyline rule. `guitar_count.json` records `rule_fallback`,
 the error and `experiment_eligible: false`. The command-line default is
-`alpha_three_arm`.
-The app/server rating linkage is reviewed separately. Deploy the pipeline and
-server changes together before serving alpha users.
+`extra_trees`; `alpha_three_arm` remains available explicitly to reproduce
+alpha jobs. Deploy the pipeline and server changes together before new jobs.
 
 ## Deployment files and environment
 
@@ -60,8 +59,13 @@ numpy, scipy, scikit-learn, joblib and narwhals, and use a dry run to inspect
 the dependency changes. Install with dependencies enabled; `narwhals` is a
 required package. Check the model environment and a full pipeline smoke run
 before switching API Pods. The TAB subprocess uses its own environment.
-The deployment order is pipeline files and model packages on both PVCs,
-then PR #31's server version. PR merge alone does not update a PVC or Pod.
+Stage the model files and packages on both serving PVCs before new jobs.
+After that, the pipeline and server defaults can switch in either order:
+the new server passes `extra_trees` explicitly, while the new pipeline uses it
+when the prior server passes no classifier. Existing alpha jobs still need
+their manifest-recorded classifier on resume; deploy the companion server
+resume fix before restarting or retrying those jobs. PR merge alone does not
+update a PVC or Pod.
 
 The RoFormer summary currently requires a second model pass. Stem separation
 delegates to the upstream inference subprocess; changing it to capture a hook
@@ -71,9 +75,9 @@ The isolated GPU smoke (`rocky-alpha-three-arm-smoke-20261120-v4`) recorded
 14.12 seconds for this second pass and 20.45 seconds for stem separation on
 its one input. These are stage timings for that run, not an estimate for all songs.
 
-## Bundled rollback model
+## Selected model
 
-The four-score ExtraTrees model is **included in this Git change**:
+The four-score ExtraTrees model is bundled with the pipeline:
 
 - Artifact: `guitar_count_extra_trees_v1.json`
 - Inference: `guitar_count_model.py` (no scikit-learn or SciPy at runtime)
@@ -82,7 +86,7 @@ The four-score ExtraTrees model is **included in this Git change**:
 - Artifact SHA-256 after Git checkout:
   `def05aa9ff3a25f5c449d7830cb09c7c9610dd8d9aff08b267d8893898e1298d`
 
-To use it for **new** jobs, pass:
+It is the default for new jobs. To select it explicitly, pass:
 
 ```text
 --guitar-count-classifier extra_trees
@@ -97,11 +101,11 @@ explicit path, run:
 ```
 
 Keep each already-started three-model job on its recorded assignment when
-using `--resume`. Start a **new output directory** for a fallback run; the
+using `--resume`. Start a **new output directory** when changing models; the
 manifest checks input, settings, model hash, and assigned arm. Do not replace
 model files behind an in-progress job. The earlier sequential stereo → skyline
-method is available with `--guitar-count-classifier rule`. This gives two rollback steps: three models → four-score
-ExtraTrees → prior rule.
+method is available with `--guitar-count-classifier rule` as the rollback for
+new jobs if ExtraTrees fails.
 
 ## Verification and limits
 
@@ -111,5 +115,5 @@ produced a count, and their required feature vectors passed consistency
 checks. Local pipeline tests pass. This verifies a working GPU code path,
 **not** classification accuracy.
 
-PDF/MP3 publication and app/server star-rating linkage were outside this
-check. Verify those integrations before the alpha rollout.
+PDF/MP3 publication and app/server star-rating linkage were outside that
+historical smoke. Verify the selected path end to end on the beta deployment.
