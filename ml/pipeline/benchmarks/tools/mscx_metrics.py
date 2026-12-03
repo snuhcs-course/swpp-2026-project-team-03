@@ -17,18 +17,41 @@ from collections import Counter
 SHORT = {"32nd", "64th", "128th"}
 
 
-def ledger_heavy(pitch: int, clef: str) -> bool:
+# Staff step (C0 = 0, one per letter) of each letter, and its natural pitch class.
+_LETTER_STEP = {"C": 0, "D": 1, "E": 2, "F": 3, "G": 4, "A": 5, "B": 6}
+_LETTER_PC = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+_FIFTHS = "FCGDAEB"  # MuseScore tpc 13..19 are F..B; each 7 up adds a sharp, 7 down a flat
+_SHARPS = ["C", "C", "D", "D", "E", "F", "F", "G", "G", "A", "A", "B"]  # spelling when tpc is missing
+# (bottom line, top line) as staff steps: treble E4..F5, bass G2..A3
+_LINES = {"G": (4 * 7 + 2, 5 * 7 + 3), "F": (2 * 7 + 4, 3 * 7 + 5)}
+
+
+def staff_step(pitch: int, tpc: int | None) -> int:
+    """Where the note sits on the staff, from its spelling (tpc): Bb3 and A#3 differ."""
+    letter = _FIFTHS[(tpc - 13) % 7] if tpc is not None else _SHARPS[pitch % 12]
+    alter = (tpc - 13) // 7 if tpc is not None else (1 if pitch % 12 != _LETTER_PC[letter] else 0)
+    octave = (pitch - alter - _LETTER_PC[letter]) // 12 - 1
+    return octave * 7 + _LETTER_STEP[letter]
+
+
+def ledger_lines(pitch: int, clef: str, tpc: int | None = None) -> int:
+    bottom, top = _LINES["F" if clef.startswith("F") else "G"]
+    step = staff_step(pitch, tpc)
+    if step < bottom:
+        return (bottom - step) // 2
+    if step > top:
+        return (step - top) // 2
+    return 0
+
+
+def ledger_heavy(pitch: int, clef: str, tpc: int | None = None) -> bool:
     """True when the note needs two or more ledger lines on this clef."""
-    if clef.startswith("F"):
-        return pitch >= 64 or pitch <= 37
-    return pitch <= 58 or pitch >= 84
+    return ledger_lines(pitch, clef, tpc) >= 2
 
 
-def ledger_extreme(pitch: int, clef: str) -> bool:
+def ledger_extreme(pitch: int, clef: str, tpc: int | None = None) -> bool:
     """True when the note needs three or more ledger lines (hard to read at sight)."""
-    if clef.startswith("F"):
-        return pitch >= 67 or pitch <= 33
-    return pitch <= 54 or pitch >= 88
+    return ledger_lines(pitch, clef, tpc) >= 3
 
 
 def staff_metrics(staff: ET.Element, start_clef: str) -> dict:
@@ -46,9 +69,8 @@ def staff_metrics(staff: ET.Element, start_clef: str) -> dict:
             for el in voice:
                 if el.tag == "Clef":
                     t = el.findtext("concertClefType") or el.findtext("subtype") or "G"
-                    if index > 0 or vi > 0 or t != clef:
-                        if t != clef:
-                            m["clef_changes"] += 1
+                    if t != clef:
+                        m["clef_changes"] += 1
                     clef = t
                 elif el.tag == "Chord":
                     has_chord = True
@@ -62,13 +84,14 @@ def staff_metrics(staff: ET.Element, start_clef: str) -> dict:
                     pitches = []
                     for note in el.findall("Note"):
                         p = int(note.findtext("pitch") or 0)
+                        tpc = int(note.findtext("tpc")) if note.findtext("tpc") else None
                         pitches.append(p)
                         m["notes"] += 1
                         if note.find("Accidental") is not None:
                             m["accidentals"] += 1
-                        if ledger_heavy(p, clef):
+                        if ledger_heavy(p, clef, tpc):
                             m["ledger_heavy"] += 1
-                        if ledger_extreme(p, clef):
+                        if ledger_extreme(p, clef, tpc):
                             m["ledger_extreme"] += 1
                         for sp in note.findall("Spanner"):
                             if sp.get("type") == "Tie" and sp.find("next") is not None:
