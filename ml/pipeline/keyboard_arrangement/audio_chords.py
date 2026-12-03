@@ -6,7 +6,6 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
-from scipy.signal import resample_poly, stft
 
 
 RATE = 11025
@@ -34,6 +33,22 @@ def templates():
 TEMPLATES = templates()
 
 
+def audio_bounds(bounds: list[float], beat_duration: float, alignment: dict) -> list[float]:
+    """Map aligned MIDI bar boundaries back to the original recording timeline."""
+    beats = np.asarray(alignment.get('beat_times') or [], dtype=float)
+    period = float(alignment.get('beat_period') or 0)
+    if (len(beats) < 2 or beat_duration <= 0 or period <= 0
+            or not np.all(np.isfinite(beats)) or np.any(np.diff(beats) <= 0)):
+        raise ValueError('Alignment has no usable audio beat map')
+    indexes = np.asarray(bounds, dtype=float) / beat_duration - int(alignment.get('beat_offset') or 0)
+    mapped = np.interp(indexes, np.arange(len(beats)), beats)
+    before = indexes < 0
+    after = indexes > len(beats) - 1
+    mapped[before] = beats[0] + indexes[before] * period
+    mapped[after] = beats[-1] + (indexes[after] - (len(beats) - 1)) * period
+    return mapped.tolist()
+
+
 def classify(chroma: np.ndarray) -> tuple[tuple[frozenset[int], ...], str | None, float, float]:
     """Return plausible pitch-class sets only when one root clearly fits the audio."""
     peak = float(chroma.max())
@@ -54,6 +69,8 @@ def classify(chroma: np.ndarray) -> tuple[tuple[frozenset[int], ...], str | None
 
 def infer(path: Path, bounds: list[float]) -> tuple[dict[int, tuple[frozenset[int], ...]], list[dict]]:
     """Return high-confidence chords and a readable per-bar chart."""
+    from scipy.signal import resample_poly, stft
+
     audio, sample_rate = sf.read(path, dtype='float32', always_2d=True)
     audio = audio.mean(axis=1)
     gcd = math.gcd(sample_rate, RATE)

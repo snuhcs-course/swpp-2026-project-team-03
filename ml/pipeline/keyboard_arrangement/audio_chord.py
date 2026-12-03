@@ -41,14 +41,18 @@ def riff_cells(features: dict) -> set[tuple[int, int]]:
 
 
 def arrange(raw_path: Path, aligned_path: Path, audio_path: Path,
-            duration_sec: float, output: Path,
+            duration_sec: float, output: Path, alignment: dict,
             preserve_when_empty: bool = False) -> dict:
     """Use the selected audio-chord variant; MIDI inputs have seven keyboard labels."""
     if duration_sec <= 0:
         raise ValueError('Expected a positive song duration')
+    try:
+        audio_sha256 = base.sha256(audio_path)
+    except OSError:
+        audio_sha256 = None  # MIDI chords can still guide reduction if the WAV is unreadable.
     record = {'raw_sha256': base.sha256(raw_path),
               'aligned_sha256': base.sha256(aligned_path),
-              'audio_sha256': base.sha256(audio_path)}
+              'audio_sha256': audio_sha256}
     raw = core.piano_group(pretty_midi.PrettyMIDI(str(raw_path)))
     aligned = core.piano_group(pretty_midi.PrettyMIDI(str(aligned_path)))
     if not any(inst.notes for inst in aligned.instruments):
@@ -74,7 +78,15 @@ def arrange(raw_path: Path, aligned_path: Path, audio_path: Path,
     premerged = riff.premerged_notes(aligned, coverage)
     cleaned, cleaning = bar_base.clean_by_program(aligned, coverage)
     bounds, clean_bars = bar_base.segment_bars(aligned, cleaned)
-    audio_prior, chord_chart = audio_chords.infer(audio_path, bounds)
+    try:
+        audio_prior, chord_chart = audio_chords.infer(
+            audio_path, audio_chords.audio_bounds(bounds, beat, alignment))
+    except (ImportError, OSError, RuntimeError, ValueError) as exc:
+        audio_prior = {}
+        chord_chart = [{'bar': bar + 1, 'symbol': None, 'similarity': 0.0,
+                        'root_margin': 0.0, 'frames': 0}
+                       for bar in range(len(bounds) - 1)]
+        record['audio_chord_error'] = f'{type(exc).__name__}: {exc}'
     features = riff.collect_features(aligned, premerged, bounds, beat,
                                      'exact_pitch')['features']
     melody_motifs.mark_motifs(premerged, aligned, beat, 'exact_pitch')

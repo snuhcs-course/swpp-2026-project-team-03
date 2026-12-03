@@ -1,0 +1,2 @@
+# Install in the Python environment that runs unified.py on each serving volume.
+scipy==1.16.3

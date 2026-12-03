@@ -907,7 +907,8 @@ class Runner:
                 keyboard_only(raw, raw_keyboard)
                 keyboard_only(aligned, aligned_keyboard)
                 report = arrange(raw_keyboard, aligned_keyboard, keyboard_mix,
-                                 float(sf.info(str(keyboard_mix)).duration), arranged_keyboard,
+                                 float(sf.info(str(no_vocals)).duration), arranged_keyboard,
+                                 self.manifest["alignment"],
                                  preserve_when_empty=(not self.original_unknown
                                                       and "piano" in self.original_parts
                                                       and "piano" in self.requested_parts))

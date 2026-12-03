@@ -13,10 +13,13 @@ sys.path.insert(0, str(PIPELINE / "keyboard_arrangement"))
 
 from audio_chord import arrange  # noqa: E402
 import audio_chord  # noqa: E402
-from audio_chords import classify  # noqa: E402
+from audio_chords import audio_bounds, classify  # noqa: E402
 from note_limits import ALLOWED  # noqa: E402
 from unified import (KEYBOARD_PROGRAMS, keyboard_only, merge_stem_midis,
                      mix_keyboard_stem, replace_keyboard, transcription_family)  # noqa: E402
+
+ALIGNMENT = {"beat_times": [i * 0.5 for i in range(40)],
+             "beat_period": 0.5, "beat_offset": 0}
 
 
 def test_all_requested_labels_reach_the_arranger(tmp_path):
@@ -49,7 +52,7 @@ def test_other_gm_keyboard_programs_are_arranged_and_replaced(tmp_path):
     audio = tmp_path / "keyboard.wav"
     sf.write(str(audio), np.zeros((22050, 2), dtype="float32"), 11025)
     arrange(tmp_path / "merged.mid", tmp_path / "merged.mid", audio, 2.0,
-            tmp_path / "reduced.mid")
+            tmp_path / "reduced.mid", ALIGNMENT)
     raw = tmp_path / "keyboard.mid"
     keyboard_only(source, raw)
     assert {track.program for track in pretty_midi.PrettyMIDI(str(raw)).instruments} == {0, 16, 50}
@@ -90,7 +93,8 @@ def test_keyboard_mix_and_selected_reduction(tmp_path):
     arranged = tmp_path / "arranged.mid"
     arrangement_audio = tmp_path / "arrangement.wav"
     sf.write(str(arrangement_audio), np.zeros((4 * 11025, 2), dtype="float32"), 11025)
-    report = arrange(keyboard_raw, keyboard_aligned, arrangement_audio, 4.0, arranged)
+    report = arrange(keyboard_raw, keyboard_aligned, arrangement_audio, 4.0, arranged,
+                     ALIGNMENT)
     notes = pretty_midi.PrettyMIDI(str(arranged)).instruments
     assert len(notes) == 1 and notes[0].program == 0 and notes[0].notes
     assert report["output"]["max_simultaneous_notes"] <= 10
@@ -109,7 +113,7 @@ def test_empty_keyboard_allows_generation(tmp_path):
     audio = tmp_path / "empty.wav"
     sf.write(str(audio), np.zeros((11025, 2), dtype="float32"), 11025)
     arranged = tmp_path / "arranged.mid"
-    report = arrange(source, source, audio, 10.0, arranged)
+    report = arrange(source, source, audio, 10.0, arranged, ALIGNMENT)
     assert report["candidate_notes"] == 0
     assert report["audio_chord_chart"] == []
     assert not pretty_midi.PrettyMIDI(str(arranged)).instruments
@@ -126,6 +130,7 @@ def test_audio_chord_classifier_requires_a_clear_root():
 
 
 def test_audio_prior_removes_only_unsupported_short_nonchord_notes(tmp_path, monkeypatch):
+    real_infer = audio_chord.audio_chords.infer
     midi = pretty_midi.PrettyMIDI(initial_tempo=120)
     piano = pretty_midi.Instrument(0)
     piano.notes = [pretty_midi.Note(90, pitch, start, start + 0.8)
@@ -139,15 +144,56 @@ def test_audio_prior_removes_only_unsupported_short_nonchord_notes(tmp_path, mon
     audio = tmp_path / "audio.wav"
     sf.write(str(audio), np.zeros((8 * 11025, 2), dtype="float32"), 11025)
 
+    seen_bounds = []
     def c_major(_path, bounds):
+        seen_bounds.extend(bounds)
         return ({bar: (frozenset((0, 4, 7)),) for bar in range(len(bounds) - 1)},
                 [{"bar": bar + 1, "symbol": "C"} for bar in range(len(bounds) - 1)])
 
     monkeypatch.setattr(audio_chord.audio_chords, "infer", c_major)
-    guided = arrange(source, source, audio, 8.0, tmp_path / "guided.mid")
+    shifted = {"beat_times": [0.5 + i * 0.5 for i in range(40)],
+               "beat_period": 0.5, "beat_offset": 0}
+    guided = arrange(source, source, audio, 8.0, tmp_path / "guided.mid", shifted)
+    assert np.isclose(seen_bounds[0], 0.5)
+    assert np.isclose(seen_bounds[1], 2.5)
     assert guided["weak_audio_off_chord_removed"] == {"synth_pad": 2}
     assert guided["audio_chord_bars"] > 0
 
     monkeypatch.setattr(audio_chord.audio_chords, "infer", lambda _p, _b: ({}, []))
-    fallback = arrange(source, source, audio, 8.0, tmp_path / "fallback.mid")
+    fallback = arrange(source, source, audio, 8.0, tmp_path / "fallback.mid", ALIGNMENT)
     assert fallback["weak_audio_off_chord_removed"] == {}
+
+    def unavailable(_path, _bounds):
+        raise ValueError("Audio is too short for chord estimation")
+
+    monkeypatch.setattr(audio_chord.audio_chords, "infer", unavailable)
+    unavailable_report = arrange(source, source, audio, 8.0,
+                                 tmp_path / "unavailable.mid", ALIGNMENT)
+    assert unavailable_report["audio_chord_bars"] == 0
+    assert unavailable_report["midi_fallback_bars"] > 0
+    assert unavailable_report["audio_chord_error"].startswith("ValueError:")
+    assert unavailable_report["weak_audio_off_chord_removed"] == {}
+    assert pretty_midi.PrettyMIDI(str(tmp_path / "unavailable.mid")).instruments
+
+    monkeypatch.setattr(audio_chord.audio_chords, "infer", real_infer)
+    missing_report = arrange(source, source, tmp_path / "missing.wav", 8.0,
+                             tmp_path / "missing_audio.mid", ALIGNMENT)
+    assert missing_report["audio_sha256"] is None
+    assert missing_report["audio_chord_bars"] == 0
+    assert pretty_midi.PrettyMIDI(str(tmp_path / "missing_audio.mid")).instruments
+
+    no_map_report = arrange(source, source, audio, 8.0,
+                            tmp_path / "no_map.mid", {})
+    assert no_map_report["audio_chord_bars"] == 0
+    assert "beat map" in no_map_report["audio_chord_error"]
+
+
+def test_audio_bar_bounds_follow_original_beat_times():
+    alignment = {"beat_times": [0.4, 0.9, 1.41, 1.93, 2.46, 3.0],
+                 "beat_period": 0.5, "beat_offset": 1,
+                 "intro_bars": [3]}
+    assert np.allclose(audio_bounds([0, 0.5, 1, 2, 3], 0.5, alignment),
+                       [-0.1, 0.4, 0.9, 1.93, 3.0])
+    assert np.allclose(audio_bounds([0, 1.5, 3], 0.5,
+                                    {**alignment, "beat_offset": 0}),
+                       [0.4, 1.93, 3.5])
