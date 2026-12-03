@@ -1,16 +1,23 @@
 # gpu05 (ferrari): health check of the public address https://team3.swpp-2026-b.snu.ac.kr/health (Beta plan I4).
 # Runs on gpu05, not gpu22, so it can still alert when gpu22 is down as a whole. CPU only, stays up.
-# Code: ConfigMap rocky-healthcheck (healthcheck.py + duty.json, the duty roster), mounted at /app. Log: /data/logs/healthcheck/YYYY-MM-DD.log
-# Slack webhook: Secret rocky-slack-webhook, key "url" (create it first, see the steps). Never commit the URL.
-# duty.json in the repository is the empty template; the filled roster (Slack member IDs) lives only in the ConfigMap.
+# Code: ConfigMap rocky-healthcheck (healthcheck.py), mounted at /app. Log: /data/logs/healthcheck/YYYY-MM-DD.log
+# Duty roster: its own ConfigMap rocky-healthcheck-duty (duty.json), mounted at /duty and read at each alert,
+#   so a code update never touches it. The filled roster (Slack member IDs) is kept outside the repository
+#   (e.g. ~/rocky-pod-logs/duty.json); server/ops/duty.example.json is only the template.
+# Slack webhook: Secret rocky-slack-webhook, key "url" (create it first). Never commit the URL.
 #
-# From the repository root:
-#   (gpu05) read -rs "URL?Webhook URL: "; kubectl create secret generic rocky-slack-webhook --from-literal=url="$URL"; unset URL   # zsh; URL not echoed or kept in history
-#   (gpu05) kubectl create configmap rocky-healthcheck --from-file=server/ops/healthcheck.py --from-file=server/ops/duty.json
-#   roster or code changed later (the roster is read at each alert; a code change needs a Pod restart):
-#   (gpu05) kubectl create configmap rocky-healthcheck --from-file=server/ops/healthcheck.py --from-file=server/ops/duty.json --dry-run=client -o yaml | kubectl apply -f -
+# From the repository root (zsh):
+#   (gpu05) read -rs "URL?Webhook URL: "; kubectl create secret generic rocky-slack-webhook --from-literal=url="$URL"; unset URL
+#   (gpu05) kubectl create configmap rocky-healthcheck --from-file=server/ops/healthcheck.py
+#   (gpu05) kubectl create configmap rocky-healthcheck-duty --from-file=duty.json=$HOME/rocky-pod-logs/duty.json
 #   (gpu05) kubectl apply -f server/k8s/healthcheck-pod.yaml
 #   (gpu05) kubectl logs -f rocky-healthcheck
+# Later:
+#   roster changed (no restart; picked up within about a minute):
+#   (gpu05) kubectl create configmap rocky-healthcheck-duty --from-file=duty.json=$HOME/rocky-pod-logs/duty.json --dry-run=client -o yaml | kubectl apply -f -
+#   code changed (then restart the Pod):
+#   (gpu05) kubectl create configmap rocky-healthcheck --from-file=server/ops/healthcheck.py --dry-run=client -o yaml | kubectl apply -f -
+#   (gpu05) kubectl delete pod rocky-healthcheck && kubectl apply -f server/k8s/healthcheck-pod.yaml
 apiVersion: v1
 kind: Pod
 metadata:
@@ -48,10 +55,16 @@ spec:
           mountPath: /data
         - name: code
           mountPath: /app
+        - name: duty
+          mountPath: /duty
   volumes:
     - name: code
       configMap:
         name: rocky-healthcheck
+    - name: duty
+      configMap:
+        name: rocky-healthcheck-duty
+        optional: true   # without it, alerts ask whoever sees them first
     - name: data
       persistentVolumeClaim:
         claimName: muscriptor-data
