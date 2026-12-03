@@ -116,3 +116,29 @@ def test_duty_line(tmp_path, monkeypatch):
     monkeypatch.setattr(hc, "DUTY_FILE", roster)
     assert "당번 <@U0ABCDEF12> (백업 Chaeyeon)" in hc.duty_line(T0)
     assert "정해져 있지 않아요" in hc.duty_line(T0 + timedelta(days=1))
+
+
+def test_success_below_the_limit_resets_the_failure_count():
+    m = hc.Monitor(Webhook(), fail_limit=2)
+    run(m, [False, True])
+    assert m.fails == 0 and m.down_since is None
+    m.step(T0 + 2 * STEP, False, "HTTP 502")
+    assert m.fails == 1
+
+
+def test_unsent_recovery_then_failure_keeps_the_reminder_schedule():
+    # down alert sent at 10:05; "back up" at 10:55 fails to post; down again at 11:00:
+    # the hourly reminder is still due at 11:05 (60 minutes after the last alert sent)
+    t0 = T0.replace(hour=10)
+    hook = Webhook()
+    m = hc.Monitor(hook, fail_limit=2, remind=timedelta(minutes=60))
+    for i in range(11):                      # 10:00 ... 10:50 failing
+        m.step(t0 + i * STEP, False, "HTTP 502")
+    assert m.alerted_at == t0 + STEP and len(hook.sent) == 1
+    hook.results = [False]                   # the recovery post fails
+    m.step(t0 + 11 * STEP, True)             # 10:55
+    assert m.recovery is not None
+    m.step(t0 + 12 * STEP, False, "HTTP 502")   # 11:00: same outage, 55 min since the alert
+    assert m.alerted_at == t0 + STEP and len(hook.sent) == 1
+    m.step(t0 + 13 * STEP, False, "HTTP 502")   # 11:05: reminder due
+    assert len(hook.sent) == 2 and "아직" in hook.sent[1]

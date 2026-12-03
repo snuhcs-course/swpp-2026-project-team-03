@@ -138,19 +138,19 @@ class Monitor:
         self.fails = 0
         self.down_since = None   # first failed check of the current outage
         self.alerted_at = None   # when the last down/reminder message was actually sent
-        self.recovery = None     # (down_since, back_at, alerted) of a "back up" not sent yet
+        self.recovery = None     # (down_since, back_at, alerted_at) of a "back up" not sent yet
 
     def step(self, t, ok, error=None):
         if ok:
             if self.fails >= self.fail_limit:   # an outage just ended
-                self.recovery = (self.down_since, t, self.alerted_at is not None)
+                self.recovery = (self.down_since, t, self.alerted_at)
             self.fails, self.down_since, self.alerted_at = 0, None, None
             if self.recovery and self.post(self._recovery_text(*self.recovery)):
                 self.recovery = None
             return
         if self.recovery:   # down again before "back up" went out: the same outage goes on
-            self.down_since, _, alerted = self.recovery
-            self.alerted_at = t if alerted else None
+            # keep the time of the last alert actually sent, so reminders stay on schedule
+            self.down_since, _, self.alerted_at = self.recovery
             self.fails, self.recovery = self.fail_limit, None
         self.fails += 1
         self.down_since = self.down_since or t
@@ -166,10 +166,10 @@ class Monitor:
                 self.alerted_at = t
 
     @staticmethod
-    def _recovery_text(down_since, back_at, alerted):
+    def _recovery_text(down_since, back_at, alerted_at):
         text = (f":large_green_circle: ROCKY 서버 다시 응답함 ({back_at:%m/%d %H:%M}). "
                 f"약 {fmt_minutes((back_at - down_since).total_seconds())} 동안 응답 없었음.")
-        return text if alerted else text + " (장애 알림은 슬랙 전송에 실패해 보내지 못했음)"
+        return text if alerted_at else text + " (장애 알림은 슬랙 전송에 실패해 보내지 못했음)"
 
 
 def main():
