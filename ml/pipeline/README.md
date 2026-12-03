@@ -297,13 +297,32 @@ tempo map, meters and keys are kept, so the bars match the band score and `piano
 The full-band PDF draws its keyboard part the same way (`band_notation` in `publish_scores.py`):
 the keyboard tracks of `full_band_render.mid` are replaced by the two hands, the whole band is
 imported once, and the hands become one `Piano` grand staff between bass and drums, note for note
-the same as `piano.pdf`. Guitar, bass and drums are imported as before.
+the same as `piano.pdf`. Guitar and bass tracks are written in one voice per staff first
+(`piano_score.one_voice`: onsets on the sixteenth grid, every onset one chord with one length,
+cut at the next onset, gaps under an eighth closed). MuseScore's import otherwise splits a track
+into voices wherever chord notes end at different times or ring into the next chord, and every
+voice fills its gaps with rests and ties; this hit strummed and AI-generated guitar parts most
+(on 5 server runs, guitar and bass staves: bars with two voices 155 → 0, voice rests 216 → 0,
+all rests 1,202 → 789, sixteenth or shorter rests 96 → 27, ties 1,778 → 1,475, no notes dropped).
+Drums, in `drums.pdf` (`drum_notation`) and in the band score, keep MuseScore's import, but the
+rests of the lower voice (bass drum, pedal hi-hat) are hidden (`hide_lower_drum_rests`). The drum
+MIDI is already on the sixteenth grid, and MuseScore ignores drum note lengths, so nothing in the
+MIDI changes the rests: about three quarters of them say only that the foot does not play here,
+which drum-kit parts usually leave out. Hidden rests keep their time, so nothing moves (5 server
+runs: drum rests shown 1,429 → 359; the upper voice keeps all of its rests).
 Only the PDFs change: `scores/piano.mid`, `band.mid` and the MP3s still come from the original
 keyboard tracks. If the arrangement fails, the keyboard part is
 drawn by MuseScore's import as before, and that fallback is remembered (`*.source_sha256`) until
 the MIDI or `NOTATION_VERSION` changes; a MuseScore crash, timeout or out-of-memory is not
-remembered, so the next publish tries again. Bump `NOTATION_VERSION` when the arrangement or the
-MSCX post-processing changes so finished runs get a new PDF on the next publish. Deploy
+remembered, so the next publish tries again. In the band score each step falls back on its own:
+a guitar or bass track whose one-voice rewrite fails keeps its plain track, failed hands keep the
+keyboard tracks as imported, and failed 8va lines or drum-rest hiding leave those as they were,
+while the other parts keep their fixes; only a failed import or hand join draws the whole band
+score the old way. Bump `NOTATION_VERSION` (or `BAND_NOTATION`) when the arrangement or the
+MSCX post-processing changes, so a finished run gets the new PDF the next time
+`publish_scores.py` runs for it. The server does not republish finished runs on its own: old songs
+keep their PDFs until `publish_scores.py` is run for them again (for example from the run folder
+on the volume). Deploy
 `piano_score.py` to `/data/pipeline` together with `publish_scores.py`; without it the piano PDF
 is still made the old way, and the two-hand score appears once the file is there.
 

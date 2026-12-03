@@ -256,12 +256,20 @@ def test_band_score_draws_the_keyboards_as_one_two_hand_grand_staff(tmp_path, mo
     parts = ET.parse(target).getroot().find("Score").findall("Part")
     assert [p.findtext("Instrument/longName") for p in parts] == ["Electric Guitar", "Piano", "Drum Set"]
     assert [len(p.findall("Staff")) for p in parts] == [1, 2, 1]
-    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" two-hand-2 band")
+    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" two-hand-2 band-2")
     assert not list(tmp_path.glob("*_hands.*"))  # temporary files removed
 
 
-def test_band_score_falls_back_to_the_old_import_when_the_hands_fail(tmp_path, monkeypatch):
-    monkeypatch.setattr(publish_scores.subprocess, "run", fake_musescore)
+def recording_musescore(seen):
+    def run(cmd, **kwargs):
+        seen.append(pretty_midi.PrettyMIDI(cmd[-1]))
+        return fake_musescore(cmd, **kwargs)
+    return run
+
+
+def test_band_score_keeps_the_keyboard_tracks_when_the_hands_fail(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(publish_scores.subprocess, "run", recording_musescore(seen))
     def broken(*args, **kwargs):
         raise ValueError("no hands")
     monkeypatch.setattr(piano_score, "arrange", broken)
@@ -270,7 +278,37 @@ def test_band_score_falls_back_to_the_old_import_when_the_hands_fail(tmp_path, m
     publish_scores.band_notation(source, target, "musescore3")
     parts = ET.parse(target).getroot().find("Score").findall("Part")
     assert [p.findtext("Instrument/longName") for p in parts] == ["Electric Guitar", "Piano", "Organ", "Drum Set"]
-    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" band fallback")
+    assert [t.name for t in seen[0].instruments] == ["guitar", "piano: piano", "piano: organ", "drums: drums"]
+    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" band-2")  # not a fallback
+
+
+def test_one_failing_band_step_keeps_the_other_fixes(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(publish_scores.subprocess, "run", recording_musescore(seen))
+    def broken(*args, **kwargs):
+        raise ValueError("broken step")
+    monkeypatch.setattr(piano_score, "one_voice", broken)
+    monkeypatch.setattr(publish_scores, "hide_lower_drum_rests", broken)
+    source, target = tmp_path / "full_band_render.mid", tmp_path / "full_band_render.mscx"
+    band(source)
+    publish_scores.band_notation(source, target, "musescore3")
+    assert [t.name for t in seen[0].instruments] == ["guitar", "Upper", "Lower", "drums: drums"]  # hands still joined
+    parts = ET.parse(target).getroot().find("Score").findall("Part")
+    assert [p.findtext("Instrument/longName") for p in parts] == ["Electric Guitar", "Piano", "Drum Set"]
+    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" band-2")
+
+
+def test_band_score_falls_back_to_the_old_import_when_joining_the_hands_fails(tmp_path, monkeypatch):
+    monkeypatch.setattr(publish_scores.subprocess, "run", fake_musescore)
+    def broken(*args, **kwargs):
+        raise ValueError("cannot join")
+    monkeypatch.setattr(piano_score, "join_hands", broken)
+    source, target = tmp_path / "full_band_render.mid", tmp_path / "full_band_render.mscx"
+    band(source)
+    publish_scores.band_notation(source, target, "musescore3")
+    parts = ET.parse(target).getroot().find("Score").findall("Part")
+    assert [p.findtext("Instrument/longName") for p in parts] == ["Electric Guitar", "Piano", "Organ", "Drum Set"]
+    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" band-2 fallback")
 
 
 def test_band_score_hands_ignore_the_clef_changes_musescore_adds(tmp_path, monkeypatch):
@@ -404,3 +442,98 @@ def test_piano_score_carries_the_band_chords_and_remembers_them(tmp_path, monkey
     assert stamp == piano_score.cache_key(source) + piano_score.chords_key(chords)
     assert piano_score.piano_notation(source, target, "musescore3", chords=chords) == {"cached": True}
     assert "chords" in piano_score.piano_notation(source, target, "musescore3", chords={0: [(0.0, "Am")]})
+
+
+def test_one_voice_gives_every_guitar_onset_one_length_on_the_grid():
+    score = pretty_midi.PrettyMIDI(initial_tempo=120.0)  # a beat is 0.5 s, a sixteenth 0.125 s
+    guitar = pretty_midi.Instrument(program=29, name="Guitar 2 (AI generated)")
+    guitar.notes = [pretty_midi.Note(90, 40, 0.01, 0.9),   # strummed chord: every string ends elsewhere
+                    pretty_midi.Note(90, 47, 0.02, 0.6),
+                    pretty_midi.Note(90, 52, 0.0, 1.4),    # still rings when the next chord comes
+                    pretty_midi.Note(90, 45, 1.0, 1.4),    # ends a little early (gap under an eighth)
+                    pretty_midi.Note(90, 52, 1.51, 2.0)]
+    voiced = piano_score.one_voice(score, guitar)
+    assert voiced.name == guitar.name and voiced.program == 29
+    spans = sorted((round(n.start, 3), round(n.end, 3), n.pitch) for n in voiced.notes)
+    assert spans == [(0.0, 1.0, 40), (0.0, 1.0, 47), (0.0, 1.0, 52), (1.0, 1.5, 45), (1.5, 2.0, 52)]
+
+
+def test_band_score_without_keyboards_still_writes_guitar_and_bass_in_one_voice(tmp_path, monkeypatch):
+    seen = []
+    def record(cmd, **kwargs):
+        seen.append(pretty_midi.PrettyMIDI(cmd[-1]))
+        return fake_musescore(cmd, **kwargs)
+    monkeypatch.setattr(publish_scores.subprocess, "run", record)
+    score = pretty_midi.PrettyMIDI(initial_tempo=120.0)
+    for program, name, drum, notes in ((26, "guitar", False, [(52, 0.0, 1.4), (55, 0.02, 0.6), (57, 1.0, 2.0)]),
+                                       (33, "bass", False, [(40, 0.0, 0.4), (40, 0.5, 0.9)]),
+                                       (0, "drums: drums", True, [(36, 0.0, 0.05), (36, 0.5, 0.55)])):
+        track = pretty_midi.Instrument(program=program, name=name, is_drum=drum)
+        track.notes = [pretty_midi.Note(90, p, s, e) for p, s, e in notes]
+        score.instruments.append(track)
+    source, target = tmp_path / "full_band_render.mid", tmp_path / "full_band_render.mscx"
+    score.write(str(source))
+    publish_scores.band_notation(source, target, "musescore3")
+    guitar, bass, drums = seen[0].instruments
+    assert {round(n.end, 3) for n in guitar.notes if n.start < 0.1} == {1.0}  # one length, cut at the next chord
+    assert [round(n.end, 3) for n in bass.notes] == [0.5, 0.875]  # short gap closed; the last end only snaps
+    assert [round(n.end, 3) for n in drums.notes] == [0.05, 0.55]             # drums untouched
+    parts = ET.parse(target).getroot().find("Score").findall("Part")
+    assert [p.findtext("Instrument/longName") for p in parts] == ["Electric Guitar", "Electric Bass", "Drum Set"]
+    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" band-2")
+
+
+def drum_mscx(path, voices_per_measure):
+    """A pitched part and a drum part; each drum measure gets the given voices of 'C'/'R'."""
+    root = ET.Element("museScore", version="3.02")
+    score = ET.SubElement(root, "Score")
+    for pid, drums in (("1", False), ("2", True)):
+        part = ET.SubElement(score, "Part")
+        ET.SubElement(part, "Staff", id=pid)
+        instrument = ET.SubElement(part, "Instrument")
+        if drums:
+            ET.SubElement(instrument, "useDrumset").text = "1"
+    for pid in ("1", "2"):
+        staff = ET.SubElement(score, "Staff", id=pid)
+        for voices in voices_per_measure:
+            measure = ET.SubElement(staff, "Measure")
+            for kinds in voices:
+                voice = ET.SubElement(measure, "voice")
+                for kind in kinds:
+                    element = ET.SubElement(voice, "Chord" if kind == "C" else "Rest")
+                    ET.SubElement(element, "durationType").text = "quarter"
+    ET.ElementTree(root).write(path)
+
+
+def visible_rests(path, staff_id):
+    staff = next(s for s in ET.parse(path).getroot().find("Score").findall("Staff") if s.get("id") == staff_id)
+    return [[sum(r.findtext("visible") != "0" for r in v.findall("Rest")) for v in m.findall("voice")]
+            for m in staff.findall("Measure")]
+
+
+def test_only_the_lower_drum_voice_loses_its_rests(tmp_path):
+    path = tmp_path / "drums.mscx"
+    drum_mscx(path, [("CRCR", "CRRC"), ("RRRR",)])
+    document = ET.parse(path)
+    assert publish_scores.hide_lower_drum_rests(document) == 2
+    document.write(path)
+    assert visible_rests(path, "2") == [[2, 0], [4]]   # upper voice and empty bars keep theirs
+    assert visible_rests(path, "1") == [[2, 2], [4]]   # pitched parts are untouched
+
+
+def test_drum_score_hides_lower_rests_and_remembers_it(tmp_path, monkeypatch):
+    calls = []
+    def fake(cmd, **kwargs):
+        calls.append(cmd)
+        drum_mscx(cmd[-2], [("CRCR", "CRRC")])
+        return subprocess.CompletedProcess(cmd, 0)
+    monkeypatch.setattr(publish_scores.subprocess, "run", fake)
+    source, target = tmp_path / "drums_render.mid", tmp_path / "drums_render.mscx"
+    source.write_bytes(b"MThd")
+    monkeypatch.setattr(publish_scores, "musescore_score",
+                        lambda s, t, m, force=False: fake([m, "-o", str(t), str(s)]))
+    publish_scores.drum_notation(source, target, "musescore3")
+    assert visible_rests(target, "2") == [[2, 0]]
+    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" drums-1")
+    publish_scores.drum_notation(source, target, "musescore3")
+    assert len(calls) == 1  # cached
