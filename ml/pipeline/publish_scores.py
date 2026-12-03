@@ -97,7 +97,8 @@ def name_parts(parts: list[ET.Element], tracks: list[pretty_midi.Instrument], ta
                 element.text = value
 
 
-def keyboard_notation(source: Path, target: Path, musescore: str, *, force: bool = False) -> None:
+def keyboard_notation(source: Path, target: Path, musescore: str, *, force: bool = False,
+                      chords: dict[int, list[tuple[float, str]]] | None = None) -> None:
     """Keyboard PDF source: one player's two-hand grand staff (piano_score.py).
     The two-hand arrangement is an improvement, not a requirement: if it fails, the
     keyboard part is drawn the old way (MuseScore's own MIDI import) and the run goes on.
@@ -114,7 +115,7 @@ def keyboard_notation(source: Path, target: Path, musescore: str, *, force: bool
     try:
         if not force and piano_score.cached(source, target, " fallback"):
             return  # this MIDI already failed the arrangement: keep its MuseScore import, do not retry
-        piano_score.piano_notation(source, target, musescore, force=force)
+        piano_score.piano_notation(source, target, musescore, force=force, chords=chords)
     except Exception as exc:  # see docstring: never lose the keyboard PDF over the arrangement
         print(f"two-hand piano notation failed, using MuseScore's import: {type(exc).__name__}: {exc}",
               flush=True)
@@ -188,22 +189,59 @@ def band_notation(source: Path, target: Path, musescore: str, *, force: bool = F
             path.unlink(missing_ok=True)
 
 
+def _drum_part(part: ET.Element) -> bool:
+    if any(staff_type.get("group") == "percussion" for staff_type in part.iter("StaffType")):
+        return True
+    return (part.findtext("Instrument/useDrumset") == "1"
+            or part.findtext("Instrument/longName") == "Drum Set")
+
+
+def band_chords(target: Path, chords: dict[int, list[tuple[float, str]]] | None) -> int:
+    """Write the chord names once on the full-band score, above the topmost non-drum staff
+    (in the score's part order) that has a note or rest at each chord's position
+    (piano_score.add_chord_symbols). The
+    keyboard, guitar and bass share the same chords, so they are not repeated per part, and
+    drum staves never carry them. Chord names already in the file are replaced, so a
+    publish that reuses a cached .mscx does not draw them twice. Returns the chords written."""
+    try:
+        import piano_score
+    except ImportError:
+        return 0
+    document = ET.parse(target)
+    score = document.getroot().find("Score")
+    removed = 0
+    for voice in score.iter("voice"):
+        for harmony in voice.findall("Harmony"):
+            voice.remove(harmony)
+            removed += 1
+    staff_ids = tuple(staff.get("id") for part in score.findall("Part") if not _drum_part(part)
+                      for staff in part.findall("Staff"))
+    written = piano_score.add_chord_symbols(document, staff_ids, chords) if chords and staff_ids else 0
+    if written or removed:
+        document.write(target, encoding="utf-8", xml_declaration=True)
+    return written
+
+
 def gp5_score(source: Path, target: Path, parts: list[tuple[str, int]], *, force: bool = False,
               keep_track: int | None = None,
               chords: dict[int, list[tuple[float, str]]] | None = None,
-              score_bars: int | None = None) -> None:
+              score_bars: int | None = None,
+              score_meters: list[tuple[int, int]] | None = None) -> None:
     """Change only the publication copy of a TAB's title and playback patch.
 
     ``keep_track`` (0-based) keeps one track of a multi-track GP5, so the two
     skyline guitars of one TAB file can be published as separate PDFs.
-    ``chords`` ({measure: [(position, symbol)]}) are drawn above the TAB, only
-    if its bar count matches ``score_bars`` so no chord lands on the wrong bar.
+    ``chords`` ({measure: [(position, symbol)]}) are drawn above the TAB only
+    where no chord can land on the wrong bar (see ``chord_bars_match``).
+    ``score_meters`` is the score's meter per bar; without it only the bar
+    counts are compared (``score_bars``).
     """
     source_hash = sha256(source)
     stamp = target.with_suffix(target.suffix + ".source_sha256")
     settings = {"source_sha256": source_hash, "parts": parts, "keep_track": keep_track}
     if chords:
         settings["chords"] = {str(measure): found for measure, found in chords.items()}
+        settings["chord_check"] = CHORD_CHECK  # a new check redraws finished runs on the next publish
     config = json.dumps(settings, sort_keys=True)
     if not force and target.is_file() and stamp.is_file() and stamp.read_text().strip() == config:
         return
@@ -224,11 +262,40 @@ def gp5_score(source: Path, target: Path, parts: list[tuple[str, int]], *, force
     for track, (name, program) in zip(song.tracks, parts):
         track.name = name
         track.channel.instrument = program
-        if chords and score_bars is not None and abs(len(track.measures) - score_bars) <= 1:
+        if chords and chord_bars_match(song, score_bars, score_meters):
             from chord_symbols import add_chords_to_track
             add_chords_to_track(track, chords)
     guitarpro.write(song, str(target))
     stamp.write_text(config + "\n", encoding="ascii")
+
+
+CHORD_CHECK = "meters-prefix"
+
+
+def chord_bars_match(song, score_bars: int | None, score_meters: list[tuple[int, int]] | None) -> bool:
+    """Whether GP5 bar i is score bar i, so the score's chords can go on the TAB.
+    A TAB ends at its instrument's last note, so it is often a few bars shorter than
+    the score when other parts play on; that only drops chords past its end. Its bars
+    must have the score's meters (a different meter would shift every later bar), and
+    it may run at most one bar past the score."""
+    tab = [(header.timeSignature.numerator, header.timeSignature.denominator.value)
+           for header in song.measureHeaders]
+    if score_meters is None:
+        return score_bars is not None and abs(len(tab) - score_bars) <= 1
+    if not score_meters or len(tab) > len(score_meters) + 1:
+        return False
+    return tab[:len(score_meters)] == list(score_meters[:len(tab)])
+
+
+def score_bar_meters(score: pretty_midi.PrettyMIDI) -> list[tuple[int, int]]:
+    """The meter of every bar of ``score`` (one entry per downbeat)."""
+    changes = sorted(score.time_signature_changes, key=lambda change: change.time)
+    meters = []
+    for downbeat in score.get_downbeats():
+        current = [change for change in changes if change.time <= downbeat + 1e-6]
+        change = current[-1] if current else None
+        meters.append((change.numerator, change.denominator) if change else (4, 4))
+    return meters
 
 
 SKYLINE_ROLES = ("(lead)", "(rhythm)")
@@ -658,8 +725,21 @@ def publish(run: Path, musescore: str, node: str, gp5_converter: Path, pdfinfo: 
 
     full_render = out / "full_band_render.mid"
     drum_mapping_counts = notation_midi(score, full_render)
+    # Chord symbols are an aid: a failure here must not lose the finished score.
+    try:
+        from chord_symbols import estimate_chords
+        chords = estimate_chords(score)
+        score_meters = score_bar_meters(score)
+        score_bars = len(score_meters)
+    except Exception as exc:
+        print(f"chord symbols skipped: {exc}", flush=True)
+        chords, score_bars, score_meters = {}, None, None
     full_notation = out / "full_band_render.mscx"
     band_notation(full_render, full_notation, musescore, force=force)
+    try:
+        band_chords(full_notation, chords)
+    except Exception as exc:
+        print(f"band score chord symbols skipped: {type(exc).__name__}: {exc}", flush=True)
     render("full_band", full_notation, "musescore-score", [musescore, "-o", str(out / "full_band.pdf"), str(full_notation)],
            [{"name": str(t.name), "program": int(t.program), "notes": len(t.notes)} for t in score.instruments if t.notes])
     for part in ("piano", "drums"):
@@ -672,26 +752,18 @@ def publish(run: Path, musescore: str, node: str, gp5_converter: Path, pdfinfo: 
             notation_midi(pretty_midi.PrettyMIDI(str(part_midi)), render_midi)
         notation = out / f"{part}_render.mscx"
         if part == "piano":
-            keyboard_notation(render_midi, notation, musescore, force=force)
+            keyboard_notation(render_midi, notation, musescore, force=force, chords=chords)
         else:
             musescore_score(render_midi, notation, musescore, force=force)
         render(part, notation, "musescore-score",
                [musescore, "-o", str(out / f"{part}.pdf"), str(notation)], tracks)
-    # Chord symbols are an aid: a failure here must not lose the finished score.
-    try:
-        from chord_symbols import estimate_chords
-        chords = estimate_chords(score)
-        score_bars = len(score.get_downbeats())
-    except Exception as exc:
-        print(f"chord symbols skipped: {exc}", flush=True)
-        chords, score_bars = {}, None
 
     def single_guitar_pdf(key: str, gp5: Path, keep_track: int | None) -> None:
         guitar = pretty_midi.PrettyMIDI(str(part_midis[key])).instruments[0]
         label, _ = score_part_name(guitar, int(key[-1]))
         prepared_gp5 = out / f"{key}_render.gp5"
         gp5_score(gp5, prepared_gp5, [(label, int(guitar.program))], force=force,
-                  keep_track=keep_track, chords=chords, score_bars=score_bars)
+                  keep_track=keep_track, chords=chords, score_bars=score_bars, score_meters=score_meters)
         command = [node, str(gp5_converter), str(prepared_gp5), str(out / f"{key}.pdf"),
                    "--timeout-ms", "180000"]
         if chrome is not None:
@@ -718,7 +790,8 @@ def publish(run: Path, musescore: str, node: str, gp5_converter: Path, pdfinfo: 
             labels = [(score_part_name(inst, index if part == "guitar" and len(instruments) > 1 else 0)[0],
                        int(inst.program)) for index, inst in enumerate(instruments, 1)]
             prepared_gp5 = out / f"{part}_render.gp5"
-            gp5_score(gp5, prepared_gp5, labels, force=force, chords=chords, score_bars=score_bars)
+            gp5_score(gp5, prepared_gp5, labels, force=force, chords=chords, score_bars=score_bars,
+                      score_meters=score_meters)
             command = [node, str(gp5_converter), str(prepared_gp5), str(out / f"{part}.pdf"),
                        "--timeout-ms", "180000"]
             if chrome is not None:

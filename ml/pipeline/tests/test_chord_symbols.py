@@ -79,3 +79,64 @@ def test_gp5_with_other_bar_count_gets_no_chords(tmp_path):
     gp5_score(source, target, [("Guitar", 29)], chords={0: [(0.0, "C")]}, score_bars=9)
     beat = guitarpro.parse(str(target)).tracks[0].measures[0].voices[0].beats[0]
     assert beat.effect.chord is None
+
+
+def tab(tmp_path, bars, meters=None):
+    """A one-track GP5 with `bars` bars (meters: per-bar (numerator, denominator))."""
+    guitarpro = pytest.importorskip("guitarpro")
+    from guitarpro import models
+    tune = models.Song()
+    track = tune.tracks[0]
+    for _ in range(bars - 1):
+        header = models.MeasureHeader()
+        tune.addMeasureHeader(header)
+        track.measures.append(models.Measure(track, header))
+    for index, (header, measure) in enumerate(zip(tune.measureHeaders, track.measures)):
+        header.number = index + 1
+        header.start = 960 + index * 3840
+        if meters:
+            header.timeSignature.numerator = meters[index][0]
+            header.timeSignature.denominator = models.Duration(meters[index][1])
+        measure.voices[0].beats.append(models.Beat(measure.voices[0], start=header.start))
+    source = tmp_path / "in.gp5"
+    guitarpro.write(tune, str(source))
+    return guitarpro, source
+
+
+def chord_names(guitarpro, path):
+    return [beat.effect.chord.name if beat.effect.chord else None
+            for measure in guitarpro.parse(str(path)).tracks[0].measures for beat in measure.voices[0].beats]
+
+
+def test_tab_that_ends_before_the_score_keeps_its_chords(tmp_path):
+    # the guitar stops 3 bars before the drums: its bars are still the score's first bars
+    guitarpro, source = tab(tmp_path, 4)
+    target = tmp_path / "out.gp5"
+    gp5_score(source, target, [("Guitar", 29)], chords={0: [(0.0, "C")], 3: [(0.0, "G")], 5: [(0.0, "F")]},
+              score_bars=7, score_meters=[(4, 4)] * 7)
+    assert chord_names(guitarpro, target) == ["C", None, None, "G"]
+
+
+def test_tab_with_other_meters_gets_no_chords(tmp_path):
+    guitarpro, source = tab(tmp_path, 3, meters=[(4, 4), (3, 4), (4, 4)])
+    target = tmp_path / "out.gp5"
+    gp5_score(source, target, [("Guitar", 29)], chords={0: [(0.0, "C")]}, score_bars=3, score_meters=[(4, 4)] * 3)
+    assert chord_names(guitarpro, target) == [None] * 3
+
+
+def test_tab_longer_than_the_score_gets_no_chords(tmp_path):
+    guitarpro, source = tab(tmp_path, 4)
+    target = tmp_path / "out.gp5"
+    gp5_score(source, target, [("Guitar", 29)], chords={0: [(0.0, "C")]}, score_bars=2, score_meters=[(4, 4)] * 2)
+    assert chord_names(guitarpro, target) == [None] * 4
+
+
+def test_score_bar_meters_follow_meter_changes():
+    import pretty_midi
+    from publish_scores import score_bar_meters
+    score = pretty_midi.PrettyMIDI(initial_tempo=120.0)  # one beat = 0.5 s
+    score.time_signature_changes = [pretty_midi.TimeSignature(3, 4, 0.0), pretty_midi.TimeSignature(4, 4, 3.0)]
+    track = pretty_midi.Instrument(0)
+    track.notes.append(pretty_midi.Note(90, 60, 0.0, 6.9))
+    score.instruments.append(track)
+    assert score_bar_meters(score) == [(3, 4), (3, 4), (4, 4), (4, 4)]

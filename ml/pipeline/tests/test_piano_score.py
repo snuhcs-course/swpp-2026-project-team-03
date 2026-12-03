@@ -10,8 +10,8 @@ import pretty_midi
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import piano_score
 import publish_scores
-from piano_score import (MAX_LEFT, MAX_RIGHT, Note, add_ottavas, arrange, block_chords, join_hands,
-                         section_clefs, thin)
+from piano_score import (MAX_LEFT, MAX_RIGHT, Note, add_chord_symbols, add_ottavas, arrange, block_chords,
+                         join_hands, section_clefs, thin)
 
 
 def keyboard(notes, tempo=120.0):
@@ -295,3 +295,112 @@ def test_band_score_hands_ignore_the_clef_changes_musescore_adds(tmp_path, monke
         assert not list(body.iter("Clef"))  # only section_clefs() may add clefs; nothing is high or low here
     guitar = score.findall("Staff")[0]
     assert list(guitar.iter("Clef"))  # other parts keep what MuseScore wrote
+
+
+def harmonies(body):
+    """[(bar, index of the note or rest it sits on, root, name)] of one staff."""
+    out = []
+    for bar, measure in enumerate(body.findall("Measure")):
+        index = 0
+        pending = []
+        for element in measure.find("voice"):
+            if element.tag == "Harmony":
+                pending.append((element.findtext("root"), element.findtext("name")))
+            elif element.tag in ("Chord", "Rest"):
+                out += [(bar, index, root, name) for root, name in pending]
+                pending = []
+                index += 1
+    return out
+
+
+def test_chord_names_go_on_the_note_at_their_position():
+    doc = mscx([[[72] * 4, [74] * 4], [[48] * 4, [50] * 4]], measures=2)
+    written = add_chord_symbols(doc, ("1", "2"), {0: [(0.0, "C"), (0.5, "Am7")], 1: [(0.25, "F#m"), (0.75, "Bb")]})
+    assert written == 4
+    right, left = doc.getroot().find("Score").findall("Staff")
+    # C = tpc 14, A = 17, F# = 13 + 7, Bb = 19 - 7
+    assert harmonies(right) == [(0, 0, "14", None), (0, 2, "17", "m7"), (1, 1, "20", "m"), (1, 3, "12", None)]
+    assert harmonies(left) == []
+
+
+def test_a_chord_under_a_held_note_uses_the_other_staff_or_is_left_out():
+    doc = mscx([[[72, 72]], [[48] * 4]], measures=1, kind="half")  # right: two half notes
+    left = doc.getroot().find("Score").findall("Staff")[1]
+    for chord in left.iter("Chord"):
+        chord.find("durationType").text = "quarter"
+    written = add_chord_symbols(doc, ("1", "2"), {0: [(0.25, "G")]})
+    assert written == 1 and harmonies(left) == [(0, 1, "15", None)]
+    held = mscx([[[72]], [[48]]], measures=1, kind="whole")
+    assert add_chord_symbols(held, ("1", "2"), {0: [(0.5, "G")]}) == 0
+
+
+def test_chord_positions_count_tuplets_and_skip_grace_notes():
+    # 4/4: [triplet eighths x3] [grace + eighth] [eighth] [half]; the triplet takes one beat.
+    doc = mscx([[[72] * 6]], measures=1)
+    voice = doc.getroot().find("Score").find("Staff").find("Measure/voice")
+    chords = voice.findall("Chord")
+    for chord, kind in zip(chords, ["eighth", "eighth", "eighth", "eighth", "eighth", "half"]):
+        chord.find("durationType").text = kind
+    tuplet = ET.Element("Tuplet")
+    ET.SubElement(tuplet, "normalNotes").text = "2"
+    ET.SubElement(tuplet, "actualNotes").text = "3"
+    voice.insert(list(voice).index(chords[0]), tuplet)
+    voice.insert(list(voice).index(chords[2]) + 1, ET.Element("endTuplet"))
+    grace = ET.Element("Chord")
+    ET.SubElement(grace, "acciaccatura")
+    ET.SubElement(grace, "durationType").text = "eighth"
+    ET.SubElement(ET.SubElement(grace, "Note"), "pitch").text = "71"
+    voice.insert(list(voice).index(chords[3]), grace)
+    chords = [c for c in voice.findall("Chord") if c is not grace]
+    written = add_chord_symbols(doc, ("1",), {0: [(0.25, "G"), (0.5, "C")]})
+    assert written == 2
+    marks = list(voice)
+    assert marks[marks.index(chords[3]) - 2].tag == "Harmony"   # G before the grace note's main eighth
+    assert marks[marks.index(chords[3]) - 2].findtext("root") == "15"
+    assert marks[marks.index(chords[5]) - 1].findtext("root") == "14"   # C on the half note, not the 2nd eighth
+
+
+def test_band_score_shows_each_chord_once_above_the_top_pitched_staff(tmp_path, monkeypatch):
+    monkeypatch.setattr(publish_scores.subprocess, "run", fake_musescore)
+    source, target = tmp_path / "full_band_render.mid", tmp_path / "full_band_render.mscx"
+    band(source)
+    publish_scores.band_notation(source, target, "musescore3")
+    chords = {0: [(0.0, "C"), (0.5, "G")], 1: [(0.0, "Am")]}
+    assert publish_scores.band_chords(target, chords) == 3
+    score = ET.parse(target).getroot().find("Score")
+    guitar, right, left, drums = score.findall("Staff")
+    # each chord once: on the guitar (top staff) where it has a note at that position,
+    # otherwise on the next staff down; the fake guitar plays only beats 1-2, so G goes to the piano
+    assert [(bar, root, name) for bar, _, root, name in harmonies(guitar)] == [(0, "14", None), (1, "17", "m")]
+    assert [(bar, root, name) for bar, _, root, name in harmonies(right)] == [(0, "15", None)]
+    assert harmonies(left) == [] and harmonies(drums) == []
+    # a publish that reuses the cached .mscx replaces the chords instead of adding more
+    assert publish_scores.band_chords(target, {0: [(0.0, "F")]}) == 1
+    assert [h.findtext("root") for h in ET.parse(target).getroot().iter("Harmony")] == ["13"]
+    publish_scores.band_chords(target, {})
+    assert not list(ET.parse(target).getroot().iter("Harmony"))
+
+
+def test_band_score_chords_skip_drum_staves(tmp_path):
+    doc = mscx([[[36] * 4], [[72, 72, 72, 72]]], measures=1)  # drums on top, then a pitched part
+    drums = doc.getroot().find("Score").findall("Part")[0]
+    drums.find("Staff/StaffType").set("group", "percussion")
+    target = tmp_path / "full_band_render.mscx"
+    doc.write(target)
+    assert publish_scores.band_chords(target, {0: [(0.0, "D")]}) == 1
+    drum_body, pitched_body = ET.parse(target).getroot().find("Score").findall("Staff")
+    assert harmonies(drum_body) == [] and harmonies(pitched_body) == [(0, 0, "16", None)]
+
+
+def test_piano_score_carries_the_band_chords_and_remembers_them(tmp_path, monkeypatch):
+    monkeypatch.setattr(publish_scores.subprocess, "run", fake_musescore)
+    source, target = tmp_path / "piano.mid", tmp_path / "piano_render.mscx"
+    keyboard([(36, 0, 4), (72, 0, 1), (76, 1, 2), (79, 2, 3), (72, 3, 4)]).write(str(source))
+    chords = {0: [(0.0, "C")]}
+    stats = piano_score.piano_notation(source, target, "musescore3", chords=chords)
+    assert stats["chords"] == 1
+    assert [h.findtext("root") for h in ET.parse(target).getroot().iter("Harmony")] == ["14"]
+    stamp = target.with_suffix(".mscx.source_sha256").read_text().strip()
+    assert stamp == piano_score.cache_key(source) + piano_score.chords_key(chords)
+    assert piano_score.piano_notation(source, target, "musescore3", chords=chords) == {"cached": True}
+    assert "chords" in piano_score.piano_notation(source, target, "musescore3", chords={0: [(0.0, "Am")]})

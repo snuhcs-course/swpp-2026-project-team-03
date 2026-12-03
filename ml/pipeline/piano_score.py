@@ -31,6 +31,7 @@ import copy
 from dataclasses import dataclass
 from fractions import Fraction
 import hashlib
+import json
 from pathlib import Path
 import subprocess
 import xml.etree.ElementTree as ET
@@ -356,6 +357,34 @@ def _length(element: ET.Element, bar: Fraction) -> Fraction:
     return length
 
 
+_GRACE = ("acciaccatura", "appoggiatura", "grace4", "grace16", "grace32",
+          "grace8after", "grace16after", "grace32after")
+
+
+def _is_grace(element: ET.Element) -> bool:
+    return element.tag == "Chord" and any(element.find(g) is not None for g in _GRACE)
+
+
+def _voice_events(voice: ET.Element | None, bar: Fraction):
+    """(start in the bar, element) for each Chord and Rest of a voice. Inside a tuplet
+    (<Tuplet> ... <endTuplet/>, possibly nested) lengths are scaled by normal/actual notes,
+    so a triplet eighth takes 1/12; grace notes take no time and are skipped."""
+    t, ratios = Fraction(0), [Fraction(1)]
+    for element in list(voice) if voice is not None else []:
+        if element.tag == "Tuplet":
+            normal, actual = element.findtext("normalNotes"), element.findtext("actualNotes")
+            ratio = Fraction(int(normal), int(actual)) if normal and actual else Fraction(1)
+            ratios.append(ratios[-1] * ratio)
+        elif element.tag == "endTuplet":
+            if len(ratios) > 1:
+                ratios.pop()
+        elif element.tag in ("Chord", "Rest"):
+            if _is_grace(element):
+                continue
+            yield t, element
+            t += _length(element, bar) * ratios[-1]
+
+
 def _location(measures: int, fraction: Fraction) -> ET.Element:
     location = ET.Element("location")
     if measures:
@@ -461,6 +490,63 @@ def add_ottavas(document: ET.ElementTree, staff_id: str) -> int:
     return len(runs)
 
 
+# Tonal pitch classes MuseScore stores a chord root as (C = 14, a sharp adds 7, a flat takes 7).
+_NATURAL_TPC = {"F": 13, "C": 14, "G": 15, "D": 16, "A": 17, "E": 18, "B": 19}
+
+
+def _harmony(symbol: str) -> ET.Element | None:
+    """A MuseScore 3 <Harmony> for a chord name such as "Bbm7" or "F#5"."""
+    if not symbol or symbol[0] not in _NATURAL_TPC:
+        return None
+    root, rest = _NATURAL_TPC[symbol[0]], symbol[1:]
+    if rest[:1] in ("#", "b"):
+        root += 7 if rest[0] == "#" else -7
+        rest = rest[1:]
+    harmony = ET.Element("Harmony")
+    ET.SubElement(harmony, "root").text = str(root)
+    if rest:
+        ET.SubElement(harmony, "name").text = rest
+    return harmony
+
+
+def add_chord_symbols(document: ET.ElementTree, staff_ids: tuple[str, ...],
+                      chords: dict[int, list[tuple[float, str]]]) -> int:
+    """Write chord names ({bar: [(position 0..1 in the bar, name)]}, as chord_symbols.py
+    estimates them) above the first staff. A chord goes on the note or rest that starts at
+    its position, on the first staff that has one there; if none does (a note is held
+    across it), it is left out rather than drawn somewhere else. Returns the chords written."""
+    score = document.getroot().find("Score")
+    bodies = {b.get("id"): b for b in score.findall("Staff")}
+    staves = [bodies[i].findall("Measure") for i in staff_ids]
+    written = 0
+    bar = Fraction(1)
+    for index, measure in enumerate(staves[0]):
+        for signature in measure.iter("TimeSig"):
+            bar = Fraction(int(signature.findtext("sigN")), int(signature.findtext("sigD")))
+            break
+        for position, symbol in chords.get(index, ()):
+            harmony = _harmony(symbol)
+            if harmony is None:
+                continue
+            target = Fraction(position).limit_denominator(64) * bar
+            for measures in staves:
+                voice = measures[index].find("voice") if index < len(measures) else None
+                slot = None
+                for t, element in _voice_events(voice, bar):
+                    if t >= target:
+                        slot = element if t == target else None
+                        break
+                if slot is not None:
+                    elements = list(voice)
+                    at = elements.index(slot)
+                    while at > 0 and _is_grace(elements[at - 1]):
+                        at -= 1  # before the grace notes that lead into it
+                    voice.insert(at, harmony)
+                    written += 1
+                    break
+    return written
+
+
 # ---------------------------------------------------------------- driver
 
 def _sha256(path: Path) -> str:
@@ -478,11 +564,21 @@ def cached(source: Path, target: Path, suffix: str = "") -> bool:
             and stamp.read_text().strip() == (cache_key(source) + suffix).strip())
 
 
-def piano_notation(source: Path, target: Path, musescore: str, *, force: bool = False) -> dict:
-    """Write `target` (.mscx): the keyboard tracks of `source` as a two-hand piano score."""
+def chords_key(chords: dict[int, list[tuple[float, str]]] | None) -> str:
+    """Stamp suffix for the chord names written on the score (empty without chords)."""
+    if not chords:
+        return ""
+    text = json.dumps({str(bar): found for bar, found in sorted(chords.items())}, sort_keys=True)
+    return " chords-" + hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+def piano_notation(source: Path, target: Path, musescore: str, *, force: bool = False,
+                   chords: dict[int, list[tuple[float, str]]] | None = None) -> dict:
+    """Write `target` (.mscx): the keyboard tracks of `source` as a two-hand piano score,
+    with `chords` (from chord_symbols.estimate_chords on the band score) above it."""
     stamp = target.with_suffix(target.suffix + ".source_sha256")
-    key = cache_key(source)
-    if not force and cached(source, target):
+    key = cache_key(source) + chords_key(chords)
+    if not force and target.is_file() and stamp.is_file() and stamp.read_text().strip() == key:
         return {"cached": True}
     hands, stats = arrange(pretty_midi.PrettyMIDI(str(source)))
     hands_midi = target.with_name(target.stem + "_hands.mid")
@@ -493,8 +589,13 @@ def piano_notation(source: Path, target: Path, musescore: str, *, force: bool = 
     try:
         subprocess.run([musescore, "-M", str(options), "-o", str(imported), str(hands_midi)], check=True)
         document = ET.parse(imported)
-        right_id, _ = join_hands(document)
+        right_id, left_id = join_hands(document)
         stats["ottavas"] = add_ottavas(document, right_id)
+        if chords:
+            try:  # chord names are an aid: never lose the two-hand score over them
+                stats["chords"] = add_chord_symbols(document, (right_id, left_id), chords)
+            except Exception as exc:
+                print(f"piano chord symbols skipped: {type(exc).__name__}: {exc}", flush=True)
         document.write(target, encoding="utf-8", xml_declaration=True)
     finally:
         for path in (hands_midi, options, imported):
