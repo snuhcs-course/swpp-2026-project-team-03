@@ -12,6 +12,7 @@ has the pipeline installed locally (or for trying the server by hand).
 
 from __future__ import annotations
 
+import json
 import os
 import shlex
 import shutil
@@ -44,10 +45,33 @@ TRANSIENT_MARKER = "ROCKY_TRANSIENT_FAILURE"
 
 
 def guitar_count_option() -> str:
-    """Use the alpha arms by default; pass rollback choices explicitly."""
-    choice = os.environ.get("ROCKY_GUITAR_COUNT_CLASSIFIER", "alpha_three_arm").strip()
+    """Use the selected four-score model for new jobs unless explicitly overridden."""
+    choice = os.environ.get("ROCKY_GUITAR_COUNT_CLASSIFIER", "extra_trees").strip()
     if choice not in ("alpha_three_arm", "extra_trees", "rule"):
         raise ValueError("ROCKY_GUITAR_COUNT_CLASSIFIER must be rule, alpha_three_arm, or extra_trees")
+    return choice
+
+
+def guitar_count_for_run(run: Path) -> str:
+    """Resume with the classifier recorded by the pipeline, not today's default."""
+    manifest = run / "manifest.json"
+    if not manifest.is_file():
+        return guitar_count_option()
+    try:
+        saved = json.loads(manifest.read_text(encoding="utf-8"))
+        config = saved["config"]
+        choice = config.get("guitar_count_classifier")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise RunnerError("Cannot resume: manifest has no readable guitar-count classifier") from exc
+    if (choice is None and isinstance(config.get("pipeline_contract"), int)
+            and config["pipeline_contract"] < 16 and saved.get("status") != "complete"
+            and "guitar_count_arm" not in config and config.get("original") == "unknown"
+            and isinstance(config.get("requested"), list)
+            and "guitar" in config["requested"]):
+        # The pipeline's pre-alpha restart path exists only under alpha_three_arm.
+        return "alpha_three_arm"
+    if choice not in ("alpha_three_arm", "extra_trees", "rule"):
+        raise RunnerError("Cannot resume: manifest has an unsupported guitar-count classifier")
     return choice
 
 
@@ -85,8 +109,8 @@ class SubprocessRunner:
             "--original {original} --requested {requested} {personal} "
             "--bsroformer-models-dir /data/bsrofo/models --bsroformer-lib-dir /data/bsrofo/pylib "
             "--resume --no-publish {guitar_count}")
-        if guitar_count_option() != "alpha_three_arm" and "{guitar_count}" not in self.midi_cmd:
-            raise ValueError("custom ROCKY_MIDI_CMD needs {guitar_count} for a classifier override")
+        if "{guitar_count}" not in self.midi_cmd:
+            raise ValueError("custom ROCKY_MIDI_CMD needs {guitar_count} for the selected classifier")
         self.pdf_cmd = os.environ.get(
             "ROCKY_PDF_CMD",
             "/data/rocky-unified/.venv/bin/python /data/pipeline/publish_scores.py {run}")
@@ -116,8 +140,8 @@ class SubprocessRunner:
         cmd = template.format(audio=shlex.quote(str(audio)), run=shlex.quote(str(run)),
                               requested=shlex.quote(requested), original=shlex.quote(original),
                               personal="--personal" if personal else "",
-                              guitar_count=(f"--guitar-count-classifier {guitar_count_option()}"
-                                            if guitar_count_option() != "alpha_three_arm" else ""))
+                              guitar_count=(f"--guitar-count-classifier {guitar_count_for_run(run)}"
+                                            if "{guitar_count}" in template else ""))
         with log.open("a", encoding="utf-8") as out:
             with self.lock:
                 if job_id in self.cancelled:
@@ -248,7 +272,7 @@ class KubernetesRunner:
 
     def midi_pod(self, job_id: str, audio: Path, run: Path, requested: str, original: str = "unknown",
                  personal: bool = False):
-        classifier = guitar_count_option()
+        classifier = guitar_count_for_run(run)
         script = (
             "set -euo pipefail; "
             "export HF_HOME=/data/cache/hf TORCH_HOME=/data/cache/torch "
@@ -259,8 +283,7 @@ class KubernetesRunner:
             '--original "$ROCKY_ORIGINAL" --requested "$ROCKY_REQUESTED" ${ROCKY_PERSONAL:+--personal} '
             '--bsroformer-models-dir /data/bsrofo/models --bsroformer-lib-dir /data/bsrofo/pylib '
             '--resume --no-publish'
-            + (f' --guitar-count-classifier {classifier}'
-               if classifier != "alpha_three_arm" else ''))
+            + f' --guitar-count-classifier {classifier}')
         env = {"ROCKY_INPUT_AUDIO": str(audio), "ROCKY_OUTPUT_DIR": str(run),
                "ROCKY_ORIGINAL": original, "ROCKY_REQUESTED": requested,
                "ROCKY_PERSONAL": "1" if personal else "",

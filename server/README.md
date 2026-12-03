@@ -72,20 +72,20 @@ rated jobs for the submission rate because several members may rate one score.
 For the three-arm comparison, filter to the three alpha arm names and distinguish
 `applied_model = assigned_model` from `rule_fallback`. The assignment probabilities
 remain fixed at 1/3 during alpha; ratings do not change them automatically.
-After alpha testing, use the collected ratings and per-model job records to
-choose one of the three arms or roll back to the bundled four-score ExtraTrees
-model. Compare rating distribution and submission rate alongside completion,
-failure, and processing time. A single-arm choice needs a reviewed deployment
-change, while the ExtraTrees rollback already has an explicit classifier option.
-Do not tune this decision on independent evaluation material.
-The API starts new jobs with `alpha_three_arm` by default. Deploy the matching
-three-arm pipeline and its Python dependencies before deploying this server code;
-no separate activation setting is needed. For new jobs, set
-`ROCKY_GUITAR_COUNT_CLASSIFIER=extra_trees` or `rule` to roll back. The server
-passes an override explicitly to the GPU pipeline; the default relies on the
-pipeline's own `alpha_three_arm` default. Validate
-`ROCKY_GUITAR_COUNT_CLASSIFIER` at API startup. A custom `ROCKY_MIDI_CMD`
-must include `{guitar_count}` to support an explicit rollback override.
+Only one alpha rating was submitted, so it cannot rank the three arms. Per the
+predeclared sparse-feedback fallback, the API now selects the bundled four-score
+ExtraTrees model for new jobs. This choice uses development evidence and runtime
+cost; it is not a new independent accuracy claim. The server always passes the
+classifier explicitly to the GPU pipeline. For a run with an existing
+`manifest.json`, both Kubernetes and local runners pass its recorded
+`config.guitar_count_classifier`, including `alpha_three_arm` for an alpha
+resume or retry; the environment default applies only to new runs. Matching
+model files must remain available. An unfinished pre-alpha manifest uses the
+pipeline's historical `alpha_three_arm` restart path; a newer manifest missing
+its classifier is rejected. `ROCKY_GUITAR_COUNT_CLASSIFIER=rule` rolls
+back new jobs. Validate
+the selector at API startup. A custom `ROCKY_MIDI_CMD` must include
+`{guitar_count}` so it cannot silently use the wrong model.
 The assigned arm is written by the GPU
 pipeline into each job's manifest, then copied into `experiment_jobs`.
 
