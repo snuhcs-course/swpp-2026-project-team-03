@@ -12,6 +12,14 @@ class MeasureLayout(val boxes: List<MeasureBox>, val exact: Boolean) {
     /** [measure]번째(0부터) 마디. 범위를 넘으면 가장 가까운 마디. */
     fun box(measure: Int): MeasureBox? = boxes.getOrNull(measure.coerceIn(0, (count - 1).coerceAtLeast(0)))
 
+    /** 악보 이미지 좌표의 마디. 경계를 추정한 악보에서는 잘못된 시점으로 이동하지 않는다. */
+    fun measureAt(page: Int, x: Int, y: Int): Int? =
+        if (!exact) null else boxes.indexOfFirst {
+            // Match the 12-pixel vertical padding used by the score highlight.
+            it.page == page && x >= it.left && x < it.right &&
+                y >= it.top - 12 && y < it.bottom + 12
+        }.takeIf { it >= 0 }
+
     companion object {
         /**
          * @param pages 페이지마다 [ScoreLayout.systems]의 결과

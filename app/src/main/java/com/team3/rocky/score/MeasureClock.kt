@@ -1,6 +1,7 @@
 package com.team3.rocky.score
 
 import java.io.File
+import kotlin.math.ceil
 
 /**
  * 재생 시간 → 몇 번째 마디인지. 악보와 함께 받은 MIDI의 템포와 박자표로 계산한다.
@@ -9,6 +10,9 @@ import java.io.File
  */
 class MeasureClock(val startsMs: DoubleArray) {
     val count: Int get() = startsMs.size
+
+    /** 정수 밀리초로 이동할 때도 선택한 마디 안에 머물게 한다. */
+    fun seekPositionMs(measure: Int): Int? = startsMs.getOrNull(measure)?.let { ceil(it).toInt() }
 
     /** [ms]에 연주 중인 마디 (0부터). */
     fun measureAt(ms: Long): Int {

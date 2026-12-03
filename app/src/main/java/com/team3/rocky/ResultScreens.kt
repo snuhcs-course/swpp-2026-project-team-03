@@ -2,7 +2,6 @@ package com.team3.rocky
 
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.OutlinedTextField
-import kotlin.math.roundToInt
 import androidx.compose.ui.layout.layout
 import android.Manifest
 import android.media.MediaPlayer
@@ -22,6 +21,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardOptions
@@ -303,6 +303,20 @@ fun ResultScreen(
     val currentMeasure = clock?.measureAt((dragging?.toLong() ?: position.toLong()))
     // 재생을 시작한 뒤에만 지금 마디를 칠한다.
     val currentBox = currentMeasure?.let { measures?.box(it) }?.takeIf { duration > 0 }
+    fun seekMeasure(measure: Int) {
+        if (!audioOn || changingKey) return
+        val start = clock?.seekPositionMs(measure) ?: return
+        dragging = null
+        if (loadedBase != audioBase) {
+            val wasPlaying = playing
+            if (!load(audioBase, start)) { playing = false; return }
+            if (wasPlaying) player.start()
+        } else {
+            val target = start.coerceIn(0, duration)
+            player.seekTo(target)
+            position = target
+        }
+    }
     // 마디를 못 찾은 악보(MIDI가 없거나 줄을 못 읽음)는 재생 시간 비율로 쪽을 넘긴다. 마디를 찾았으면 ScoreSheet가 그 쪽·줄로 넘긴다.
     val followPage = pages?.size?.takeIf { measures == null && follow && playing && duration > 0 && it > 0 }
         ?.let { n -> (n * position.toFloat() / duration).toInt().coerceIn(0, n - 1) }
@@ -432,6 +446,11 @@ fun ResultScreen(
             bleed = bleed,
             box = currentBox,
             followBox = follow && playing,
+            tapLayout = measures?.takeIf {
+                it.exact && clock != null && audioOn && !changingKey &&
+                    local?.audio(serverPart(audioBase)) != null
+            },
+            onMeasureTap = ::seekMeasure,
             ratingPage = ratingPage,
             modifier = modifier,
         )
@@ -644,11 +663,14 @@ private fun ScoreSheet(
     /** 지금 연주 중인 마디 (악보 그림의 픽셀 좌표). 칠하고, [followBox]면 그 쪽·줄로 넘긴다. */
     box: MeasureBox?,
     followBox: Boolean,
+    tapLayout: MeasureLayout?,
+    onMeasureTap: (Int) -> Unit,
     /** 마지막 악보 쪽 다음 장(별점·의견). null이면 다 끝내서 보여주지 않는다. */
     ratingPage: (@Composable () -> Unit)?,
     modifier: Modifier,
 ) {
     val currentOnZoom by rememberUpdatedState(onZoom)
+    val currentOnMeasureTap by rememberUpdatedState(onMeasureTap)
     val density = LocalDensity.current
     val chrome = Color(0xD918181B)
     val scoreCount = pages?.size ?: 0
@@ -752,7 +774,15 @@ private fun ScoreSheet(
                     Image(
                         bitmap = bmp, contentDescription = tr("악보", "Score"),
                         contentScale = ContentScale.FillWidth,
-                        modifier = Modifier.width(widthOf(bmp)).drawWithContent {
+                        modifier = Modifier.width(widthOf(bmp))
+                            .then(if (tapLayout != null) Modifier.pointerInput(tapLayout, i, bmp) {
+                                detectTapGestures { point ->
+                                    val scale = size.width.toFloat() / bmp.width
+                                    tapLayout.measureAt(i, (point.x / scale).toInt(), (point.y / scale).toInt())
+                                        ?.let(currentOnMeasureTap)
+                                }
+                            } else Modifier)
+                            .drawWithContent {
                             drawContent()
                             // 연주 중인 마디에 색을 칠하고 아래에 선을 긋는다.
                             if (mine != null) {

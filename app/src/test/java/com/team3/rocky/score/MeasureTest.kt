@@ -80,6 +80,14 @@ class MeasureTest {
         assertNull(MeasureClock.fromFile(File("no-such.mid")))
     }
 
+    @Test fun fractionalMeasureStartSeeksInsideTheTappedMeasure() {
+        val clock = MeasureClock(doubleArrayOf(0.0, 6857.14))
+        assertEquals(0, clock.measureAt(6857))
+        assertEquals(6858, clock.seekPositionMs(1))
+        assertEquals(1, clock.measureAt(clock.seekPositionMs(1)!!.toLong()))
+        assertNull(clock.seekPositionMs(2))
+    }
+
     // ----- 둘을 맞추기 -----
 
     private fun sys(top: Int, vararg bars: Int) = StaffSystem(top, top + 50, 100, 1000, bars.toList())
@@ -91,6 +99,12 @@ class MeasureTest {
         assertEquals(MeasureBox(0, 0, 50, 400, 700), layout.box(1))
         assertEquals(1, layout.box(3)!!.page)
         assertEquals(layout.box(3), layout.box(99))  // past the end: last measure
+        assertEquals(1, layout.measureAt(0, 400, 25))
+        assertEquals(2, layout.measureAt(0, 700, 25))
+        assertEquals(3, layout.measureAt(1, 500, 25))
+        assertNull(layout.measureAt(0, 1000, 25))
+        assertEquals(1, layout.measureAt(0, 500, 50))  // highlight padding is tappable
+        assertNull(layout.measureAt(0, 500, 62))
     }
 
     @Test fun wrongBarCountFallsBackToEvenSplit() {
@@ -100,6 +114,7 @@ class MeasureTest {
         assertEquals(8, layout.count)
         assertEquals(4, layout.boxes.count { it.top == 0 })
         assertEquals(MeasureBox(0, 100, 150, 100, 1000), layout.box(5))  // the whole second system
+        assertNull(layout.measureAt(0, 500, 25))
     }
 
     @Test fun fewMissedBarsAreStretchedToMidiCount() {
