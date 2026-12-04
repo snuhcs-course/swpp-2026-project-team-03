@@ -31,6 +31,7 @@ class MainActivity : ComponentActivity() {
         AppSettings.load(this)
         AppEvents.start(this)
         CrashReports.start()
+        CrashReports.consent(FirstRun.termsAgreed(this))
         // 인터넷이 끊기면 만들고 있는 곡을 바로 취소한다 (2차 UAT).
         ScoreJobs.watchNetwork(this)
         ScoreJobs.keepPruning()

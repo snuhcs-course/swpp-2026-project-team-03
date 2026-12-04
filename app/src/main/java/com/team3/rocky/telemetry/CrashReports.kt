@@ -22,6 +22,19 @@ object CrashReports {
         AppEvents.screenListener = { name -> runCatching { c.setCustomKey(SCREEN_KEY, name) } }
     }
 
+    /**
+     * Collection is off in the manifest and turned on only once the terms are accepted (terms §6 and the
+     * privacy notice name Google / Firebase Crashlytics). [justAgreed]: the user agreed just now, so a
+     * crash recorded before (e.g. on the terms screen) is deleted instead of being sent.
+     */
+    fun consent(agreed: Boolean, justAgreed: Boolean = false) {
+        val c = crashlytics ?: return
+        runCatching {
+            if (justAgreed) c.deleteUnsentReports()
+            c.setCrashlyticsCollectionEnabled(agreed)
+        }
+    }
+
     /** Whether reports can be sent from this build (google-services.json was present). */
     val enabled: Boolean get() = crashlytics != null
 

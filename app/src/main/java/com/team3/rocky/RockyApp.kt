@@ -161,7 +161,11 @@ fun RockyApp() {
     var termsOk by remember { mutableStateOf(FirstRun.termsAgreed(ctx)) }
     if (!termsOk) {
         LaunchedEffect(Unit) { AppEvents.screen("terms") }
-        TermsScreen(onAgree = { FirstRun.agreeTerms(ctx); termsOk = true })
+        TermsScreen(onAgree = {
+            FirstRun.agreeTerms(ctx)
+            com.team3.rocky.telemetry.CrashReports.consent(agreed = true, justAgreed = true)
+            termsOk = true
+        })
         return
     }
     var guide by remember { mutableStateOf(!FirstRun.guideOff(ctx) && !FirstRun.guideShownThisRun) }

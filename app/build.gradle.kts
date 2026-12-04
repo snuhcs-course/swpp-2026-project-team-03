@@ -21,6 +21,13 @@ plugins {
 if (file("google-services.json").isFile) {
     apply(plugin = "com.google.gms.google-services")
     apply(plugin = "com.google.firebase.crashlytics")
+} else if (gradle.startParameter.taskNames.any {
+        it.substringAfterLast(':').let { t -> t.startsWith("assemble") || t.startsWith("bundle") } &&
+            it.contains("Release", ignoreCase = true)
+    }) {
+    // A release (OneStore) built without the file would ship with crash reports silently off (#89 review).
+    // Checked here at configuration, so debug builds and CI (debug tasks only) are not affected.
+    throw GradleException("app/google-services.json is required for release builds (Crashlytics, beta plan I7)")
 }
 
 android {
