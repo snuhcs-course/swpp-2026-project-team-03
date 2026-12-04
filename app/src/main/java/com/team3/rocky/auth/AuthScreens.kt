@@ -1,6 +1,7 @@
 // AI-generated with Claude Code, 2026-10-15 (2026-11-03 수정: 실시간 입력 확인, 이메일 인증, 프로필 사진, 내 정보 수정)
 package com.team3.rocky.auth
 
+import com.team3.rocky.telemetry.AppEvents
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -101,8 +102,8 @@ fun LoginScreen(auth: AuthRepository, onLoggedIn: (User) -> Unit, onSignUp: () -
         scope.launch {
             when (val r = auth.login(email, password, force)) {
                 is AuthResult.Success -> onLoggedIn(r.user)
-                is AuthResult.Failure -> error = r.message
-                is AuthResult.Invalid -> error = r.errors.values.first()
+                is AuthResult.Failure -> { AppEvents.error("login_failed"); error = r.message }
+                is AuthResult.Invalid -> { AppEvents.error("login_invalid"); error = r.errors.values.first() }
                 is AuthResult.LoggedInElsewhere -> elsewhere = r.message
             }
             busy = false
@@ -310,7 +311,7 @@ fun SignUpScreen(auth: AuthRepository, onBack: () -> Unit, onSignedUp: (User) ->
                         if (codeSentTo == null) { codeMsg = r.errors[SignUpValidator.Field.CODE]; serverErrors = serverErrors - SignUpValidator.Field.CODE }
                     }
                 }
-                is AuthResult.Failure -> failure = r.message
+                is AuthResult.Failure -> { AppEvents.error("signup_failed"); failure = r.message }
                 is AuthResult.LoggedInElsewhere -> failure = r.message  // 가입은 새 계정이라 오지 않는다
             }
             busy = false
