@@ -123,7 +123,6 @@ AI 파이프라인 코드는 앱과 git 기록이 이어져 있지 않아 이 �
 
 ## 3. Demo video
 
-- Iteration 5 working demo: [TODO: 영상 링크]
 - [Iteration 4 working demo](https://drive.google.com/file/d/1NBejZUPGWrlBinjzxhctGnso7HdQOWc5/view?resourcekey)
 - [Iteration 3 working demo](https://drive.google.com/file/d/1mpPb0rXEK5a93LJj82WM1YPhiAR9aUGR/view?usp=sharing)
 - [Iteration 2 working demo](https://drive.google.com/file/d/1wVii7g0WqUVoUHAEtb1jWcls4gWSXsjV/view?usp=sharing)
