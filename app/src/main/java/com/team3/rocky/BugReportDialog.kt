@@ -1,6 +1,5 @@
 package com.team3.rocky
 
-import com.team3.rocky.telemetry.AppEvents
 import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.layout.Column
@@ -111,11 +110,9 @@ fun BugReportDialog(screen: String, jobId: String?, onDismiss: () -> Unit) {
                         }
                         sending = false
                         if (ok) {
-                            AppEvents.log("bug_report_sent", jobId)
                             Toast.makeText(ctx, tr("보냈어요. 알려 줘서 고마워요!", "Sent. Thanks for letting us know!"), Toast.LENGTH_SHORT).show()
                             onDismiss()
                         } else {
-                            AppEvents.error("bug_report_failed", jobId)
                             Toast.makeText(ctx, tr("보내지 못했어요. 인터넷 연결을 확인하고 다시 보내 주세요.", "Couldn't send. Check your connection and try again."), Toast.LENGTH_LONG).show()
                         }
                     }

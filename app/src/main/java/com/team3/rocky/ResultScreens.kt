@@ -116,7 +116,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.team3.rocky.server.LocalScore
-import com.team3.rocky.telemetry.AppEvents
 import com.team3.rocky.server.ScoreStore
 import com.team3.rocky.server.RockyApi
 import com.team3.rocky.score.MeasureBox
@@ -196,7 +195,6 @@ fun ResultScreen(
         // 서버 결과는 악보로 합성한 MP3(없으면 MIDI)를 들려준다.
         val path = local?.audio(serverPart(base))?.absolutePath
         if (path == null) {
-            AppEvents.error("no_audio_for_part", work.jobId)
             Toast.makeText(ctx, tr("이 파트는 소리가 없어요", "No audio for this part"), Toast.LENGTH_SHORT).show()
             return false
         }
@@ -211,7 +209,6 @@ fun ResultScreen(
             loadedBase = base
             true
         } catch (e: Exception) {
-            AppEvents.error("playback_failed", work.jobId)
             Toast.makeText(ctx, tr("재생할 수 없어요", "Can't play this"), Toast.LENGTH_SHORT).show()
             loadedBase = null
             false
@@ -225,13 +222,11 @@ fun ResultScreen(
         if (changingKey) return
         if (loadedBase != audioBase && !load(audioBase, position)) return
         player.start(); playing = true
-        AppEvents.log("playback_started", work.jobId, mapOf("part" to (selectedPart ?: "band")))
     }
 
     fun selectPart(part: String?) {
         if (part == selectedPart) return
         selectedPart = part
-        AppEvents.log("part_switched", work.jobId, mapOf("part" to (part ?: "band")))
         // 듣던 위치에서 새 파트로 이어서 재생한다.
         val wasPlaying = playing
         val newBase = baseOf(part)
@@ -251,16 +246,6 @@ fun ResultScreen(
     // ----- 악보 -----
     val scoreBase = baseOf(selectedPart)
     var pages by remember { mutableStateOf<List<ImageBitmap>?>(null) }
-    // result_opened: once per opening, when the first page is drawn, with the time since the tap.
-    val openedAt = remember { AppEvents.resultTappedAt.takeIf { it > 0 } ?: System.currentTimeMillis() }
-    var openedLogged by remember { mutableStateOf(false) }
-    LaunchedEffect(pages) {
-        if (!openedLogged && !pages.isNullOrEmpty()) {
-            openedLogged = true
-            AppEvents.resultTappedAt = 0L
-            AppEvents.log("result_opened", work.jobId, mapOf("first_page_ms" to System.currentTimeMillis() - openedAt))
-        }
-    }
     // 마디 위치: 악보 그림에서 찾은 줄·마디선과, MIDI로 계산한 마디 시작 시간
     var measures by remember { mutableStateOf<MeasureLayout?>(null) }
     var clock by remember { mutableStateOf<MeasureClock?>(null) }
@@ -340,8 +325,6 @@ fun ResultScreen(
     fun changeKey(next: Int) {
         if (changingKey || local == null) return
         changingKey = true
-        val asked = System.currentTimeMillis()
-        AppEvents.log("key_change_requested", work.jobId, mapOf("semitones" to next))
         scope.launch {
             try {
                 val updated = withContext(Dispatchers.IO) {
@@ -356,11 +339,7 @@ fun ResultScreen(
                 local = updated
                 targetKey = updated.semitones
                 keyDialog = false
-                AppEvents.log("key_change_ready", work.jobId,
-                    mapOf("semitones" to next, "wait_ms" to System.currentTimeMillis() - asked))
             } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                AppEvents.error("key_change_failed", work.jobId)
                 Toast.makeText(
                     ctx, tr("키를 바꾸지 못했어요. 인터넷을 확인하고 다시 해 주세요.", "Couldn't change the key. Check the internet and try again."),
                     Toast.LENGTH_LONG,
@@ -449,10 +428,7 @@ fun ResultScreen(
     val ratingPage: (@Composable () -> Unit)? = if (finished) null else {
         {
             if (!submitted) RatingCard(stars, onRate = { stars = it }, onSubmit = {
-                if (stars > 0) {
-                    RatingStore.rate(ctx, work, stars); submitted = true
-                    AppEvents.log("rating_sent", work.jobId, mapOf("stars" to stars))
-                }
+                if (stars > 0) { RatingStore.rate(ctx, work, stars); submitted = true }
             }, modifier = Modifier.fillMaxWidth())
             else CommentCard(comment, onChange = { comment = it.take(1000) }, onSubmit = {
                 RatingStore.comment(ctx, work, comment); finished = true
@@ -476,7 +452,6 @@ fun ResultScreen(
             },
             onMeasureTap = ::seekMeasure,
             ratingPage = ratingPage,
-            onPageTurned = { AppEvents.log("page_turned", work.jobId, mapOf("part" to (selectedPart ?: "band"))) },
             modifier = modifier,
         )
     }
@@ -692,13 +667,10 @@ private fun ScoreSheet(
     onMeasureTap: (Int) -> Unit,
     /** 마지막 악보 쪽 다음 장(별점·의견). null이면 다 끝내서 보여주지 않는다. */
     ratingPage: (@Composable () -> Unit)?,
-    /** The user turned a page (swipe or page-number jump; not the automatic following during playback). */
-    onPageTurned: () -> Unit,
     modifier: Modifier,
 ) {
     val currentOnZoom by rememberUpdatedState(onZoom)
     val currentOnMeasureTap by rememberUpdatedState(onMeasureTap)
-    val currentOnPageTurned by rememberUpdatedState(onPageTurned)
     val density = LocalDensity.current
     val chrome = Color(0xD918181B)
     val scoreCount = pages?.size ?: 0
@@ -711,21 +683,6 @@ private fun ScoreSheet(
     val scrolls = remember(pages) { List(scoreCount) { ScrollState(0) } }
     // 파트를 바꾸면 첫 쪽부터
     LaunchedEffect(pages) { if (scoreCount > 0) pager.scrollToPage(0) }
-    // page_turned only for the user's own swipes: a drag that ends on another page
-    LaunchedEffect(pager) {
-        var dragged = false
-        launch {
-            pager.interactionSource.interactions.collect {
-                if (it is androidx.compose.foundation.interaction.DragInteraction.Start) dragged = true
-            }
-        }
-        var last = pager.settledPage
-        androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { page ->
-            if (page != last && dragged) currentOnPageTurned()
-            dragged = false
-            last = page
-        }
-    }
     BoxWithConstraints(
         modifier
             .clip(if (bleed) RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp) else RoundedCornerShape(16.dp))
@@ -916,7 +873,7 @@ private fun ScoreSheet(
             if (askPage) PageJumpDialog(
                 count = n, current = cur.coerceAtMost(n - 1) + 1,
                 onDismiss = { askPage = false },
-                onGo = { page -> askPage = false; currentOnPageTurned(); scope.launch { pager.scrollToPage(page - 1) } },
+                onGo = { page -> askPage = false; scope.launch { pager.scrollToPage(page - 1) } },
             )
         }
         // 칩 표시(⚠️·✨)의 뜻. 악보 위에 3초 떠 있다가 사라진다 (눌러도 닫힘).
