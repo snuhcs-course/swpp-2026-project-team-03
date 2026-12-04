@@ -1,5 +1,6 @@
 package com.team3.rocky.progress
 
+import com.team3.rocky.UploadHistory
 import com.team3.rocky.WorkStore
 import android.content.Context
 import android.net.Uri
@@ -25,6 +26,7 @@ import com.team3.rocky.server.ScoreStore
 import com.team3.rocky.server.ServerCleanup
 import com.team3.rocky.server.ServerProgress
 import com.team3.rocky.server.ServerSettings
+import com.team3.rocky.telemetry.AppEvents
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -169,6 +171,7 @@ object ScoreJobs {
      */
     fun retry(ctx: Context, job: ScoreJob, now: Long = System.currentTimeMillis()) {
         if (!job.retryable || now < job.retryAt) return
+        AppEvents.log("retry_tapped", job.serverId)
         job.runner?.cancel()
         val onServer = job.serverFailed && job.serverId != null
         job.error = null
@@ -306,17 +309,27 @@ object ScoreJobs {
         if (job.serverId == null) {
             if (!ServerSettings.isConfigured(app)) throw IOException("no server address")
             job.phase = tr("곡을 보내는 중", "Sending your song")
-            job.serverId = withContext(Dispatchers.IO) {
-                val input = app.contentResolver.openInputStream(audio.uri)
-                    ?: throw FileGoneException()
-                input.use {
-                    // lineup·original은 앱 이름 그대로(guitar2 = 기타 2대) 보내고,
-                    // 서버가 unified.py 형식(keyboard,bass,guitar1|guitar2,drums / unknown)으로 바꾼다.
-                    server.upload(it, audio.fileName, job.title, requestedParts(job.lineup),
-                        original = job.original, lineup = job.lineup,
-                        mode = if (job.personal) "personal" else "band").also { id -> job.serverId = id }
+            val uploadStart = System.currentTimeMillis()
+            val size = withContext(Dispatchers.IO) { UploadHistory.size(app, audio) }
+            job.serverId = try {
+                withContext(Dispatchers.IO) {
+                    val input = app.contentResolver.openInputStream(audio.uri)
+                        ?: throw FileGoneException()
+                    input.use {
+                        // lineup·original은 앱 이름 그대로(guitar2 = 기타 2대) 보내고,
+                        // 서버가 unified.py 형식(keyboard,bass,guitar1|guitar2,drums / unknown)으로 바꾼다.
+                        server.upload(it, audio.fileName, job.title, requestedParts(job.lineup),
+                            original = job.original, lineup = job.lineup,
+                            mode = if (job.personal) "personal" else "band").also { id -> job.serverId = id }
+                    }
                 }
+            } catch (e: Exception) {
+                if (e !is CancellationException) AppEvents.log("upload_failed", props = mapOf(
+                    "duration_ms" to System.currentTimeMillis() - uploadStart, "size" to size,
+                    "error" to ((e as? ApiException)?.code?.let { "http_$it" } ?: e.javaClass.simpleName)))
+                throw e
             }
+            AppEvents.log("upload_done", job.serverId, mapOf("duration_ms" to System.currentTimeMillis() - uploadStart, "size" to size))
         }
         // An upload already in progress may finish after the user pressed cancel.
         // Keep its runner here until cancel() has sent the new server ID upstream.
@@ -336,8 +349,13 @@ object ScoreJobs {
                 else -> noteText(st.note)
             }
         })
+        var shownStage: Stage? = null
         tracker.track(id).collect { p ->
             if (job.queued) return@collect
+            if (p.stage != shownStage) {
+                shownStage = p.stage
+                AppEvents.log("progress_shown", id, mapOf("stage" to p.stage, "percentage" to (job.shown * 100).toInt()))
+            }
             // 마지막 '완료'는 결과 파일을 다 받은 뒤에 보낸다.
             job.progress = if (p.done) p.copy(done = false, etaSec = 0) else p
         }
@@ -389,6 +407,7 @@ object ScoreJobs {
             return
         }
         if (job.cancelling) return
+        AppEvents.log("job_cancelled", job.serverId)
         job.cancelling = true
         job.cancelRequested = true
         job.cancelError = null
