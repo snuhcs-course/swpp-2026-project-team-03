@@ -21,3 +21,6 @@ local.properties
 # Python bytecode (caused checkout conflicts)
 __pycache__/
 *.pyc
+
+# Firebase project config (Crashlytics, beta plan I7): each member puts their copy in app/, never in the repo
+google-services.json

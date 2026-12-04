@@ -739,6 +739,17 @@ fun AccountScreen(
             TextButton(onClick = { reporting = true }, modifier = Modifier.testTag("report_problem")) {
                 Text(tr("문제 신고하기", "Report a problem"))
             }
+            // Debug builds only: a crash on purpose, to check Crashlytics with the screen name (beta plan I7).
+            if (com.team3.rocky.BuildConfig.DEBUG) {
+                TextButton(onClick = { com.team3.rocky.telemetry.CrashReports.testCrash() }, modifier = Modifier.testTag("test_crash")) {
+                    val on = com.team3.rocky.telemetry.CrashReports.enabled
+                    Text(
+                        tr("테스트 크래시 보내기 (디버그, 크래시 보고 ${if (on) "켜짐" else "꺼짐: google-services.json 없음"})",
+                            "Send a test crash (debug, crash reports ${if (on) "on" else "off: no google-services.json"})"),
+                        color = cs.onSurfaceVariant, fontSize = 13.sp,
+                    )
+                }
+            }
             TextButton(onClick = { confirm = true }, modifier = Modifier.testTag("logout")) {
                 Text(tr("로그아웃", "Log out"), color = cs.error)
             }
