@@ -8,7 +8,9 @@ import com.team3.rocky.server.ServerSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
@@ -113,9 +115,10 @@ object AppEvents {
 
     /**
      * Before logging out: sends what is waiting, so the events are stored under the account
-     * they happened in before the server revokes its login. Gives up after [timeoutMs], except that
-     * a request already on the wire finishes first (its own 10 s / 20 s timeouts). Blocking, so call
-     * it off the main thread (AuthRepository.logout runs it on its own thread).
+     * they happened in before the server revokes its login. After [timeoutMs] no new batch is sent;
+     * a request already on the wire still finishes first (its own 10 s connect / 20 s read timeouts,
+     * as the HTTP call cannot be interrupted). Blocking, so call it off the main thread
+     * (AuthRepository.logout runs it on its own thread).
      */
     fun flushBeforeLogout(timeoutMs: Long = 3_000) {
         if (app == null) return
@@ -164,6 +167,8 @@ object AppEvents {
             if (base.isBlank()) return
             val key = ServerSettings.key(context)
             for (batch in queue.batches()) {
+                // checked before each batch: the logout deadline (flushBeforeLogout) stops the loop here
+                currentCoroutineContext().ensureActive()
                 val outcome = outcomeOf(post(base, key, batch))
                 if (outcome == SendOutcome.KEEP) break  // offline or server trouble: keep the rest in order
                 queue.remove(batch.events)
