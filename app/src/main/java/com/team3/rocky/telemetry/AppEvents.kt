@@ -10,7 +10,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -36,6 +39,7 @@ object AppEvents {
     private var app: Context? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val sending = Mutex()
+    private val saving = Mutex()
     @Volatile private var started = false
 
     /** Called once from MainActivity: loads events left from the last run and starts the timer. */
@@ -43,11 +47,13 @@ object AppEvents {
         if (started) return
         started = true
         val context = ctx.applicationContext
-        app = context
         val file = EventFile(File(context.filesDir, "app_events.jsonl"))
+        // Read before anything can be logged and saved: a save racing this read would overwrite
+        // the events left from the last run. The file is small (at most CAPACITY short lines).
+        queue.addAll(file.read())
         store = file
+        app = context
         scope.launch {
-            queue.addAll(file.read())
             while (true) {
                 delay(EVERY_MS)
                 if (visible) flush()
@@ -81,6 +87,41 @@ object AppEvents {
         }
     }
 
+    /**
+     * The app itself is about to open another app's screen (file or photo picker). That stops
+     * MainActivity although the user has not left, so the next stop and start are not recorded as
+     * leaving (job_left) and coming back (app_open).
+     */
+    fun pickerOpened() { picking = true }
+    @Volatile private var picking = false
+
+    /** MainActivity.onStart. */
+    fun appShown() {
+        visible = true
+        if (picking) { picking = false; return }
+        log("app_open")
+    }
+
+    /** MainActivity.onStop; [running] are the server job numbers of songs still being made. */
+    fun appHidden(running: List<String?>) {
+        visible = false
+        if (picking) return
+        // the user leaves while songs are being made (Beta Testing Plan Q2: do they think it is stuck?)
+        running.forEach { log("job_left", it) }
+        flushSoon()
+    }
+
+    /**
+     * Before logging out: sends what is waiting, so the events are stored under the account
+     * they happened in before the server revokes its login. Gives up after [timeoutMs], except that
+     * a request already on the wire finishes first (its own 10 s / 20 s timeouts). Blocking, so call
+     * it off the main thread (AuthRepository.logout runs it on its own thread).
+     */
+    fun flushBeforeLogout(timeoutMs: Long = 3_000) {
+        if (app == null) return
+        runBlocking { withTimeoutOrNull(timeoutMs) { flush(wait = true) } }
+    }
+
     /** The screen on top now (fixed English names, see RockyApp.screenName). Also used for crash reports. */
     @Volatile var screen: String = "start"
         private set
@@ -110,11 +151,14 @@ object AppEvents {
         scope.launch { flush() }
     }
 
-    private fun save() { store?.write(queue.snapshot()) }
+    // One writer at a time: concurrent writes to the same .tmp file could interleave. The snapshot is
+    // taken inside the lock, so the last write always has the latest queue.
+    private suspend fun save() = saving.withLock { store?.write(queue.snapshot()) }
 
-    private suspend fun flush() {
+    /** Sends the waiting batches. [wait]: wait for a send already running instead of leaving it to the next tick. */
+    private suspend fun flush(wait: Boolean = false) {
         val context = app ?: return
-        if (!sending.tryLock()) return   // one send at a time; the next timer tick takes the rest
+        if (wait) sending.lock() else if (!sending.tryLock()) return   // one send at a time
         try {
             val base = ServerSettings.url(context).trim().trimEnd('/')
             if (base.isBlank()) return

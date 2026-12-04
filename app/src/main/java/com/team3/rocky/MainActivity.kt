@@ -16,15 +16,11 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         ScoreJobs.appVisible = true
-        AppEvents.visible = true
-        AppEvents.log("app_open")
+        AppEvents.appShown()
     }
     override fun onStop() {
         ScoreJobs.appVisible = false
-        AppEvents.visible = false
-        // the user leaves while songs are being made (Beta Testing Plan Q2: do they think it is stuck?)
-        ScoreJobs.jobs.filter { !it.done && !it.failed }.forEach { AppEvents.log("job_left", it.serverId) }
-        AppEvents.flushSoon()
+        AppEvents.appHidden(ScoreJobs.jobs.filter { !it.done && !it.failed }.map { it.serverId })
         super.onStop()
     }
 

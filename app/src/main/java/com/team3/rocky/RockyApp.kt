@@ -374,7 +374,8 @@ fun RockyApp() {
                         photoVersion++
                         appScope.launch { bands.updateNickname(updated) }
                     },
-                    onLogout = { AppEvents.flushSoon(); auth.logout(); ScoreJobs.clear(ctx); user = null; restart(Screen.Login) },
+                    // 남은 앱 이벤트를 이 계정으로 보낸 뒤에 서버 로그인을 끊는다 (logout의 백그라운드 스레드에서, 최대 3초).
+                    onLogout = { auth.logout(beforeRevoke = { AppEvents.flushBeforeLogout() }); ScoreJobs.clear(ctx); user = null; restart(Screen.Login) },
                     // 탈퇴는 AuthRepository.deleteAccount가 세션까지 지운 뒤에 온다.
                     onDeleted = { ScoreJobs.clear(ctx); user = null; restart(Screen.Login) },
                 )
@@ -1349,7 +1350,7 @@ fun UploadScreen(onBack: () -> Unit, onStart: (title: String, audio: AudioFile) 
                 )
             },
             confirmButton = {
-                TextButton(onClick = { problem = null; launcher.launch(PICK_TYPES) }) { Text(tr("다른 곡 고르기", "Pick another song")) }
+                TextButton(onClick = { problem = null; AppEvents.pickerOpened(); launcher.launch(PICK_TYPES) }) { Text(tr("다른 곡 고르기", "Pick another song")) }
             },
             dismissButton = { TextButton(onClick = { problem = null }) { Text(tr("닫기", "Close")) } },
         )
@@ -1381,7 +1382,7 @@ fun UploadScreen(onBack: () -> Unit, onStart: (title: String, audio: AudioFile) 
                 Modifier.fillMaxWidth().height(170.dp)
                     .card(shape, cs)
                     .border(BorderStroke(2.dp, if (picked == null) cs.surfaceVariant else cs.primary), shape)
-                    .clickable { launcher.launch(PICK_TYPES) }
+                    .clickable { AppEvents.pickerOpened(); launcher.launch(PICK_TYPES) }
                     .padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,

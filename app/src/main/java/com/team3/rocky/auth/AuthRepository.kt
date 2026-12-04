@@ -143,10 +143,11 @@ class AuthRepository(
             }
         }
 
-    fun logout() {
+    /** [beforeRevoke] runs on the background thread before the server revokes the login (e.g. sending app events). */
+    fun logout(beforeRevoke: () -> Unit = {}) {
         val s = session()
         prefs.edit().remove(KEY_USER_ID).remove(KEY_TOKEN).remove(KEY_USER).apply()
-        if (s != null && s.token.isNotEmpty()) Thread { accounts.logout(s) }.start()
+        if (s != null && s.token.isNotEmpty()) Thread { runCatching(beforeRevoke); accounts.logout(s) }.start()
     }
 
     /**
