@@ -1,6 +1,7 @@
 // AI-generated with Claude Code, 2026-10-15 (2026-11-03 수정: 실시간 입력 확인, 이메일 인증, 프로필 사진, 내 정보 수정)
 package com.team3.rocky.auth
 
+import com.team3.rocky.telemetry.AppEvents
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -101,8 +102,8 @@ fun LoginScreen(auth: AuthRepository, onLoggedIn: (User) -> Unit, onSignUp: () -
         scope.launch {
             when (val r = auth.login(email, password, force)) {
                 is AuthResult.Success -> onLoggedIn(r.user)
-                is AuthResult.Failure -> error = r.message
-                is AuthResult.Invalid -> error = r.errors.values.first()
+                is AuthResult.Failure -> { AppEvents.error("login_failed"); error = r.message }
+                is AuthResult.Invalid -> { AppEvents.error("login_invalid"); error = r.errors.values.first() }
                 is AuthResult.LoggedInElsewhere -> elsewhere = r.message
             }
             busy = false
@@ -310,7 +311,7 @@ fun SignUpScreen(auth: AuthRepository, onBack: () -> Unit, onSignedUp: (User) ->
                         if (codeSentTo == null) { codeMsg = r.errors[SignUpValidator.Field.CODE]; serverErrors = serverErrors - SignUpValidator.Field.CODE }
                     }
                 }
-                is AuthResult.Failure -> failure = r.message
+                is AuthResult.Failure -> { AppEvents.error("signup_failed"); failure = r.message }
                 is AuthResult.LoggedInElsewhere -> failure = r.message  // 가입은 새 계정이라 오지 않는다
             }
             busy = false
@@ -399,14 +400,14 @@ fun SignUpScreen(auth: AuthRepository, onBack: () -> Unit, onSignedUp: (User) ->
             SectionLabel(tr("프로필", "Profile"))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Avatar(photo, form.nickname, 64.dp, Modifier.clickable {
-                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    com.team3.rocky.telemetry.AppEvents.pickerOpened(); picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 })
                 Spacer(Modifier.width(14.dp))
                 Column {
                     Text(tr("프로필 사진 (선택)", "Profile photo (optional)"), fontWeight = FontWeight.Bold)
                     Row {
                         TextButton(onClick = {
-                            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            com.team3.rocky.telemetry.AppEvents.pickerOpened(); picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         }) { Text(if (photo == null) tr("사진 고르기", "Choose photo") else tr("다른 사진", "Change photo")) }
                         if (photo != null) TextButton(onClick = { photo = null; photoUri = null }) {
                             Text(tr("빼기", "Remove"), color = cs.onSurfaceVariant)
@@ -672,7 +673,7 @@ fun AccountScreen(
         Column(Modifier.weight(1f).imePadding().verticalScroll(rememberScrollState())) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Avatar(photo, nickname, 72.dp, Modifier.clickable {
-                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    com.team3.rocky.telemetry.AppEvents.pickerOpened(); picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 })
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
@@ -680,7 +681,7 @@ fun AccountScreen(
                     Text(user.email, color = cs.onSurfaceVariant, fontSize = 14.sp)
                     Row {
                         TextButton(onClick = {
-                            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            com.team3.rocky.telemetry.AppEvents.pickerOpened(); picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         }) { Text(tr("사진 바꾸기", "Change photo"), fontSize = 13.sp) }
                         if (photo != null) TextButton(onClick = { newPhoto = null; newPreview = null; removePhoto = true }) {
                             Text(tr("사진 삭제", "Remove photo"), fontSize = 13.sp, color = cs.onSurfaceVariant)
