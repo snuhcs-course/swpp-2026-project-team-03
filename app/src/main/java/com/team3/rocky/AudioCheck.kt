@@ -16,8 +16,7 @@ object AudioCheck {
     const val MIN_SECONDS = 30
 
     sealed class Result {
-        /** A real audio file; [seconds] is its length, or -1 if the phone could not tell. */
-        data class Ok(val seconds: Int) : Result()
+        object Ok : Result()
         object Broken : Result()
         data class TooShort(val seconds: Int) : Result()
     }
@@ -37,7 +36,7 @@ object AudioCheck {
             val us = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else -1L
             val ms = if (us > 0) us / 1000 else durationMs(ctx, uri)
             if (ms in 0..(MIN_SECONDS * 1000L)) return Result.TooShort((ms / 1000).toInt())
-            return Result.Ok(if (ms >= 0) (ms / 1000).toInt() else -1)
+            return Result.Ok
         } catch (e: Exception) {
             return Result.Broken
         } finally {

@@ -38,7 +38,7 @@ class AudioCheckTest {
         Uri.fromFile(File(ctx.cacheDir, name).apply { writeBytes(bytes) })
 
     @Test fun longEnoughSongIsOk() {
-        assertEquals(AudioCheck.Result.Ok(35), AudioCheck.check(ctx, wav("long.wav", 35)))
+        assertEquals(AudioCheck.Result.Ok, AudioCheck.check(ctx, wav("long.wav", 35)))
     }
 
     @Test fun shortSongReportsItsLength() {

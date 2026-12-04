@@ -1,7 +1,6 @@
 // AI-generated with Claude Code, 2026-10-31
 package com.team3.rocky.band
 
-import com.team3.rocky.telemetry.AppEvents
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import com.team3.rocky.Avatar
@@ -151,14 +150,8 @@ fun BandJoinScreen(user: User, repo: BandRepository, onBack: () -> Unit, onDone:
         scope.launch {
             val r = if (joinMode) repo.join(user, code, instrument) else repo.create(user, name, instrument)
             when (r) {
-                is BandResult.Success -> {
-                    AppEvents.log(if (joinMode) "band_joined" else "band_created")
-                    onDone(r.band.id)
-                }
-                is BandResult.Failure -> {
-                    AppEvents.error(if (joinMode) "band_join_failed" else "band_create_failed")
-                    error = r.message
-                }
+                is BandResult.Success -> onDone(r.band.id)
+                is BandResult.Failure -> error = r.message
             }
             busy = false
         }
@@ -500,7 +493,6 @@ fun ShareToBandScreen(
                             .clickable {
                                 scope.launch {
                                     val added = works.count { repo.share(user, s.band.id, it) }
-                                    if (added > 0) AppEvents.log("band_shared", props = mapOf("songs" to added))
                                     Toast.makeText(
                                         ctx,
                                         when {
@@ -555,7 +547,6 @@ fun PickScoreScreen(user: User, repo: BandRepository, bandId: Long, onBack: () -
                         .clickable {
                             scope.launch {
                                 val added = repo.share(user, bandId, w)
-                                if (added) AppEvents.log("band_shared", props = mapOf("songs" to 1))
                                 Toast.makeText(
                                     ctx, if (added) tr("밴드에 공유했어요", "Shared with the band") else tr("이미 공유된 악보예요", "Already shared"), Toast.LENGTH_SHORT,
                                 ).show()

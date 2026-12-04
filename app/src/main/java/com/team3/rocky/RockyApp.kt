@@ -124,7 +124,6 @@ import com.team3.rocky.server.ScoreStore
 import com.team3.rocky.band.SharedScore
 import com.team3.rocky.server.ServerSettings
 import com.team3.rocky.server.Backend
-import com.team3.rocky.telemetry.AppEvents
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.delay
@@ -160,15 +159,11 @@ fun RockyApp() {
     // 처음 켤 때: 이용 약관에 동의해야 앱을 쓸 수 있다. 그다음 사용 안내 슬라이드 (처음 한 번만, 다시 보려면 홈 '이렇게 만들어요').
     var termsOk by remember { mutableStateOf(FirstRun.termsAgreed(ctx)) }
     if (!termsOk) {
-        LaunchedEffect(Unit) { AppEvents.screen("terms") }
         TermsScreen(onAgree = { FirstRun.agreeTerms(ctx); termsOk = true })
         return
     }
     var guide by remember { mutableStateOf(!FirstRun.guideOff(ctx) && !FirstRun.guideShownThisRun) }
-    if (guide) {
-        LaunchedEffect(Unit) { AppEvents.log("guide_opened") }
-        OnboardingDialog(onDone = { FirstRun.guideShownThisRun = true; guide = false })
-    }
+    if (guide) OnboardingDialog(onDone = { FirstRun.guideShownThisRun = true; guide = false })
     val auth = remember { AuthRepository(ctx) }
     val bands: BandRepository = remember { Backend.bands(ctx) }
     // 앱을 켤 때 로그인 상태가 남아 있으면 바로 홈, 아니면 로그인 화면에서 시작한다.
@@ -242,8 +237,7 @@ fun RockyApp() {
             confirmButton = { TextButton(onClick = { kicked = null }) { Text(tr("확인", "OK")) } },
         )
     }
-    fun newScore(preset: Set<String>, personalMode: Boolean = false, chosen: Boolean = false) {
-        if (chosen) AppEvents.log("mode_chosen", props = mapOf("mode" to if (personalMode) "personal" else "band"))
+    fun newScore(preset: Set<String>, personalMode: Boolean = false) {
         personal = personalMode; lineup = preset; go(Screen.Lineup)
     }
     // 안드로이드 13 이상: 앱을 안 보는 동안 멈추면 알림으로 알리려면 허용이 필요하다. 악보를 만들기 시작할 때 묻는다.
@@ -253,7 +247,6 @@ fun RockyApp() {
     // 다른 밴드원이 공유한 악보와 다른 폰에서 만든 내 악보는 이 폰에 파일이 없으므로, 처음 열 때 서버에서 받는다.
     var fetching by remember { mutableStateOf(false) }
     fun openWork(work: Work, job: String?, part: String? = null) {
-        AppEvents.resultTappedAt = System.currentTimeMillis()
         if (job == null || ScoreStore.load(ctx, work.id) != null) {
             go(Screen.Result(work, myPart = part)); return
         }
@@ -264,13 +257,10 @@ fun RockyApp() {
             }
             fetching = false
             if (ok) go(Screen.Result(work, myPart = part))
-            else {
-                AppEvents.error("score_download_failed", job)
-                Toast.makeText(
-                    ctx, tr("악보를 받지 못했어요. 인터넷이나 연결 설정을 확인해 주세요", "Couldn't get the score. Check the internet or connection settings"),
-                    Toast.LENGTH_LONG,
-                ).show()
-            }
+            else Toast.makeText(
+                ctx, tr("악보를 받지 못했어요. 인터넷이나 연결 설정을 확인해 주세요", "Couldn't get the score. Check the internet or connection settings"),
+                Toast.LENGTH_LONG,
+            ).show()
         }
     }
     if (fetching) AlertDialog(
@@ -291,12 +281,6 @@ fun RockyApp() {
     // - 아니면 곡은 이미 목록에서 빠졌고 '새로 만들기'로 우리 밴드 구성·곡 올리기부터 다시 한다.
     val stoppedJob = ScoreJobs.stopped
     if (stoppedJob != null && user != null) {
-        LaunchedEffect(stoppedJob) {
-            AppEvents.error(
-                when { stoppedJob.offline -> "job_offline"; stoppedJob.rejected -> "job_rejected"; else -> "job_failed" },
-                stoppedJob.serverId,
-            )
-        }
         val wait = retryCountdown(stoppedJob)
         AlertDialog(
             onDismissRequest = { ScoreJobs.stopped = null },
@@ -351,19 +335,11 @@ fun RockyApp() {
         )
     }
 
-    // screen_view (Beta Testing Plan 3.2) and the screen name for crash reports
-    val top = stack.last()
-    LaunchedEffect(top, tab) {
-        val name = screenName(top, tab)
-        AppEvents.screen(name)
-        if (name == "library") AppEvents.log("library_opened")
-    }
-
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when (val s = stack.last()) {
-            Screen.Login -> LoginScreen(auth, onLoggedIn = { AppEvents.log("login_done"); signedIn(it) }, onSignUp = { go(Screen.SignUp) },
+            Screen.Login -> LoginScreen(auth, onLoggedIn = ::signedIn, onSignUp = { go(Screen.SignUp) },
                 onForgotPassword = { go(Screen.ResetPassword) })
-            Screen.SignUp -> SignUpScreen(auth, onBack = { back() }, onSignedUp = { AppEvents.log("signup_done"); signedIn(it) })
+            Screen.SignUp -> SignUpScreen(auth, onBack = { back() }, onSignedUp = ::signedIn)
             Screen.ResetPassword -> PasswordResetScreen(auth, onBack = { back() }, onDone = { back() })
             Screen.Account -> user?.let { u ->
                 AccountScreen(
@@ -374,7 +350,7 @@ fun RockyApp() {
                         photoVersion++
                         appScope.launch { bands.updateNickname(updated) }
                     },
-                    onLogout = { AppEvents.flushSoon(); auth.logout(); ScoreJobs.clear(ctx); user = null; restart(Screen.Login) },
+                    onLogout = { auth.logout(); ScoreJobs.clear(ctx); user = null; restart(Screen.Login) },
                     // 탈퇴는 AuthRepository.deleteAccount가 세션까지 지운 뒤에 온다.
                     onDeleted = { ScoreJobs.clear(ctx); user = null; restart(Screen.Login) },
                 )
@@ -385,12 +361,9 @@ fun RockyApp() {
                     onTab = { tab = it },
                     onAccount = { go(Screen.Account) },
                     // 악기 선택 화면은 아무것도 고르지 않은 상태로 시작한다 (2차 UAT 준비 피드백).
-                    onPersonal = { newScore(emptySet(), personalMode = true, chosen = true) },
-                    onBand = { newScore(emptySet(), personalMode = false, chosen = true) },
-                    onOpenJob = { job ->
-                        AppEvents.resultTappedAt = System.currentTimeMillis()
-                        go(Screen.Result(job.toWork(), jobId = job.id))
-                    },
+                    onPersonal = { newScore(emptySet(), personalMode = true) },
+                    onBand = { newScore(emptySet(), personalMode = false) },
+                    onOpenJob = { job -> go(Screen.Result(job.toWork(), jobId = job.id)) },
                     onOpenWork = { openWork(it, it.jobId) },
                     onShareWork = { go(Screen.ShareToBand(it)) },
                     onOpenBand = { go(Screen.BandDetail(it)) },
@@ -403,12 +376,12 @@ fun RockyApp() {
                     onToggle = { lineup = Demo.soloPick(lineup, it) },
                     onGuitars = { lineup = Demo.setGuitarCount(lineup, it) },
                     onBack = { back() },
-                    onNext = { instrumentsChosen(lineup); go(Screen.Upload) },
+                    onNext = { go(Screen.Upload) },
                 ) else BandStageScreen(
                     lineup = lineup,
                     onChange = { lineup = it },
                     onBack = { back() },
-                    onNext = { instrumentsChosen(lineup); go(Screen.Upload) },
+                    onNext = { go(Screen.Upload) },
                 )
             }
             Screen.Upload -> UploadScreen(
@@ -417,7 +390,6 @@ fun RockyApp() {
                     // 원곡 악기는 묻지 않는다: 비워서 보내면 모델이 듣고 판단한다.
                     // 개인 연습용은 곡 이름 뒤에 악기를 붙인다 (예: '곡 이름_드럼').
                     val name = if (personal) Demo.personalTitle(lineup, title) else title
-                    if (UploadHistory.seenBefore(ctx, audio)) AppEvents.log("same_file_uploaded")
                     ScoreJobs.start(ctx, name, Demo.ordered(lineup), emptyList(), audio = audio, personal = personal)
                     if (JobNotifier.needsPermission(ctx)) askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                     openTab(Tab.PROGRESS)
@@ -446,7 +418,7 @@ fun RockyApp() {
                     onOpenScore = { score, part -> openWork(score.work, score.jobId, part) },
                     onShareScore = { go(Screen.PickScore(s.bandId)) },
                     // 밴드 멤버들이 맡은 파트를 새 악보의 기본 구성으로 쓴다.
-                    onNewScore = { parts -> newScore(Demo.lineupOf(parts), personalMode = false, chosen = true) },
+                    onNewScore = { parts -> newScore(Demo.lineupOf(parts), personalMode = false) },
                     onLeft = { back() },
                 )
             }
@@ -754,7 +726,7 @@ fun HomeTab(
                         tr("MP3·WAV·FLAC·OGG 파일을 올려요", "Upload an MP3, WAV, FLAC or OGG file"))
                     HowStep("3", tr("나만의 악보 받기", "Get your own scores"),
                         tr("고른 악기마다 악보가 나와요", "A score for each instrument you picked"), last = true)
-                    TextButton(onClick = { guide = true; AppEvents.log("guide_opened") }) {
+                    TextButton(onClick = { guide = true }) {
                         Text(tr("처음 안내 다시 보기", "See the intro again"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = cs.primary)
                     }
                 }
@@ -1309,7 +1281,6 @@ fun UploadScreen(onBack: () -> Unit, onStart: (title: String, audio: AudioFile) 
         if (uri != null) {
             val name = fileName(ctx, uri)
             if (!isSupportedAudio(name)) {
-                AppEvents.log("file_rejected", props = mapOf("reason" to "unsupported", "format" to audioFormat(name)))
                 Toast.makeText(ctx, tr("MP3·WAV·FLAC·OGG 파일만 고를 수 있어요", "Please pick an MP3, WAV, FLAC or OGG file"), Toast.LENGTH_LONG).show()
                 return@rememberLauncherForActivityResult
             }
@@ -1318,15 +1289,7 @@ fun UploadScreen(onBack: () -> Unit, onStart: (title: String, audio: AudioFile) 
                 // 깨진 파일·30초 이하는 서버에 보내기 전에 바로 알린다.
                 val result = withContext(Dispatchers.IO) { AudioCheck.check(ctx, uri) }
                 checking = false
-                if (result !is AudioCheck.Result.Ok) {
-                    AppEvents.log("file_rejected", props = mapOf(
-                        "reason" to if (result is AudioCheck.Result.TooShort) "too_short" else "damaged",
-                        "format" to audioFormat(name),
-                    ) + ((result as? AudioCheck.Result.TooShort)?.let { mapOf("duration" to it.seconds) } ?: emptyMap()))
-                    problem = result
-                    return@launch
-                }
-                AppEvents.log("file_picked", props = mapOf("format" to audioFormat(name), "duration" to result.seconds))
+                if (result != AudioCheck.Result.Ok) { problem = result; return@launch }
                 // '다시 시도'에서 같은 파일을 다시 올릴 수 있게 읽기 권한을 계속 갖고 있는다.
                 runCatching { ctx.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                 picked = displayName(ctx, uri)
