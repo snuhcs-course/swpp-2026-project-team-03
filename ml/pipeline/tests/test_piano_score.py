@@ -1,5 +1,6 @@
 """Two-hand keyboard notation: arrangement and MSCX post-processing (no MuseScore needed)."""
 
+from fractions import Fraction
 from pathlib import Path
 import subprocess
 import sys
@@ -335,6 +336,21 @@ def test_band_score_hands_ignore_the_clef_changes_musescore_adds(tmp_path, monke
     assert list(guitar.iter("Clef"))  # other parts keep what MuseScore wrote
 
 
+def harmony_times(body):
+    """[(bar, position in the bar, root)] of one staff, following <location> moves."""
+    out = []
+    for bar, measure in enumerate(body.findall("Measure")):
+        t = Fraction(0)
+        for element in measure.find("voice"):
+            if element.tag == "location":
+                t += Fraction(element.findtext("fractions") or "0")
+            elif element.tag == "Harmony":
+                out.append((bar, t, element.findtext("root")))
+            elif element.tag in ("Chord", "Rest") and not piano_score._is_grace(element):
+                t += piano_score._length(element, Fraction(1))
+    return out
+
+
 def harmonies(body):
     """[(bar, index of the note or rest it sits on, root, name)] of one staff."""
     out = []
@@ -361,15 +377,30 @@ def test_chord_names_go_on_the_note_at_their_position():
     assert harmonies(left) == []
 
 
-def test_a_chord_under_a_held_note_uses_the_other_staff_or_is_left_out():
+def test_a_chord_under_a_held_note_stays_on_the_top_staff_or_is_left_out():
     doc = mscx([[[72, 72]], [[48] * 4]], measures=1, kind="half")  # right: two half notes
-    left = doc.getroot().find("Score").findall("Staff")[1]
+    right, left = doc.getroot().find("Score").findall("Staff")
     for chord in left.iter("Chord"):
         chord.find("durationType").text = "quarter"
     written = add_chord_symbols(doc, ("1", "2"), {0: [(0.25, "G")]})
-    assert written == 1 and harmonies(left) == [(0, 1, "15", None)]
+    # the left hand plays on beat 2, so the chord is moved there on the right hand's staff
+    assert written == 1 and harmonies(left) == []
+    assert harmony_times(right) == [(0, Fraction(1, 4), "15")]
+    voice = right.find("Measure/voice")
+    tags = [e.tag for e in voice if e.tag in ("location", "Harmony", "Chord")]
+    assert tags == ["location", "Harmony", "location", "Chord", "Chord"]  # moved onto the first half note
     held = mscx([[[72]], [[48]]], measures=1, kind="whole")
     assert add_chord_symbols(held, ("1", "2"), {0: [(0.5, "G")]}) == 0
+
+
+def test_removing_chords_also_removes_their_moves():
+    doc = mscx([[[72, 72]], [[48] * 4]], measures=1, kind="half")
+    for chord in doc.getroot().find("Score").findall("Staff")[1].iter("Chord"):
+        chord.find("durationType").text = "quarter"
+    add_chord_symbols(doc, ("1", "2"), {0: [(0.0, "C"), (0.25, "G")]})
+    score = doc.getroot().find("Score")
+    assert piano_score.remove_chord_symbols(score) == 2
+    assert not list(score.iter("Harmony")) and not list(score.iter("location"))
 
 
 def test_chord_positions_count_tuplets_and_skip_grace_notes():
@@ -407,11 +438,10 @@ def test_band_score_shows_each_chord_once_above_the_top_pitched_staff(tmp_path, 
     assert publish_scores.band_chords(target, chords) == 3
     score = ET.parse(target).getroot().find("Score")
     guitar, right, left, drums = score.findall("Staff")
-    # each chord once: on the guitar (top staff) where it has a note at that position,
-    # otherwise on the next staff down; the fake guitar plays only beats 1-2, so G goes to the piano
-    assert [(bar, root, name) for bar, _, root, name in harmonies(guitar)] == [(0, "14", None), (1, "17", "m")]
-    assert [(bar, root, name) for bar, _, root, name in harmonies(right)] == [(0, "15", None)]
-    assert harmonies(left) == [] and harmonies(drums) == []
+    # each chord once, always on the guitar (top staff); the fake guitar holds its last note
+    # across beat 3, so G is moved there with <location> while the piano gives it a place
+    assert harmony_times(guitar) == [(0, 0, "14"), (0, Fraction(1, 2), "15"), (1, 0, "17")]
+    assert harmonies(right) == [] and harmonies(left) == [] and harmonies(drums) == []
     # a publish that reuses the cached .mscx replaces the chords instead of adding more
     assert publish_scores.band_chords(target, {0: [(0.0, "F")]}) == 1
     assert [h.findtext("root") for h in ET.parse(target).getroot().iter("Harmony")] == ["13"]

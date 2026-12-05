@@ -278,8 +278,8 @@ def _drum_part(part: ET.Element) -> bool:
 
 def band_chords(target: Path, chords: dict[int, list[tuple[float, str]]] | None) -> int:
     """Write the chord names once on the full-band score, above the topmost non-drum staff
-    (in the score's part order) that has a note or rest at each chord's position
-    (piano_score.add_chord_symbols). The
+    (in the score's part order), even where that staff rests or holds a note across the
+    chord (piano_score.add_chord_symbols). The
     keyboard, guitar and bass share the same chords, so they are not repeated per part, and
     drum staves never carry them. Chord names already in the file are replaced, so a
     publish that reuses a cached .mscx does not draw them twice. Returns the chords written."""
@@ -289,11 +289,7 @@ def band_chords(target: Path, chords: dict[int, list[tuple[float, str]]] | None)
         return 0
     document = ET.parse(target)
     score = document.getroot().find("Score")
-    removed = 0
-    for voice in score.iter("voice"):
-        for harmony in voice.findall("Harmony"):
-            voice.remove(harmony)
-            removed += 1
+    removed = piano_score.remove_chord_symbols(score)
     staff_ids = tuple(staff.get("id") for part in score.findall("Part") if not _drum_part(part)
                       for staff in part.findall("Staff"))
     written = piano_score.add_chord_symbols(document, staff_ids, chords) if chords and staff_ids else 0
