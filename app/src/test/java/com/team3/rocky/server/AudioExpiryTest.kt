@@ -43,6 +43,19 @@ class AudioExpiryTest {
         assertNotNull(s.audio(null))
     }
 
+    @Test fun pianoScoreUsesItsOwnAudioInsteadOfTheBandAudio() {
+        val dir = tmp.newFolder()
+        val result = ApiJson.result(json.replace("bass", "piano"))
+        for (name in listOf("scores/band.mp3", "scores/piano.mp3", "scores/piano.mid")) {
+            java.io.File(dir, name).apply { parentFile!!.mkdirs(); writeText("x") }
+        }
+        val s = LocalScore(dir, result, audioUntil = System.currentTimeMillis() + 60_000)
+        assertEquals("piano.mp3", s.audio("piano")?.name)
+        assertEquals("band.mp3", s.audio(null)?.name)
+        java.io.File(dir, "scores/piano.mp3").delete()
+        assertEquals("piano.mid", s.audio("piano")?.name)
+    }
+
     @Test fun after24HoursThereIsNothingToPlayButTheScoreStays() {
         val s = score(System.currentTimeMillis() - 1)
         assertFalse(s.audioAvailable())
