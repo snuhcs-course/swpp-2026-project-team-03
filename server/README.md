@@ -39,7 +39,7 @@ song finishes (default 86400 = 24 h, `0` keeps them). After that the result no l
 
 The app asks about a waiting song (`GET /jobs/{id}`) every 2 seconds and cancels the song on the
 phone as soon as the internet drops. A queued or running song that nobody has asked about for
-`ROCKY_ABANDON_SEC` seconds (default 180, `0` turns it off) is cancelled on the server too, so it
+`ROCKY_ABANDON_SEC` seconds (default 1800, `0` turns it off) is cancelled on the server too, so it
 leaves the queue and frees its GPU. Only songs uploaded or polled since the API started are watched.
 
 ## API

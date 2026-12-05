@@ -144,6 +144,9 @@ object ScoreJobs {
 
     /** 앱 화면이 보이는 중인지 (MainActivity가 알려 준다). 안 보일 때 멈추면 휴대폰 알림을 보낸다. */
     @Volatile var appVisible = false
+        set(v) { if (!v) lastHiddenAt = System.currentTimeMillis(); field = v }
+    /** 앱이 마지막으로 백그라운드로 간 때 (ms). 백그라운드에서 시작된 연결 오류를 가리는 데 쓴다. */
+    @Volatile var lastHiddenAt = 0L
 
     /**
      * 방금 실패한 곡. 앱 안에서 팝업으로 한 번 알리고, 닫으면 null로 돌린다.
@@ -208,7 +211,8 @@ object ScoreJobs {
                     job.phase = tr("다시 시도하는 중", "Retrying")
                     withContext(Dispatchers.IO) { serverFactory(app).retry(job.serverId!!) }
                 }
-                runOnServer(app, job, job.audio)
+                // 백그라운드에서 끊긴 것은 앱으로 돌아온 뒤 이어서 한다 (완성 후 결과 받기 포함, PR #93 리뷰).
+                retryWhenBackOnScreen({ appVisible }, { job.serverId != null }, { lastHiddenAt }) { runOnServer(app, job, job.audio) }
                 // 그사이 사용자가 지운 곡이면 알리지 않는다. 앱을 안 보고 있으면 휴대폰 알림으로.
                 if (job in jobs) {
                     // 완성되면 바로 보관함에 저장한다 (팀 결정: 따로 '저장'을 누르지 않아도 남게).
@@ -294,7 +298,9 @@ object ScoreJobs {
                     scope.launch {
                         // 와이파이 → 데이터처럼 바뀌는 중이면 잠깐 기다렸다가 정말 끊겼는지 본다.
                         delay(1_500)
-                        if (cm.activeNetwork == null) jobs.toList().forEach { dropOffline(app, it) }
+                        // 백그라운드에서는 안드로이드가 앱의 네트워크를 막아도 끊긴 것으로 보일 수 있다:
+                        // 그때는 취소하지 않고, 앱으로 돌아왔을 때 응답이 계속 없으면 취소한다.
+                        if (appVisible && cm.activeNetwork == null) jobs.toList().forEach { dropOffline(app, it) }
                     }
                 }
                 override fun onAvailable(network: Network) {
@@ -320,7 +326,7 @@ object ScoreJobs {
                         // 서버가 unified.py 형식(keyboard,bass,guitar1|guitar2,drums / unknown)으로 바꾼다.
                         server.upload(it, audio.fileName, job.title, requestedParts(job.lineup),
                             original = job.original, lineup = job.lineup,
-                            mode = if (job.personal) "personal" else "band").also { id -> job.serverId = id }
+                            mode = if (job.personal) "personal" else "band", workId = job.id).also { id -> job.serverId = id }
                     }
                 }
             } catch (e: Exception) {
@@ -337,7 +343,8 @@ object ScoreJobs {
         job.phase = null
         val id = job.serverId!!
         // 응답이 세 번(약 6초) 연속 없으면 인터넷이 끊긴 것으로 보고 취소한다 (다시 연결을 기다리지 않음, 2차 UAT).
-        val tracker = ServerProgress(server, maxMissed = 2, onStatus = { st ->
+        // 앱이 백그라운드에 있는 동안 못 받은 응답은 세지 않는다: 안드로이드가 막은 것이지 인터넷이 끊긴 것이 아니다.
+        val tracker = ServerProgress(server, maxMissed = 2, countsMisses = { appVisible }, onStatus = { st ->
             // 차례를 기다리는 동안은 0% '대기 중'. 실제로 시작하면 1%부터 올린다.
             job.queued = st.state == "queued"
             if (!job.queued) job.bar.started()
@@ -642,3 +649,30 @@ object ScoreJobs {
 
 /** 고른 음원 파일을 더 이상 열 수 없을 때 (파일이 지워졌거나 읽기 권한이 사라짐). */
 class FileGoneException : IOException("audio file is gone")
+
+/**
+ * [block]을 실행한다. 앱이 백그라운드에 있는 동안 생긴 연결 오류는 안드로이드가 앱의 네트워크를 막은 것이라
+ * 인터넷이 끊긴 것으로 보지 않는다: 앱이 다시 보일 때까지 기다렸다가 처음부터 다시 한다 (서버에 올린 뒤에만).
+ * 진행 상태 묻기뿐 아니라 완성 뒤 결과 받기도 여기에 들어간다 (2026-12-05 베타 점검, PR #93 리뷰).
+ * 앱이 보이는 중에 난 오류, 서버가 거절한 것, 곡 파일이 없어진 것은 그대로 던진다.
+ */
+internal suspend fun <T> retryWhenBackOnScreen(
+    isVisible: () -> Boolean,
+    uploaded: () -> Boolean,
+    /** 앱이 마지막으로 백그라운드로 간 때. 오류가 늦게 나와서 그사이 앱으로 돌아왔어도 백그라운드 탓으로 본다. */
+    lastHiddenAt: () -> Long = { 0L },
+    waitMs: Long = 1_000,
+    clock: () -> Long = System::currentTimeMillis,
+    block: suspend () -> T,
+): T {
+    while (true) {
+        val startedAt = clock()
+        try {
+            return block()
+        } catch (e: IOException) {
+            val hidden = !isVisible() || lastHiddenAt() >= startedAt
+            if (e is FileGoneException || e is ApiException || !uploaded() || !hidden) throw e
+            while (!isVisible()) delay(waitMs)
+        }
+    }
+}

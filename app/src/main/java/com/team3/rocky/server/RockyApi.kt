@@ -28,6 +28,8 @@ interface ScoreServer {
     fun upload(
         input: InputStream, fileName: String, title: String, requested: List<String>,
         original: List<String> = emptyList(), lineup: List<String> = requested, mode: String = "band",
+        /** 이 폰 보관함의 악보 번호. 서버가 완성된 곡을 이 번호로 보관함에 저장한다 (앱이 꺼져 있어도). */
+        workId: Long? = null,
     ): String
     fun status(jobId: String): JobStatus
     /** Returns the server state: cancelling, cancelled, or already complete. */
@@ -118,7 +120,7 @@ class RockyApi(baseUrl: String, private val apiKey: String, private val token: S
 
     override fun upload(
         input: InputStream, fileName: String, title: String, requested: List<String>,
-        original: List<String>, lineup: List<String>, mode: String,
+        original: List<String>, lineup: List<String>, mode: String, workId: Long?,
     ): String {
         val boundary = "rocky-" + UUID.randomUUID()
         // 음원은 한 번만 읽을 수 있어서 돌려보내기를 받은 뒤 다시 보낼 수 없다. 먼저 연결을 통과시켜 둔다.
@@ -138,6 +140,7 @@ class RockyApi(baseUrl: String, private val apiKey: String, private val token: S
             field("lineup", lineup.joinToString(","))
             field("mode", mode)
             field("title", title)
+            if (workId != null) field("work_id", workId.toString())
             // 한글 파일 이름도 깨지지 않게 filename*(RFC 5987)도 같이 보낸다.
             val ascii = asciiFileName(fileName)
             text("--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"$ascii\"; " +

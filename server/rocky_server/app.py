@@ -64,6 +64,7 @@ import threading
 import time
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import Body, Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
@@ -102,6 +103,41 @@ def job_stage_times(job, run: Path) -> dict | None:
     return stages or None
 
 
+KST = timezone(timedelta(hours=9))
+SCORE_ORDER = ("piano", "drums", "bass", "guitar", "guitar2")
+
+
+def library_entry(job, run: Path) -> dict:
+    """The library entry the app saves for a finished song (ScoreJob.toWork), worked out on the server.
+    The app saves the same entry when it is still open; its own save then replaces this one."""
+    try:  # the same manifest fields that GET /jobs/{id}/result gives the app
+        manifest = json.loads((run / "manifest.json").read_text(encoding="utf-8"))
+        result = {"original_parts": manifest.get("original_parts"), "generated_parts": manifest.get("generated_targets"),
+                  "guitars_delivered": manifest.get("guitars_delivered"), "faint_parts": manifest.get("faint_parts")}
+    except (OSError, ValueError, AttributeError):  # no readable manifest: save what the upload said
+        result = {}
+    lineup = [p for p in job.lineup if p in APP_PARTS] or list(job.requested)
+    generated = result.get("generated_parts") or []
+    one_guitar = result.get("guitars_delivered") == 1 and "guitar2" in lineup
+    instruments = [p for p in lineup if not (one_guitar and p == "guitar2")]
+    claimed = list(job.original)
+    faint = set()
+    if claimed:  # Demo.faintParts
+        faint = {p for p in result.get("faint_parts") or [] if p in INSTRUMENTS}
+        if "guitar" in faint and "guitar2" in lineup and "guitar2" in claimed:
+            faint.add("guitar2")
+        faint = {p for p in faint if p in lineup and p in claimed}
+    faint = {p for p in faint if p not in generated}
+    original = {p for p in result.get("original_parts") or [] if p in INSTRUMENTS}  # originalFromServer
+    if "guitar" in original and "guitar2" in lineup and "guitar" not in generated:
+        original.add("guitar2")
+    order = lambda parts: [p for p in SCORE_ORDER if p in parts]
+    return {"job_id": job.id, "title": job.title, "instruments": instruments,
+            "date": datetime.fromtimestamp(job.work_id / 1000, KST).strftime("%Y.%m.%d %H:%M"),
+            "original": order(original | faint), "unrecognized": order(faint),
+            "personal": job.mode == "personal"}
+
+
 def create_app(store: JobStore | None = None, runner=None, start_worker: bool = True,
                accounts: Accounts | None = None, mailer: Mailer | None = None) -> FastAPI:
     guitar_count_option()  # fail at startup for a mistyped classifier setting
@@ -112,8 +148,12 @@ def create_app(store: JobStore | None = None, runner=None, start_worker: bool = 
     accounts = accounts or Accounts(store.root / "rocky.db")
     if mailer is not None:  # passed in by app_from_env (SMTP settings) or a test
         accounts.email_verification = email_verification_from_env(mailer)
-    store.on_save = lambda job: accounts.record_experiment_job(
-        job, model_assignment(store.run_dir(job.id)), job_stage_times(job, store.run_dir(job.id)))
+    def saved(job) -> None:
+        accounts.record_experiment_job(
+            job, model_assignment(store.run_dir(job.id)), job_stage_times(job, store.run_dir(job.id)))
+        if job.state == "complete" and job.user_id is not None and job.work_id is not None:
+            accounts.auto_save_work(job.user_id, job.work_id, library_entry(job, store.run_dir(job.id)))
+    store.on_save = saved
     def purged(job_id: str) -> None:
         accounts.delete_experiment_job(job_id)
         accounts.forget_job(job_id)  # no phone can open it any more
@@ -199,7 +239,8 @@ def create_app(store: JobStore | None = None, runner=None, start_worker: bool = 
     @app.post("/jobs", status_code=201, dependencies=[Depends(check_key)])
     async def create_job(file: UploadFile = File(...), requested: str = Form(""),
                          title: str = Form(""), original: str = Form(""), lineup: str = Form(""),
-                         mode: str = Form("band"), user: User | None = Depends(optional_user)) -> dict:
+                         mode: str = Form("band"), work_id: str = Form(""),
+                         user: User | None = Depends(optional_user)) -> dict:
         parts = [p.strip() for p in requested.split(",") if p.strip()]
         if len(parts) != len(set(parts)) or any(p not in INSTRUMENTS for p in parts):
             raise HTTPException(422, f"requested must be distinct names from {','.join(INSTRUMENTS)}")
@@ -224,7 +265,8 @@ def create_app(store: JobStore | None = None, runner=None, start_worker: bool = 
         job = store.create(title.strip()[:120] or Path(file.filename or "song").stem, "", parts,
                            original=orig, lineup=app_lineup,
                            pipeline_original=pipe_original, pipeline_requested=pipe_requested, mode=mode,
-                           user_id=user.id if user else None)
+                           user_id=user.id if user else None,
+                           work_id=int(work_id) if user and re.fullmatch(r"[0-9]{1,18}", work_id.strip()) else None)
         target = store.inputs / f"{job.id}{ext}"
         size = 0
         with target.open("wb") as out:

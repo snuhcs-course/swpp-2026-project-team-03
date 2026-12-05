@@ -86,6 +86,9 @@ class Job:
     # the member who uploaded the song (None: no login was sent, e.g. an app older than this field).
     # Only that member can put the song in their library (PUT /me/works).
     user_id: int | None = None
+    # the score's number in the uploader's library on the phone (Work.id). When set, the server saves the
+    # finished song into that library itself, so it is there even if the app was closed or killed meanwhile.
+    work_id: int | None = None
 
 
 class JobStore:
@@ -136,13 +139,13 @@ class JobStore:
     def create(self, title: str, filename: str, requested: list[str],
                original: list[str] | None = None, lineup: list[str] | None = None,
                pipeline_original: str = "unknown", pipeline_requested: str = "", mode: str = "band",
-               user_id: int | None = None) -> Job:
+               user_id: int | None = None, work_id: int | None = None) -> Job:
         # "uploading" until the file is fully saved, so no worker picks it up early.
         job = Job(id=uuid.uuid4().hex[:12], title=title, filename=filename, requested=requested,
                   state="uploading", original=original or [], lineup=lineup or [],
                   pipeline_original=pipeline_original,
                   pipeline_requested=pipeline_requested or ",".join(requested), mode=mode,
-                  user_id=user_id)
+                  user_id=user_id, work_id=work_id)
         self.save(job)
         return job
 
@@ -249,7 +252,9 @@ class Worker:
         # internet the app cancels the song on its side (2nd UAT); a song nobody has asked about for
         # `abandon_sec` is cancelled here too, so it leaves the queue and stops holding a GPU.
         # Only songs the app has asked about since this server started are watched. 0 turns it off.
-        self.abandon_sec = float(os.environ.get("ROCKY_ABANDON_SEC", "180")) if abandon_sec is None else abandon_sec
+        # 30 minutes, not 3: Android stops a backgrounded app from polling (Galaxy S23, 2026-12-05), and a
+        # user who leaves the app while a song is made (5-10 min) should find it done when they come back.
+        self.abandon_sec = float(os.environ.get("ROCKY_ABANDON_SEC", "1800")) if abandon_sec is None else abandon_sec
         self.last_seen: dict[str, float] = {}
         self.seen_lock = threading.Lock()
         self.cond = threading.Condition()
@@ -304,7 +309,9 @@ class Worker:
         dropped = []
         for job_id in stale:
             job = self.store.get(job_id)
-            if job is not None and job.state in ("queued", "running", "publishing"):
+            if job is not None and job.work_id is not None and job.user_id is not None:
+                pass  # the server saves it into its owner's library when it is done (app 1.8 and later)
+            elif job is not None and job.state in ("queued", "running", "publishing"):
                 try:
                     self.cancel(job_id)
                     dropped.append(job_id)

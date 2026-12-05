@@ -32,7 +32,7 @@ class ServerProgressTest {
         }
         override fun upload(
             input: InputStream, fileName: String, title: String, requested: List<String>,
-            original: List<String>, lineup: List<String>, mode: String,
+            original: List<String>, lineup: List<String>, mode: String, workId: Long?,
         ) = "job"
         override fun cancel(jobId: String) = "cancelled"
         override fun result(jobId: String) = throw UnsupportedOperationException()
@@ -63,6 +63,36 @@ class ServerProgressTest {
             fail("expected IOException")
         } catch (e: IOException) {
             assertEquals("3", e.message)
+        }
+    }
+
+    @Test fun missesInTheBackgroundDoNotCancel() {
+        // 2026-12-05: Android blocked the app's network while it was in the background; three failed polls
+        // there cancelled every song. While the app is not visible, misses are not counted.
+        var visible = false
+        val server = Scripted(IOException("1"), IOException("2"), IOException("3"), IOException("4"),
+            status("complete", Stage.ARRANGE))
+        val out = runBlocking {
+            ServerProgress(server, pollMs = 0, maxMissed = 2, io = Dispatchers.Unconfined,
+                countsMisses = { visible }).track("job").toList()
+        }
+        assertTrue(out.last().done)
+    }
+
+    @Test fun missesCountAgainOnceTheAppIsBack() {
+        var calls = 0
+        val visible = { calls > 2 }
+        val server = object : ScoreServer by Scripted() {
+            override fun status(jobId: String): JobStatus { calls++; throw IOException("down") }
+        }
+        try {
+            runBlocking {
+                ServerProgress(server, pollMs = 0, maxMissed = 2, io = Dispatchers.Unconfined,
+                    countsMisses = visible).track("job").toList()
+            }
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertEquals(5, calls)  // 2 in the background (not counted), then 3 in the app
         }
     }
 

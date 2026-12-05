@@ -272,6 +272,11 @@ CREATE TABLE IF NOT EXISTS request_log (
     duration_ms REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_request_log_time ON request_log(created_at);
+-- songs the server has put into their owner's library itself (once per song, so a later delete stays)
+CREATE TABLE IF NOT EXISTS auto_saved_jobs (
+    job_id   TEXT PRIMARY KEY,
+    saved_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS email_codes (
     email        TEXT    NOT NULL,
     purpose      TEXT    NOT NULL,          -- signup or reset
@@ -293,11 +298,15 @@ class Accounts:
                  code_key: bytes | None = None):
         if str(path) != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
-        self.db.row_factory = sqlite3.Row
+        self.lock = threading.RLock()
+        conn = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
+        conn.row_factory = sqlite3.Row
+        # One connection is shared by every request thread. Reads used to run without the lock, so two
+        # requests at once could break each other's statement ("bad parameter or other API misuse") or get no
+        # row: a valid login then answered 401 and the app logged the user out (2026-12-05, beta check).
+        self.db = _LockedConnection(conn, self.lock)
         self.db.execute("PRAGMA foreign_keys = ON")
         self.db.execute("PRAGMA journal_mode = WAL")
-        self.lock = threading.RLock()
         self.clock = clock
         # New members must enter a code sent to their email (only when the server can send mail).
         self.email_verification = email_verification
@@ -776,6 +785,25 @@ class Accounts:
                  int(work.get("saved_at") or self.clock())))
             return self._work_json(self._one("SELECT * FROM works WHERE user_id = ? AND work_id = ?", user.id, int(work_id)))
 
+    def auto_save_work(self, user_id: int, work_id: int, work: dict) -> bool:
+        """A finished song goes into its uploader's library even if the app was closed meanwhile.
+        Once per song: if the member deletes it later, it stays deleted. An entry the app already saved
+        under the same number is kept as it is. True if this call added it."""
+        with self.lock, self._tx():
+            if self.db.execute("INSERT OR IGNORE INTO auto_saved_jobs (job_id, saved_at) VALUES (?, ?)",
+                               (work["job_id"], self.clock())).rowcount != 1:
+                return False
+            if self._one("SELECT 1 FROM users WHERE id = ?", user_id) is None:
+                return False  # the account was deleted while the song was made
+            join = lambda key: ",".join(str(i) for i in (work.get(key) or []) if str(i) in BAND_PARTS)
+            return self.db.execute(
+                """INSERT INTO works (user_id, work_id, job_id, title, instruments, work_date, original,
+                                      unrecognized, personal, saved_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (user_id, work_id) DO NOTHING""",
+                (user_id, int(work_id), work["job_id"], str(work.get("title") or "")[:120] or "song",
+                 join("instruments"), str(work.get("date", ""))[:40], join("original"), join("unrecognized"),
+                 1 if work.get("personal") else 0, self.clock())).rowcount == 1
+
     def delete_work(self, user: User, work_id: int) -> bool:
         with self.lock:
             return self.db.execute("DELETE FROM works WHERE user_id = ? AND work_id = ?",
@@ -989,6 +1017,50 @@ class Accounts:
                             " (SELECT id FROM users WHERE email LIKE 'demo_@rocky.invalid' AND password_hash IS NULL)",
                             (OLD_DEMO_CODE,))
             self.db.execute("DELETE FROM users WHERE email LIKE 'demo_@rocky.invalid' AND password_hash IS NULL")
+
+
+class _Rows:
+    """The finished result of one statement, read while the lock was held."""
+
+    def __init__(self, cur: sqlite3.Cursor):
+        self._rows = cur.fetchall() if cur.description is not None else []
+        self._next = 0
+        self.description, self.lastrowid, self.rowcount = cur.description, cur.lastrowid, cur.rowcount
+
+    def fetchone(self):
+        if self._next >= len(self._rows):
+            return None
+        self._next += 1
+        return self._rows[self._next - 1]
+
+    def fetchall(self):
+        rest, self._next = self._rows[self._next:], len(self._rows)
+        return rest
+
+    def __iter__(self):
+        return iter(self.fetchall())
+
+
+class _LockedConnection:
+    """The shared connection: each statement runs and is read to the end under the accounts lock."""
+
+    def __init__(self, conn: sqlite3.Connection, lock):
+        self._conn, self._lock = conn, lock
+
+    def execute(self, sql: str, args=()):
+        with self._lock:
+            return _Rows(self._conn.execute(sql, args))
+
+    def executemany(self, sql: str, rows):
+        with self._lock:
+            return _Rows(self._conn.executemany(sql, rows))
+
+    def executescript(self, script: str):
+        with self._lock:
+            return self._conn.executescript(script)
+
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
 
 
 class _Tx:
