@@ -384,10 +384,15 @@ fun ResultScreen(
     var bugReport by remember { mutableStateOf(false) }
     if (bugReport) BugReportDialog(screen = "result", jobId = local?.result?.id, onDismiss = { bugReport = false })
     BackHandler(enabled = fullScreen) { fullScreen = false }
-    // 처음으로 들을 수 있는 결과를 열면 재생 버튼 위에 '24시간 동안만' 말풍선을 한 번 띄운다 (사용 안내가 닫힌 뒤).
+    // 악보 정확도 주의: 설치 뒤 악보 화면을 처음 열 때 딱 한 번만 팝업 (곡마다 뜨지 않음, 12/5 챈).
+    // 사용 안내가 저절로 뜨는 경우에는 안내를 닫은 뒤에 띄운다. 뜨는 순간 '봤다'로 기록한다.
+    var caution by remember { mutableStateOf(!ScoreCaution.seen(ctx)) }
+    LaunchedEffect(caution, autoGuide) { if (caution && !autoGuide) ScoreCaution.markSeen(ctx) }
+    if (caution && !autoGuide) ScoreCautionDialog(onDismiss = { caution = false })
+    // 처음으로 들을 수 있는 결과를 열면 재생 버튼 위에 '24시간 동안만' 말풍선을 한 번 띄운다 (사용 안내·주의 팝업이 닫힌 뒤).
     var audioTip by remember { mutableStateOf(false) }
-    LaunchedEffect(audioOn, autoGuide) {
-        if (audioOn && !autoGuide && !AudioTip.seen(ctx)) { AudioTip.markSeen(ctx); audioTip = true }
+    LaunchedEffect(audioOn, autoGuide, caution) {
+        if (audioOn && !autoGuide && !caution && !AudioTip.seen(ctx)) { AudioTip.markSeen(ctx); audioTip = true }
     }
 
 
@@ -635,15 +640,7 @@ fun ResultScreen(
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
-        // 품질 주의: 밴드 곡이 아닌 곡, 곡 중간에 박자가 바뀌는 곡 (박 검출·마디 나누기가 한 박자표를 가정). 한 줄에 한 문장.
-        Text(
-            tr(
-                "밴드 곡이 아니면 악보가 부정확할 수 있어요\n곡 중간에 박자가 바뀌면 품질이 낮아질 수 있어요",
-                "Less accurate for non-band songs\nLower quality if the time signature changes mid-song",
-            ),
-            fontSize = 12.sp, color = cs.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("result_caution"),
-        )
+        // 품질 주의 문구는 12/5부터 고정 글씨가 아니라 악보 화면을 처음 열 때 한 번만 팝업으로 (ScoreCaution).
         Spacer(Modifier.height(8.dp))
         // 가운데: 악보. 아래 재생 바와 겹치지 않게 남은 높이를 다 쓴다.
         sheet(Modifier.fillMaxWidth().weight(1f), false)

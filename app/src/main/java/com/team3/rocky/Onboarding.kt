@@ -31,6 +31,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +42,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -233,6 +235,33 @@ fun OnboardingDialog(onDone: () -> Unit) {
     GuideDialog(slides, neverStart = false, showNever = false, onClose = { FirstRun.setGuideOff(ctx); onDone() })
 }
 
+/** 악보 정확도 주의 팝업: 설치 뒤 악보 화면을 처음 열 때 한 번만 (12/5, 고정 문구 대신). */
+object ScoreCaution {
+    private const val PREF = "rocky_first_run"
+    private const val KEY = "score_caution_seen"
+
+    fun seen(ctx: Context) = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getBoolean(KEY, false)
+    fun markSeen(ctx: Context) = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putBoolean(KEY, true).apply()
+}
+
+@Composable
+fun ScoreCautionDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr("악보를 보기 전에", "Before you read the score")) },
+        text = {
+            Text(
+                tr(
+                    "밴드 곡이 아니면 악보가 부정확할 수 있어요.\n곡 중간에 박자가 바뀌면 품질이 낮아질 수 있어요.",
+                    "Scores are less accurate for non-band songs.\nQuality may drop if the time signature changes mid-song.",
+                ),
+                modifier = Modifier.testTag("result_caution"),
+            )
+        },
+        confirmButton = { TextButton(onClick = onDismiss, modifier = Modifier.testTag("result_caution_ok")) { Text(tr("확인", "OK")) } },
+    )
+}
+
 /** 결과 화면을 처음 열 때 한 번 보여주는 사용 안내. 결과 화면 ⋮ 메뉴의 '사용법 보기'로 다시 본다. */
 object ResultGuide {
     private const val PREF = "rocky_first_run"
@@ -268,7 +297,7 @@ fun ResultGuideDialog(personal: Boolean, auto: Boolean = false, onDone: () -> Un
 
 private fun resultGuideSlides(personal: Boolean) = listOf(
     if (personal) GuideSlide(
-        tr("연습할 악기의 악보예요", "Your instrument's score"),
+        tr("악기를 선택해요", "Pick your instrument"),
         tr("곡 이름 뒤에 연습할 악기가 붙어 있어요.\n원곡에 없어서 AI가 만든 악보면 ✨가 보여요.\n기타 2대로 만들었으면 위에서 기타 1·기타 2를 골라 봐요.",
             "The song name ends with your instrument. ✨ means it isn't in the song and was made with AI. If you made two guitars, pick Guitar 1 or 2 at the top."),
     ) { fg, soft -> artParts(fg, soft) } else GuideSlide(
