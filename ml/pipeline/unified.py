@@ -256,6 +256,15 @@ def generated_only(output_dir: Path, aligned: Path, target: str) -> Path:
     return output_dir / f"{aligned.stem}__+{target}_only.mid"
 
 
+def source_audio_duration(audio: Path, separated_wav: Path) -> float:
+    """Use the separated WAV when libsndfile cannot decode an accepted upload."""
+    import soundfile as sf
+    try:
+        return float(sf.info(str(audio)).duration)
+    except (OSError, RuntimeError, ValueError):
+        return float(sf.info(str(separated_wav)).duration)
+
+
 def describe_tracks(score: pretty_midi.PrettyMIDI) -> list[dict]:
     """Return JSON-safe track metadata (model outputs may use NumPy scalars)."""
     return [dict(name=str(i.name), program=int(i.program),
@@ -1048,11 +1057,10 @@ class Runner:
         generated = {part: normalized_dir / f"{part}.mid" for part in missing}
         normalization_record = self.out / "generation_normalization.json"
         def normalize():
-            import soundfile as sf
             sys.path.insert(0, str(self.modules / "beat_align"))
             from align import snap_to_reference
             aligned_midi = pretty_midi.PrettyMIDI(str(aligned))
-            duration = max(float(sf.info(str(self.audio)).duration), aligned_midi.get_end_time())
+            duration = max(source_audio_duration(self.audio, no_vocals), aligned_midi.get_end_time())
             stats = {part: normalize_generated(raw_generated[part], part, aligned_midi,
                                                duration, generated[part], snap=snap_to_reference)
                      for part in missing}

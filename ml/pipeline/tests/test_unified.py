@@ -13,7 +13,7 @@ import pretty_midi
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from unified import Runner, STEMS, TRANSCRIBE_STEMS, assemble, cli, describe_tracks, guitar_case, guitars_to_make, merge_stem_midis, merge_tracks, normalize_generated, parse_lineup, present_parts, tab_ready  # noqa: E402
+from unified import Runner, STEMS, TRANSCRIBE_STEMS, assemble, cli, describe_tracks, guitar_case, guitars_to_make, merge_stem_midis, merge_tracks, normalize_generated, parse_lineup, present_parts, source_audio_duration, tab_ready  # noqa: E402
 from publish_scores import publication_ready, publish  # noqa: E402
 
 
@@ -199,6 +199,21 @@ def test_generated_notes_are_clipped_to_song_duration(tmp_path):
                      "clipped_at_end": 1, "duration_sec": 12}
     assert result.get_end_time() == pytest.approx(12)
     assert [(x.numerator, x.denominator) for x in result.time_signature_changes] == [(6, 8)]
+
+
+def test_accepted_m4a_uses_separated_wav_for_generation_duration(monkeypatch):
+    import soundfile as sf
+    calls = []
+
+    def fake_info(path):
+        calls.append(path)
+        if path.endswith(".m4a"):
+            raise RuntimeError("AAC unavailable")
+        return SimpleNamespace(duration=12.5)
+
+    monkeypatch.setattr(sf, "info", fake_info)
+    assert source_audio_duration(Path("upload.m4a"), Path("no_vocals.wav")) == 12.5
+    assert calls == ["upload.m4a", "no_vocals.wav"]
 
 
 def test_tab_resume_requires_gp5_and_processed_midi(tmp_path):

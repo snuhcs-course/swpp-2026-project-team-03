@@ -94,6 +94,8 @@ At least two independent original guitar/bass tracks and a matching, regular
 bar grid in both MIDI files are required; otherwise the normalized piano is copied unchanged with a skipped
 reason. To roll back, deploy the preceding pipeline commit and start affected
 jobs in new output directories; existing results and app data stay untouched.
+The same separated WAV also supplies the song duration for generated-note
+normalization when libsndfile cannot read the original upload.
 
 On SGS, model stages used the common Python 3.11
 environment and guitar/bass TAB used the isolated Python 3.10 environment.
