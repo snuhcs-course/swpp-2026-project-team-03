@@ -129,6 +129,9 @@ import java.util.concurrent.atomic.AtomicInteger
 
 private val liveResultPlayers = AtomicInteger(0)
 
+/** seek 완료 알림을 이만큼 기다린 뒤에는 온 것으로 보고 이어서 재생한다 (#98 리뷰). */
+private const val SEEK_TIMEOUT_MS = 1_500L
+
 /** "1:05"처럼 */
 private fun mmss(ms: Int): String {
     val s = (ms / 1000).coerceAtLeast(0)
@@ -183,6 +186,7 @@ fun ResultScreen(
     var seekPending by remember { mutableStateOf(false) }
     var queuedSeek by remember { mutableStateOf<Int?>(null) }
     var playerGeneration by remember { mutableIntStateOf(0) }
+    var seekToken by remember { mutableIntStateOf(0) }
     var dragging by remember { mutableStateOf<Float?>(null) }
     var follow by remember { mutableStateOf(true) }
     DisposableEffect(player) {
@@ -221,8 +225,10 @@ fun ResultScreen(
         if (player.isPlaying) player.pause()
         seekPending = true
         val generation = playerGeneration
-        player.setOnSeekCompleteListener {
-            if (generation != playerGeneration) return@setOnSeekCompleteListener
+        val token = ++seekToken
+        fun finish() {
+            // 이 seek의 끝은 한 번만 처리한다: 완료 알림과 아래 시간 초과 중 먼저 온 쪽.
+            if (generation != playerGeneration || token != seekToken || !seekPending) return
             val next = queuedSeek
             queuedSeek = null
             seekPending = false
@@ -235,7 +241,10 @@ fun ResultScreen(
                 ) player.start()
             }
         }
+        player.setOnSeekCompleteListener { finish() }
         player.seekTo(target.toLong(), MediaPlayer.SEEK_CLOSEST)
+        // 완료 알림이 오지 않으면(디코더 오류 등) seekPending이 남아 재생 버튼이 소리 없이 멈춘다 (#98 리뷰 1).
+        scope.launch { delay(SEEK_TIMEOUT_MS); finish() }
     }
 
     /** 선택한 파트의 음원을 준비한다. 위치는 그대로 이어서 재생할 수 있게 [startAt]으로 옮긴다. */
@@ -253,6 +262,12 @@ fun ResultScreen(
             player.setDataSource(path)
             player.prepare()
             player.setOnCompletionListener { playing = false; position = 0 }
+            // 재생 중 오류가 나면 상태를 처음으로 되돌린다: 멈춘 seek가 남아 버튼이 안 먹는 일이 없게 (#98 리뷰 1).
+            player.setOnErrorListener { _, _, _ ->
+                AppEvents.error("playback_failed", work.jobId)
+                resetPlayback()
+                true
+            }
             duration = player.duration
             loadedPath = path
             if (startAt <= 0) {
@@ -382,8 +397,13 @@ fun ResultScreen(
         val before = loadedPath
         val beforePlaying = BuildConfig.DEBUG && before != null && player.isPlaying
         val wasPlaying = playing
-        // 탭할 때마다 현재 악보의 파트 음원을 다시 준비한다. 재생 중인 디코더 버퍼도 함께 비운다.
-        val loaded = load(partAtTap, start, wasPlaying)
+        // 현재 악보의 파트 음원이 이미 열려 있으면 그 자리에서 옮기고, 다른 파일이 열려 있거나 없으면 다시 준비한다.
+        // 탭마다 메인 스레드에서 prepare()를 하지 않게 (#98 리뷰 2). 다른 악기 소리가 난 경우(밴드 MP3가 열려 있던 경우)는
+        // 경로가 달라서 여전히 다시 연다.
+        val tapPath = local?.audio(serverPart(partAtTap))?.absolutePath
+        val loaded = if (tapPath != null && loadedPath == tapPath && duration > 0) {
+            seekPrepared(start, wasPlaying); true
+        } else load(partAtTap, start, wasPlaying)
         if (BuildConfig.DEBUG) {
             val root = local?.dir?.absolutePath?.plus(java.io.File.separator).orEmpty()
             fun source(path: String?) = path?.removePrefix(root) ?: "none"
