@@ -10,26 +10,37 @@ after the Pod starts if today's backup is missing, it:
         /data/backups/rocky-db/rocky-YYYY-MM-DD.db.gz     (KST day of the backup)
     A copy that fails the check is kept as rocky-YYYY-MM-DD.bad.db.gz and not counted as today's
     backup, so the next loop tries again.
-  - deletes backups KEEP_DAYS or more days old (DBBACKUP_KEEP_DAYS; default 14, the same as the logs).
+  - keeps the newest KEEP_DAYS good backups (DBBACKUP_KEEP_DAYS; default 14, about two weeks, the
+    same as the logs) and deletes older ones. It counts backups, not days, so while backups keep
+    failing no good backup is deleted. .bad copies are deleted after KEEP_DAYS days.
+
+After FAIL_LIMIT failed tries in a row (DBBACKUP_FAIL_LIMIT; default 3, i.e. about 10 minutes)
+the Pod exits with code 1, so a broken backup shows up as restarts / CrashLoopBackOff in
+`k22 get pods` and in logkeeper's Pod-status log, not as a Pod that looks fine.
 
 The backups sit on the same volume as the DB: they help when the DB is broken or rows are deleted
 by mistake, not when the volume itself is lost. For that, copy one to another machine now and
 then (see "Copy off the volume" below).
 
 The DB holds members' emails and password hashes: the backup folder is only on the team volume,
-and backups of deleted accounts disappear with the backup after KEEP_DAYS days.
+and a deleted account stays in backups until those backups are deleted (about KEEP_DAYS days).
 
-Restore (only with no jobs active; the API holds the DB open, so stop it first). The old DB and
-its -wal/-shm files are moved aside, not deleted:
+Restore. The backup is unpacked and checked before the live DB is touched, and the old DB and its
+-wal/-shm files are moved aside, not deleted:
+    # 1. unpack and check; writes rocky.db.restore next to the DB, prints its tables and row counts
+    k22 exec rocky-dbbackup -- ls /data/backups/rocky-db
+    k22 exec rocky-dbbackup -- python /data/ops/dbbackup.py --prepare-restore rocky-2026-12-07.db.gz
+    # 2. only with no jobs active: stop the API (it holds the DB open)
     k22 delete pod rocky-api
-    k22 exec rocky-dbbackup -- sh -c 'cd /data/rocky-unified/app && mkdir -p broken &&
-        mv rocky.db* broken/ && gunzip -c /data/backups/rocky-db/rocky-2026-12-07.db.gz > rocky.db'
+    # 3. checks rocky.db.restore again, moves rocky.db* into broken-<time>/, puts the restore in place
+    k22 exec rocky-dbbackup -- python /data/ops/dbbackup.py --swap
     k22 apply -f server/k8s/ws2/api-pod.yaml
 
 Copy off the volume (from a laptop with k22):
     k22 cp rocky-dbbackup:/data/backups/rocky-db/rocky-2026-12-07.db.gz ./rocky-2026-12-07.db.gz
 
-Standard library only (python:3.12-slim). `--once` makes one backup now and exits.
+Standard library only (python:3.12-slim). `--once` makes a new backup now, even if today's
+already exists (it replaces it), and exits with code 1 if that fails.
 
 Draft written with Claude (AI). Not part of the app.
 """
@@ -48,6 +59,8 @@ OUT = Path(os.environ.get("DBBACKUP_DIR", "/data/backups/rocky-db"))
 BACKUP_HOUR = int(os.environ.get("DBBACKUP_HOUR", "4"))
 KEEP_DAYS = int(os.environ.get("DBBACKUP_KEEP_DAYS", "14"))
 INTERVAL = int(os.environ.get("DBBACKUP_INTERVAL", "300"))
+FAIL_LIMIT = int(os.environ.get("DBBACKUP_FAIL_LIMIT", "3"))
+RESTORE = DB.with_name("rocky.db.restore")
 
 
 def log(msg):
@@ -101,10 +114,14 @@ def backup(day: date) -> tuple[Path, int, str]:
 
 
 def prune(today: date) -> int:
-    """Delete backups KEEP_DAYS or more days old, and leftover temporary files. Returns files deleted."""
+    """Keep the newest KEEP_DAYS good backups and delete the older ones; delete .bad copies KEEP_DAYS or
+    more days old and leftover temporary files. Returns files deleted.
+
+    Good backups are counted, not aged: when backups fail for a while, the last good ones stay."""
     deleted = 0
     if not OUT.is_dir():
         return 0
+    good = []
     for path in OUT.iterdir():
         if not path.is_file():
             continue
@@ -114,9 +131,18 @@ def prune(today: date) -> int:
                 deleted += 1
             continue
         day = file_day(path)
-        if day is not None and (today - day).days >= KEEP_DAYS:
-            path.unlink()
-            deleted += 1
+        if day is None:
+            continue
+        if path.name.endswith(".bad.db.gz"):
+            if (today - day).days >= KEEP_DAYS:
+                path.unlink()
+                deleted += 1
+        else:
+            good.append((day, path))
+    good.sort(reverse=True)
+    for _, path in good[max(KEEP_DAYS, 1):]:
+        path.unlink()
+        deleted += 1
     return deleted
 
 
@@ -127,33 +153,115 @@ def due(now: datetime, started: bool) -> bool:
     return started or now.hour >= BACKUP_HOUR
 
 
-def step(now: datetime, started: bool) -> None:
-    if not due(now, started):
-        return
+def step(now: datetime, started: bool, force: bool = False):
+    """One loop. Returns True when a good backup was made, False when a try failed, None when none was due."""
+    if not force and not due(now, started):
+        return None
+    ok = False
     try:
         target, size, check = backup(now.date())
         if check == "ok":
             log(f"backup: {target.name} ({size / 1e6:.1f} MB before gzip)")
+            ok = True
         else:
             log(f"backup: integrity check failed ({check[:200]}); kept as {target.name}, will retry")
-    except Exception as e:  # noqa: BLE001  keep running; the next loop tries again
+    except Exception as e:  # noqa: BLE001  the next loop tries again
         log(f"backup: {type(e).__name__}: {str(e)[:200]}")
     try:
         n = prune(now.date())
         if n:
-            log(f"prune: {n} deleted (keep {KEEP_DAYS} days)")
+            log(f"prune: {n} deleted (keep the newest {KEEP_DAYS} good backups)")
     except Exception as e:  # noqa: BLE001
         log(f"prune: {type(e).__name__}: {str(e)[:200]}")
+    return ok
+
+
+def unpack_checked(src: Path, dest: Path) -> dict:
+    """Unpack backup `src` to `dest` and check it. Returns {table: rows}; raises (and removes dest) if bad."""
+    tmp = dest.with_name(dest.name + ".tmp")
+    try:
+        with gzip.open(src, "rb") as gz, open(tmp, "wb") as fh:
+            shutil.copyfileobj(gz, fh)
+        conn = sqlite3.connect(f"file:{tmp}?mode=ro", uri=True)
+        try:
+            check = integrity(conn)
+            if check != "ok":
+                raise ValueError(f"integrity check failed: {check[:200]}")
+            tables = [r[0] for r in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
+            if not tables:
+                raise ValueError("the backup has no tables")
+            counts = {t: conn.execute(f'SELECT COUNT(*) FROM "{t}"').fetchone()[0] for t in tables}
+        finally:
+            conn.close()
+        tmp.replace(dest)
+        return counts
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def prepare_restore(name: str) -> dict:
+    """Unpack OUT/name (or a path) into RESTORE next to the DB, checked. The live DB is not touched."""
+    src = Path(name) if "/" in name else OUT / name
+    if not src.is_file():
+        raise FileNotFoundError(f"no backup {src}")
+    RESTORE.unlink(missing_ok=True)
+    return unpack_checked(src, RESTORE)
+
+
+def swap(now: datetime) -> Path:
+    """Put RESTORE in place of the DB. Run only while the API is stopped. Returns the folder the old DB went to."""
+    if not RESTORE.is_file():
+        raise FileNotFoundError(f"no {RESTORE.name}: run --prepare-restore first")
+    conn = sqlite3.connect(f"file:{RESTORE}?mode=ro", uri=True)
+    try:
+        check = integrity(conn)
+    finally:
+        conn.close()
+    if check != "ok":
+        raise ValueError(f"{RESTORE.name} failed the integrity check: {check[:200]}")
+    aside = DB.parent / f"broken-{now:%Y%m%d-%H%M%S}"
+    aside.mkdir()
+    for suffix in ("", "-wal", "-shm"):
+        old = DB.with_name(DB.name + suffix)
+        if old.exists():
+            old.rename(aside / old.name)
+    RESTORE.rename(DB)
+    return aside
 
 
 def main():
-    log(f"dbbackup: {DB} -> {OUT}, daily from {BACKUP_HOUR:02d}:00 KST, keep {KEEP_DAYS} days")
+    args = sys.argv[1:]
+    if "--prepare-restore" in args:
+        name = args[args.index("--prepare-restore") + 1]
+        counts = prepare_restore(name)
+        print(f"ok: {RESTORE} is ready (the live DB is untouched)")
+        for table, rows in counts.items():
+            print(f"  {table}: {rows} rows")
+        print("next: stop the API (k22 delete pod rocky-api), then run --swap")
+        return
+    if "--swap" in args:
+        aside = swap(datetime.now(KST))
+        print(f"ok: restored {DB}; the old DB files are in {aside}")
+        print("next: k22 apply -f server/k8s/ws2/api-pod.yaml")
+        return
+    if "--once" in args:
+        sys.exit(0 if step(datetime.now(KST), started=True, force=True) else 1)
+    log(f"dbbackup: {DB} -> {OUT}, daily from {BACKUP_HOUR:02d}:00 KST, "
+        f"keep the newest {KEEP_DAYS} good backups, exit after {FAIL_LIMIT} failures in a row")
     started = True
+    failures = 0
     while True:
-        step(datetime.now(KST), started)
+        result = step(datetime.now(KST), started)
         started = False
-        if "--once" in sys.argv:
-            return
+        if result is True:
+            failures = 0
+        elif result is False:
+            failures += 1
+            if failures >= FAIL_LIMIT:
+                log(f"backup failed {failures} times in a row: exiting so the Pod shows the failure")
+                sys.exit(1)
         time.sleep(INTERVAL)
 
 

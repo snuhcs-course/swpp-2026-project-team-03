@@ -1,6 +1,8 @@
 # gpu22: daily backup of the server DB (rocky.db) on the volume. Once a day from 04:00 KST, and once
 # right after the Pod starts if today's backup is missing: SQLite online backup -> integrity check ->
-# /data/backups/rocky-db/rocky-YYYY-MM-DD.db.gz. Backups 14 or more days old are deleted.
+# /data/backups/rocky-db/rocky-YYYY-MM-DD.db.gz. Keeps the newest 14 good backups (counted, so a run of
+# failures never deletes the last good ones). After 3 failed tries in a row the container exits with
+# code 1, so a failing backup shows as restarts / CrashLoopBackOff in `k22 get pods`.
 # CPU only, stays up. Code: /data/ops/dbbackup.py (restore steps are in its docstring).
 #
 #   k22 cp server/ops/dbbackup.py rocky-api:/data/ops/dbbackup.py
@@ -26,6 +28,8 @@ spec:
           value: "4"
         - name: DBBACKUP_KEEP_DAYS
           value: "14"
+        - name: DBBACKUP_FAIL_LIMIT
+          value: "3"
       resources:
         limits:
           cpu: "200m"

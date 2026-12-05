@@ -77,7 +77,7 @@ def test_missing_db_does_not_stop_the_loop(tmp_path, monkeypatch, capsys):
     assert not (tmp_path / "nope").exists()  # never creates an empty DB
 
 
-def test_prune_keeps_the_last_days(tmp_path, monkeypatch):
+def test_prune_keeps_the_newest_good_backups(tmp_path, monkeypatch):
     monkeypatch.setattr(bk, "OUT", tmp_path)
     monkeypatch.setattr(bk, "KEEP_DAYS", 14)
     for d in range(20):
@@ -91,5 +91,84 @@ def test_prune_keeps_the_last_days(tmp_path, monkeypatch):
     fresh.write_bytes(b"x")
     assert bk.prune(DAY) == 6 + 1 + 1
     names = sorted(p.name for p in tmp_path.iterdir())
-    assert len([n for n in names if n.endswith(".db.gz")]) == 14
+    good = [n for n in names if n.endswith(".db.gz")]
+    assert len(good) == 14 and good[-1] == "rocky-2026-12-07.db.gz"
     assert "notes.txt" in names and fresh.name in names and stale.name not in names
+
+
+def test_weeks_of_failures_keep_the_last_good_backups(tmp_path, monkeypatch):
+    """Backups stopped working on 11/20; three weeks later the last good ones are still there."""
+    monkeypatch.setattr(bk, "OUT", tmp_path)
+    monkeypatch.setattr(bk, "KEEP_DAYS", 14)
+    last_good = date(2026, 11, 20)
+    for d in range(3):
+        (tmp_path / f"rocky-{last_good - timedelta(days=d):%Y-%m-%d}.db.gz").write_bytes(b"x")
+    for d in range(21):  # a failed copy every day since
+        (tmp_path / f"rocky-{last_good + timedelta(days=d + 1):%Y-%m-%d}.bad.db.gz").write_bytes(b"x")
+    bk.prune(last_good + timedelta(days=21))
+    names = {p.name for p in tmp_path.iterdir()}
+    assert {"rocky-2026-11-18.db.gz", "rocky-2026-11-19.db.gz", "rocky-2026-11-20.db.gz"} <= names
+    assert len([n for n in names if n.endswith(".bad.db.gz")]) == 14  # old failed copies do go
+
+
+def test_main_exits_after_repeated_failures(tmp_path, monkeypatch):
+    monkeypatch.setattr(bk, "DB", tmp_path / "gone" / "rocky.db")
+    monkeypatch.setattr(bk, "OUT", tmp_path / "backups")
+    monkeypatch.setattr(bk, "FAIL_LIMIT", 3)
+    monkeypatch.setattr(bk, "INTERVAL", 0)
+    monkeypatch.setattr(bk.sys, "argv", ["dbbackup.py"])
+    monkeypatch.setattr(bk, "datetime", type("D", (datetime,), {
+        "now": staticmethod(lambda tz=None: datetime(2026, 12, 7, 5, 0, tzinfo=KST))}))
+    with pytest.raises(SystemExit) as e:
+        bk.main()
+    assert e.value.code == 1
+
+
+def test_once_replaces_todays_backup(db, monkeypatch):
+    now = datetime(2026, 12, 7, 15, 0, tzinfo=KST)
+    assert bk.step(now, started=False) is True
+    db.execute("INSERT INTO users (email) VALUES ('late@x')")
+    assert bk.step(now, started=False) is None  # the loop: today's backup exists
+    assert bk.step(now, started=False, force=True) is True  # --once: a new one anyway
+    raw = gzip.decompress(bk.backup_path(now.date()).read_bytes())
+    path = bk.OUT / "check.db"
+    path.write_bytes(raw)
+    assert sqlite3.connect(str(path)).execute("SELECT COUNT(*) FROM users").fetchone()[0] == 51
+
+
+@pytest.fixture
+def restore_env(db, monkeypatch):
+    monkeypatch.setattr(bk, "RESTORE", bk.DB.with_name("rocky.db.restore"))
+    bk.backup(DAY)
+    db.execute("DELETE FROM users")  # the mistake to undo
+    return db
+
+
+def test_restore_unpacks_and_checks_before_touching_the_db(restore_env):
+    counts = bk.prepare_restore("rocky-2026-12-07.db.gz")
+    assert counts == {"users": 50}
+    assert bk.RESTORE.is_file()
+    live = sqlite3.connect(str(bk.DB))
+    assert live.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0  # untouched until --swap
+
+
+def test_restore_with_a_wrong_or_broken_file_leaves_the_db_alone(restore_env):
+    with pytest.raises(FileNotFoundError):
+        bk.prepare_restore("rocky-2026-12-31.db.gz")  # date not changed / no such backup
+    broken = bk.OUT / "rocky-2026-12-06.db.gz"
+    broken.write_bytes(b"not gzip")
+    with pytest.raises(Exception):
+        bk.prepare_restore(broken.name)
+    assert not bk.RESTORE.exists()
+    assert not any(p.name.endswith(".tmp") for p in bk.DB.parent.iterdir())
+    with pytest.raises(FileNotFoundError):
+        bk.swap(datetime(2026, 12, 7, 12, 0, tzinfo=KST))  # nothing prepared: the DB stays
+    assert bk.DB.is_file()
+
+
+def test_swap_puts_the_backup_in_place_and_keeps_the_old_files(restore_env):
+    restore_env.close()  # the API is stopped before --swap
+    bk.prepare_restore("rocky-2026-12-07.db.gz")
+    aside = bk.swap(datetime(2026, 12, 7, 12, 0, tzinfo=KST))
+    assert sqlite3.connect(str(bk.DB)).execute("SELECT COUNT(*) FROM users").fetchone()[0] == 50
+    assert (aside / "rocky.db").is_file() and not bk.RESTORE.exists()
