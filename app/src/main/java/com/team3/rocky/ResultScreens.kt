@@ -125,6 +125,9 @@ import com.team3.rocky.score.ScoreLayout
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
+
+private val liveResultPlayers = AtomicInteger(0)
 
 /** "1:05"처럼 */
 private fun mmss(ms: Int): String {
@@ -182,7 +185,13 @@ fun ResultScreen(
     var playerGeneration by remember { mutableIntStateOf(0) }
     var dragging by remember { mutableStateOf<Float?>(null) }
     var follow by remember { mutableStateOf(true) }
-    DisposableEffect(Unit) { onDispose { player.release() } }
+    DisposableEffect(player) {
+        if (BuildConfig.DEBUG) liveResultPlayers.incrementAndGet()
+        onDispose {
+            try { player.release() }
+            finally { if (BuildConfig.DEBUG) liveResultPlayers.decrementAndGet() }
+        }
+    }
     fun resetPlayback() {
         playerGeneration++
         player.setOnSeekCompleteListener(null)
@@ -369,13 +378,18 @@ fun ResultScreen(
         if (!audioOn || changingKey) return
         val start = clock?.seekPositionMs(measure) ?: return
         dragging = null
+        val before = loadedPath
+        val beforePlaying = BuildConfig.DEBUG && before != null && player.isPlaying
         val wasPlaying = playing
         // 탭할 때마다 현재 악보의 파트 음원을 다시 준비한다. 재생 중인 디코더 버퍼도 함께 비운다.
         val loaded = load(audioBase, start, wasPlaying)
         if (BuildConfig.DEBUG) {
             val root = local?.dir?.absolutePath?.plus(java.io.File.separator).orEmpty()
             fun source(path: String?) = path?.removePrefix(root) ?: "none"
-            Log.d("RockyPlayback", "measure=${measure + 1} part=$audioBase loaded=${source(loadedPath)} expected=${source(audioPath)} resume=$wasPlaying success=$loaded")
+            Log.d("RockyPlayback", "measure=${measure + 1} part=$audioBase " +
+                "before=${source(before)} beforePlaying=$beforePlaying " +
+                "loaded=${source(loadedPath)} expected=${source(audioPath)} " +
+                "resume=$wasPlaying success=$loaded resultPlayers=${liveResultPlayers.get()}")
         }
     }
     // 마디를 못 찾은 악보(MIDI가 없거나 줄을 못 읽음)는 재생 시간 비율로 쪽을 넘긴다. 마디를 찾았으면 ScoreSheet가 그 쪽·줄로 넘긴다.
