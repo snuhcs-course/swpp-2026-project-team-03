@@ -41,6 +41,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         AppSettings.load(this)
+        // 약관 동의(회원가입·로그인) 전에는 앱 사용 기록을 모으지 않는다.
+        AppEvents.consented = FirstRun.termsAgreed(this)
         AppEvents.start(this)
         CrashReports.start()
         CrashReports.consent(FirstRun.termsAgreed(this))

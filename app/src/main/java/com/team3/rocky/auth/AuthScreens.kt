@@ -1008,7 +1008,7 @@ private fun InfoRow(label: String, value: String) {
     }
 }
 
-// 처음 켤 때 동의한 이용 약관과 같은 내용 (Onboarding.kt termsItems). 정식 약관은 서비스 공개 전에 따로 작성해야 한다.
+// 이용 약관 본문 (Onboarding.kt termsItems). 정식 약관은 서비스 공개 전에 따로 작성해야 한다.
 private fun terms() = tr("서비스 이용약관", "Terms of service") to
     com.team3.rocky.termsItems().joinToString("\n\n") { "${it.title}\n${it.body}" }
 
