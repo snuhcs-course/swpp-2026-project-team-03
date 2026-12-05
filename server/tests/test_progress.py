@@ -65,6 +65,19 @@ def test_result_lists_pdf_and_midi_per_part(tmp_path):
     assert "manifest.json" not in allowed_paths(r)
 
 
+def test_transcribed_only_audio_is_served_only_when_present(tmp_path):
+    write_outputs(tmp_path)
+    contract_path = tmp_path / "scores" / "score_outputs.json"
+    contract = json.loads(contract_path.read_text())
+    contract["audio"]["transcribed_only"] = {"mp3": "scores/transcribed_only.mp3"}
+    contract_path.write_text(json.dumps(contract))
+    assert result_files(tmp_path)["transcribed_only_mp3"] is None
+    (tmp_path / "scores" / "transcribed_only.mp3").write_bytes(b"ID3recorded")
+    result = result_files(tmp_path)
+    assert result["transcribed_only_mp3"] == "scores/transcribed_only.mp3"
+    assert "scores/transcribed_only.mp3" in allowed_paths(result)
+
+
 def test_result_passes_faint_parts_from_manifest(tmp_path):
     import json
     write_outputs(tmp_path)

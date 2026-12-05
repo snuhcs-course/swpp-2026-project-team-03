@@ -3,7 +3,13 @@ import time
 
 from test_api import setup, upload  # noqa: F401  (pytest fixture)
 
-from rocky_server.jobs import audio_expires_at, drop_expired_audio
+from rocky_server.jobs import audio_expires_at, drop_expired_audio, without_audio
+
+
+def test_expiry_hides_transcribed_only_mix():
+    result = {"full_band": {"mp3": "scores/band.mp3"}, "instruments": {},
+              "transcribed_only_mp3": "scores/transcribed_only.mp3"}
+    assert "transcribed_only_mp3" not in without_audio(result)
 
 
 def finished(client, store, worker):
