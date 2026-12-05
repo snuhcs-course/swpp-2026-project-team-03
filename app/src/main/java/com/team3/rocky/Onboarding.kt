@@ -1,45 +1,40 @@
 // AI-generated with Claude Code, 2026-11-13
 package com.team3.rocky
 
+import com.team3.rocky.telemetry.AppEvents
+import com.team3.rocky.telemetry.CrashReports
 import androidx.compose.foundation.layout.widthIn
-import android.app.Activity
 import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -67,8 +62,9 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 
 /**
- * 처음 켤 때 한 번 보는 것들: 이용 약관 동의(동의해야 앱을 쓸 수 있다)와 사용 안내 슬라이드.
- * 이 휴대폰에 저장한다 (회원과 상관없이 기기마다 한 번).
+ * 이 휴대폰에 저장하는 처음 상태: 이용 약관에 동의했는지, 사용 안내 슬라이드를 닫았는지.
+ * 약관은 회원가입 화면에서 동의한다(필수). 이 휴대폰에서 회원가입하거나 로그인하면 동의한 것으로 기록하고,
+ * 그전에는 앱 사용 기록·오류 기록을 보내지 않는다 (개인정보 안내 6조).
  */
 object FirstRun {
     private const val PREF = "rocky_first_run"
@@ -85,6 +81,17 @@ object FirstRun {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE)
     fun termsAgreed(ctx: Context) = prefs(ctx).getInt(KEY_TERMS, 0) >= TERMS_VERSION
     fun agreeTerms(ctx: Context) = prefs(ctx).edit().putInt(KEY_TERMS, TERMS_VERSION).apply()
+
+    /**
+     * 회원가입(약관 필수 동의)이나 로그인(가입 때 동의한 회원)을 마쳤을 때 부른다.
+     * 이 휴대폰에서 처음이면 동의를 기록하고, 앱 사용 기록과 오류 기록(Crashlytics)을 켠다.
+     */
+    fun agreedBySignIn(ctx: Context) {
+        if (termsAgreed(ctx)) return
+        agreeTerms(ctx)
+        AppEvents.consented = true
+        CrashReports.consent(agreed = true, justAgreed = true)
+    }
     fun guideOff(ctx: Context) = prefs(ctx).getBoolean(KEY_GUIDE_OFF, false)
     fun setGuideOff(ctx: Context) = prefs(ctx).edit().putBoolean(KEY_GUIDE_OFF, true).apply()
 }
@@ -92,7 +99,7 @@ object FirstRun {
 /** 약관 한 조항. */
 internal class TermsItem(val title: String, val body: String)
 
-/** ROCKY 이용 약관 (처음 켤 때 화면과 회원가입의 '서비스 이용약관' 보기에서 같이 쓴다). */
+/** ROCKY 이용 약관 (회원가입의 '(필수) 서비스 이용약관' 보기에서 쓴다). */
 internal fun termsItems() = listOf(
     TermsItem(
         tr("1. 개인 연습용으로만 써 주세요", "1. Personal practice only"),
@@ -145,59 +152,6 @@ internal fun termsItems() = listOf(
         ),
     ),
 )
-
-/**
- * 처음 켤 때 보는 이용 약관. 동의해야 앱을 쓸 수 있고, '동의하지 않음'이면 앱을 닫는다.
- */
-@Composable
-fun TermsScreen(onAgree: () -> Unit) {
-    val ctx = LocalContext.current
-    val cs = MaterialTheme.colorScheme
-    var checked by remember { mutableStateOf(false) }
-    Surface(Modifier.fillMaxSize(), color = cs.background) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                Spacer(Modifier.height(28.dp))
-                Text("ROCKY", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = cs.primary, letterSpacing = (-0.5).sp)
-                Spacer(Modifier.height(10.dp))
-                Text(tr("시작하기 전에 확인해 주세요", "Before you get started"),
-                    fontSize = 26.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                Text(tr("ROCKY 이용 약관이에요.\n동의해야 앱을 쓸 수 있어요.", "These are ROCKY's terms of use.\nYou need to agree to use the app."),
-                    fontSize = 14.sp, color = cs.onSurfaceVariant, lineHeight = 20.sp)
-                Spacer(Modifier.height(20.dp))
-                termsItems().forEach { item ->
-                    Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
-                        Text(item.title, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(4.dp))
-                        Text(item.body, fontSize = 14.sp, lineHeight = 21.sp, color = cs.onSurfaceVariant)
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
-            }
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { checked = !checked }
-                    .padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(checked = checked, onCheckedChange = { checked = it })
-                Text(tr("위 내용을 모두 읽었고 동의해요", "I've read and agree to all of the above"),
-                    fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth().padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(
-                    shape = ButtonShape, onClick = { (ctx as? Activity)?.finish() },
-                    modifier = Modifier.weight(1f).height(54.dp),
-                ) { Text(tr("동의하지 않음", "Don't agree"), maxLines = 1) }
-                Button(
-                    shape = ButtonShape, onClick = onAgree, enabled = checked,
-                    modifier = Modifier.weight(1.4f).height(54.dp),
-                ) { Text(tr("동의하고 시작하기", "Agree and start"), fontWeight = FontWeight.Bold, maxLines = 1) }
-            }
-        }
-    }
-}
 
 /** 안내 그림 칸 높이 (모든 장 같음). */
 private val GUIDE_ART = 190.dp

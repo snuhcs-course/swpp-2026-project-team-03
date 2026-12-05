@@ -162,27 +162,19 @@ enum class Tab(private val ko: String, private val en: String) {
 @Composable
 fun RockyApp() {
     val ctx = LocalContext.current
-    // 처음 켤 때: 이용 약관에 동의해야 앱을 쓸 수 있다. 그다음 사용 안내 슬라이드 (처음 한 번만, 다시 보려면 홈 '이렇게 만들어요').
-    var termsOk by remember { mutableStateOf(FirstRun.termsAgreed(ctx)) }
-    if (!termsOk) {
-        LaunchedEffect(Unit) { AppEvents.screen("terms") }
-        TermsScreen(onAgree = {
-            FirstRun.agreeTerms(ctx)
-            com.team3.rocky.telemetry.CrashReports.consent(agreed = true, justAgreed = true)
-            termsOk = true
-        })
-        return
-    }
-    var guide by remember { mutableStateOf(!FirstRun.guideOff(ctx) && !FirstRun.guideShownThisRun) }
-    if (guide) {
-        LaunchedEffect(Unit) { AppEvents.log("guide_opened") }
-        OnboardingDialog(onDone = { FirstRun.guideShownThisRun = true; guide = false })
-    }
+    // 처음 켜면 바로 앱 화면(로그인 안 했으면 로그인)이 나온다. 이용 약관은 회원가입 화면에서 동의한다.
     val auth = remember { AuthRepository(ctx) }
     val bands: BandRepository = remember { Backend.bands(ctx) }
     // 앱을 켤 때 로그인 상태가 남아 있으면 바로 홈, 아니면 로그인 화면에서 시작한다.
     var user by remember { mutableStateOf(auth.currentUser()) }
     val stack = remember { mutableStateListOf(if (user != null) Screen.Main else Screen.Login) }
+    // 사용 안내 슬라이드는 처음 로그인(회원가입)해서 홈에 들어왔을 때 한 번 저절로 뜬다.
+    // 닫으면 이 휴대폰에서는 다시 저절로 뜨지 않고, 홈 '이렇게 만들어요'에서 다시 볼 수 있다.
+    var guideDone by remember { mutableStateOf(FirstRun.guideOff(ctx) || FirstRun.guideShownThisRun) }
+    if (user != null && !guideDone) {
+        LaunchedEffect(Unit) { AppEvents.log("guide_opened") }
+        OnboardingDialog(onDone = { FirstRun.guideShownThisRun = true; guideDone = true })
+    }
     var tab by remember { mutableStateOf(Tab.NEW) }
     var lineup by remember { mutableStateOf(setOf<String>()) }
     // 개인 연습용(내가 연주할 악기만)인지, 밴드 합주용인지.
@@ -370,9 +362,9 @@ fun RockyApp() {
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when (val s = stack.last()) {
-            Screen.Login -> LoginScreen(auth, onLoggedIn = { AppEvents.log("login_done"); signedIn(it) }, onSignUp = { go(Screen.SignUp) },
+            Screen.Login -> LoginScreen(auth, onLoggedIn = { FirstRun.agreedBySignIn(ctx); AppEvents.log("login_done"); signedIn(it) }, onSignUp = { go(Screen.SignUp) },
                 onForgotPassword = { go(Screen.ResetPassword) })
-            Screen.SignUp -> SignUpScreen(auth, onBack = { back() }, onSignedUp = { AppEvents.log("signup_done"); signedIn(it) })
+            Screen.SignUp -> SignUpScreen(auth, onBack = { back() }, onSignedUp = { FirstRun.agreedBySignIn(ctx); AppEvents.log("signup_done"); signedIn(it) })
             Screen.ResetPassword -> PasswordResetScreen(auth, onBack = { back() }, onDone = { back() })
             Screen.Account -> user?.let { u ->
                 AccountScreen(
