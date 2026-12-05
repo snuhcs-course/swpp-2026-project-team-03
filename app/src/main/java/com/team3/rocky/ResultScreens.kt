@@ -172,7 +172,7 @@ fun ResultScreen(
 
     // ----- 재생 -----
     val player = remember { MediaPlayer() }
-    var loadedBase by remember { mutableStateOf<String?>(null) }
+    var loadedPath by remember { mutableStateOf<String?>(null) }
     var playing by remember { mutableStateOf(false) }
     var position by remember { mutableIntStateOf(0) }
     var duration by remember { mutableIntStateOf(0) }
@@ -185,7 +185,7 @@ fun ResultScreen(
     LaunchedEffect(Unit) { while (true) { delay(60_000); clockNow = System.currentTimeMillis() } }
     val audioOn = local?.audioAvailable(clockNow) == true
     LaunchedEffect(audioOn) {
-        if (!audioOn && loadedBase != null) { player.reset(); playing = false; loadedBase = null; position = 0; duration = 0 }
+        if (!audioOn && loadedPath != null) { player.reset(); playing = false; loadedPath = null; position = 0; duration = 0 }
     }
 
     /** 선택한 파트의 음원을 준비한다. 위치는 그대로 이어서 재생할 수 있게 [startAt]으로 옮긴다. */
@@ -205,22 +205,23 @@ fun ResultScreen(
             duration = player.duration
             player.seekTo(startAt.coerceIn(0, duration))
             position = startAt.coerceIn(0, duration)
-            loadedBase = base
+            loadedPath = path
             true
         } catch (e: Exception) {
             AppEvents.error("playback_failed", work.jobId)
             Toast.makeText(ctx, tr("재생할 수 없어요", "Can't play this"), Toast.LENGTH_SHORT).show()
-            loadedBase = null
+            loadedPath = null
             false
         }
     }
 
     val audioBase = baseOf(selectedPart)
+    val audioPath = local?.audio(serverPart(audioBase))?.absolutePath
 
     fun togglePlay() {
         if (playing) { player.pause(); playing = false; return }
         if (changingKey) return
-        if (loadedBase != audioBase && !load(audioBase, position)) return
+        if ((loadedPath == null || loadedPath != audioPath) && !load(audioBase, position)) return
         player.start(); playing = true
         AppEvents.log("playback_started", work.jobId, mapOf("part" to (selectedPart ?: "band")))
     }
@@ -232,7 +233,7 @@ fun ResultScreen(
         // 듣던 위치에서 새 파트로 이어서 재생한다.
         val wasPlaying = playing
         val newBase = baseOf(part)
-        if (loadedBase != null && loadedBase != newBase) {
+        if (loadedPath != null && loadedPath != local?.audio(serverPart(newBase))?.absolutePath) {
             if (load(newBase, position) && wasPlaying) player.start() else playing = false
         }
     }
@@ -259,8 +260,9 @@ fun ResultScreen(
         }
     }
     // 마디 위치: 악보 그림에서 찾은 줄·마디선과, MIDI로 계산한 마디 시작 시간
-    var measures by remember { mutableStateOf<MeasureLayout?>(null) }
-    var clock by remember { mutableStateOf<MeasureClock?>(null) }
+    // 파트를 바꾸는 즉시 이전 악보의 탭 영역과 마디 시계를 비운다.
+    var measures by remember(scoreBase, local?.dir, local?.semitones) { mutableStateOf<MeasureLayout?>(null) }
+    var clock by remember(scoreBase, local?.dir, local?.semitones) { mutableStateOf<MeasureClock?>(null) }
     val widthPx = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() }
     LaunchedEffect(scoreBase, local?.semitones) {
         // 새 악보의 첫 쪽이 나올 때까지는 보던 악보를 그대로 둔다 (빈 화면이 깜빡이지 않게). 칠하기만 지운다.
@@ -319,7 +321,7 @@ fun ResultScreen(
         if (!audioOn || changingKey) return
         val start = clock?.seekPositionMs(measure) ?: return
         dragging = null
-        if (loadedBase != audioBase) {
+        if (loadedPath == null || loadedPath != audioPath) {
             val wasPlaying = playing
             if (!load(audioBase, start)) { playing = false; return }
             if (wasPlaying) player.start()
@@ -347,7 +349,7 @@ fun ResultScreen(
                 }
                 player.reset()
                 playing = false
-                loadedBase = null
+                loadedPath = null
                 position = 0
                 duration = 0
                 local = updated
@@ -469,7 +471,7 @@ fun ResultScreen(
             followBox = follow && playing,
             tapLayout = measures?.takeIf {
                 it.exact && clock != null && audioOn && !changingKey &&
-                    local?.audio(serverPart(audioBase)) != null
+                    audioPath != null
             },
             onMeasureTap = ::seekMeasure,
             ratingPage = ratingPage,
