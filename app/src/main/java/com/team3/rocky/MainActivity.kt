@@ -1,5 +1,7 @@
 package com.team3.rocky
 
+import android.content.Context
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -13,6 +15,14 @@ import com.team3.rocky.telemetry.AppEvents
 import com.team3.rocky.telemetry.CrashReports
 
 class MainActivity : ComponentActivity() {
+    // 글자 크기를 휴대폰 설정과 상관없이 TEXT_SCALE로 고정한다 (#105).
+    // RockyTheme만 고정하면 팝업·튜토리얼(Dialog)·Toast는 새 창이라 휴대폰 글자 크기를 다시 따라가므로,
+    // 화면 전체의 설정(Context)에서 고정한다.
+    override fun attachBaseContext(newBase: Context) {
+        val config = Configuration(newBase.resources.configuration).apply { fontScale = TEXT_SCALE }
+        super.attachBaseContext(newBase.createConfigurationContext(config))
+    }
+
     // 앱을 보고 있는지. 안 보는 동안 악보 만들기가 멈추면 휴대폰 알림으로 알린다 (progress/JobNotifier).
     override fun onStart() {
         super.onStart()
