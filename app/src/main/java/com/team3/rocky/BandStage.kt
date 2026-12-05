@@ -110,6 +110,10 @@ fun BandStageScreen(
 
     val picked = SUMMARY_ORDER.filter { it in lineup }
     val names = picked.map { spotLabel(it) }
+    val guitar2Index = picked.indexOf(Demo.GUITAR2)
+    val summary = if (AppSettings.lang == Lang.EN && guitar2Index >= 0 && guitar2Index < names.lastIndex) {
+        names.take(guitar2Index + 1).joinToString(" · ") + "\n" + names.drop(guitar2Index + 1).joinToString(" · ")
+    } else names.joinToString(" · ")
 
     Page(tr("1 / 2단계", "Step 1 of 2"), onBack, actions = { StepBars(1) }, bottom = {
         Column {
@@ -125,8 +129,8 @@ fun BandStageScreen(
                     if (names.isEmpty()) {
                         Text(tr("아직 고른 악기가 없어요", "Nothing picked yet"), fontSize = 14.sp, color = cs.onSurfaceVariant, maxLines = 1)
                     } else {
-                        Text(names.joinToString(" · "), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = cs.primary,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(summary, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = cs.primary,
+                            maxLines = if (AppSettings.lang == Lang.EN) 2 else 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Spacer(Modifier.width(12.dp))
