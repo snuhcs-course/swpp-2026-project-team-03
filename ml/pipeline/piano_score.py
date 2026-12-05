@@ -529,9 +529,12 @@ def _harmony(symbol: str) -> ET.Element | None:
 def add_chord_symbols(document: ET.ElementTree, staff_ids: tuple[str, ...],
                       chords: dict[int, list[tuple[float, str]]]) -> int:
     """Write chord names ({bar: [(position 0..1 in the bar, name)]}, as chord_symbols.py
-    estimates them) above the first staff. A chord goes on the note or rest that starts at
-    its position, on the first staff that has one there; if none does (a note is held
-    across it), it is left out rather than drawn somewhere else. Returns the chords written."""
+    estimates them) above the first staff. A chord goes on the first staff's note or rest
+    that starts at its position. If the first staff holds a note or rest across it (a
+    whole-bar rest, a tied chord), the chord is still written there, moved to its position
+    with <location> tags, as long as some listed staff has a note or rest starting at that
+    position for MuseScore to hang it on. If none does, it is left out rather than drawn
+    somewhere else. Returns the chords written."""
     score = document.getroot().find("Score")
     bodies = {b.get("id"): b for b in score.findall("Staff")}
     staves = [bodies[i].findall("Measure") for i in staff_ids]
@@ -541,27 +544,57 @@ def add_chord_symbols(document: ET.ElementTree, staff_ids: tuple[str, ...],
         for signature in measure.iter("TimeSig"):
             bar = Fraction(int(signature.findtext("sigN")), int(signature.findtext("sigD")))
             break
+        top = measure.find("voice")
         for position, symbol in chords.get(index, ()):
             harmony = _harmony(symbol)
             if harmony is None:
                 continue
             target = Fraction(position).limit_denominator(64) * bar
-            for measures in staves:
-                voice = measures[index].find("voice") if index < len(measures) else None
-                slot = None
-                for t, element in _voice_events(voice, bar):
-                    if t >= target:
-                        slot = element if t == target else None
-                        break
-                if slot is not None:
-                    elements = list(voice)
-                    at = elements.index(slot)
-                    while at > 0 and _is_grace(elements[at - 1]):
-                        at -= 1  # before the grace notes that lead into it
-                    voice.insert(at, harmony)
-                    written += 1
-                    break
+            events = list(_voice_events(top, bar))
+            slot = next((element for t, element in events if t == target), None)
+            if slot is not None:
+                _insert_before(top, slot, [harmony])
+                written += 1
+                continue
+            if not any(t == target for measures in staves[1:] if index < len(measures)
+                       for t, _ in _voice_events(measures[index].find("voice"), bar)):
+                continue
+            held = [(t, element) for t, element in events if t < target]
+            if not held:
+                continue
+            start, element = held[-1]
+            step = target - start
+            _insert_before(top, element, [_location(0, step), harmony, _location(0, -step)])
+            written += 1
     return written
+
+
+def _insert_before(voice: ET.Element, element: ET.Element, new: list[ET.Element]) -> None:
+    """Insert `new` before `element`, and before the grace notes that lead into it."""
+    elements = list(voice)
+    at = elements.index(element)
+    while at > 0 and _is_grace(elements[at - 1]):
+        at -= 1
+    for offset, item in enumerate(new):
+        voice.insert(at + offset, item)
+
+
+def remove_chord_symbols(score: ET.Element) -> int:
+    """Remove every <Harmony>, with the <location> pair add_chord_symbols put around it."""
+    removed = 0
+    for voice in score.iter("voice"):
+        elements = list(voice)
+        for at, element in enumerate(elements):
+            if element.tag != "Harmony":
+                continue
+            voice.remove(element)
+            removed += 1
+            before = elements[at - 1] if at > 0 else None
+            after = elements[at + 1] if at + 1 < len(elements) else None
+            if before is not None and after is not None and before.tag == after.tag == "location":
+                voice.remove(before)
+                voice.remove(after)
+    return removed
 
 
 # ---------------------------------------------------------------- driver
