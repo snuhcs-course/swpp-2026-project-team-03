@@ -377,18 +377,20 @@ fun ResultScreen(
     fun seekMeasure(measure: Int) {
         if (!audioOn || changingKey) return
         val start = clock?.seekPositionMs(measure) ?: return
+        val partAtTap = baseOf(selectedPart)
+        val expectedAtTap = local?.audio(serverPart(partAtTap))?.absolutePath
         dragging = null
         val before = loadedPath
         val beforePlaying = BuildConfig.DEBUG && before != null && player.isPlaying
         val wasPlaying = playing
         // 탭할 때마다 현재 악보의 파트 음원을 다시 준비한다. 재생 중인 디코더 버퍼도 함께 비운다.
-        val loaded = load(audioBase, start, wasPlaying)
+        val loaded = load(partAtTap, start, wasPlaying)
         if (BuildConfig.DEBUG) {
             val root = local?.dir?.absolutePath?.plus(java.io.File.separator).orEmpty()
             fun source(path: String?) = path?.removePrefix(root) ?: "none"
-            Log.d("RockyPlayback", "measure=${measure + 1} part=$audioBase " +
+            Log.d("RockyPlayback", "measure=${measure + 1} part=$partAtTap " +
                 "before=${source(before)} beforePlaying=$beforePlaying " +
-                "loaded=${source(loadedPath)} expected=${source(audioPath)} " +
+                "loaded=${source(loadedPath)} expected=${source(expectedAtTap)} " +
                 "resume=$wasPlaying success=$loaded resultPlayers=${liveResultPlayers.get()}")
         }
     }
