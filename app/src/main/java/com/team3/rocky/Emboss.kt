@@ -94,7 +94,7 @@ fun Modifier.inset(shape: Shape, cs: ColorScheme, bg: Color = cs.background): Mo
 
 /**
  * 주요 버튼 (Material Button 자리). 쨍한 주황으로 떠 있고, 누르면 살짝 작아지며 그림자가 줄어든다.
- * 쓸 수 없을 때는 눌린 홈 모양 + 흐린 글자.
+ * 쓸 수 없을 때는 그림자 없는 흐린 면 + 흐린 글자.
  */
 @Composable
 fun Button(
@@ -151,7 +151,8 @@ private fun EmbossButtonBase(
         modifier
             .defaultMinSize(minWidth = ButtonDefaults.MinWidth, minHeight = ButtonDefaults.MinHeight)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .then(if (enabled) surface(pressed) else Modifier.inset(shape, cs, cs.surface))
+            // 쓸 수 없을 때는 그림자 없이 평평하고 흐리게 (떠 있는 보조 버튼과 헷갈리지 않게).
+            .then(if (enabled) surface(pressed) else Modifier.clip(shape).background(cs.onSurface.copy(alpha = 0.10f)))
             .clickable(
                 interactionSource = source, indication = ripple(color = rippleColor),
                 enabled = enabled, role = Role.Button, onClick = onClick,

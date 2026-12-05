@@ -212,7 +212,7 @@ fun BandJoinScreen(user: User, repo: BandRepository, onBack: () -> Unit, onDone:
             }
             Spacer(Modifier.height(20.dp))
             Text(tr("이 밴드에서 연주하는 악기", "What you play in this band"), fontWeight = FontWeight.SemiBold)
-            Text(tr("여러 개 고를 수 있어요.\n공유된 악보를 열면 이 악기가 먼저 골라져 있어요.", "Pick any.\nShared scores open on your instrument."),
+            Text(tr("중복 선택 가능해요.\n공유된 악보를 열면 이 악기가 먼저 골라져 있어요.", "Pick any.\nShared scores open on your instrument."),
                 fontSize = 13.sp, color = cs.onSurfaceVariant)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

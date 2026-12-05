@@ -357,19 +357,22 @@ fun SignUpScreen(auth: AuthRepository, onBack: () -> Unit, onSignedUp: (User) ->
                 }),
                 onNext = { if (needCode && !codeVerified) sendCode() else focus.moveFocus(FocusDirection.Down) },
             )
-            if (needCode && codeSentTo != null && !codeVerified) {
+            // 인증이 끝나도 칸은 그대로 두고(고칠 수는 없음) 밑에 초록 안내를 남긴다 (12/5 챈).
+            if (needCode && codeSentTo != null) {
                 Spacer(Modifier.height(8.dp))
                 AuthField(
                     value = form.code,
                     onValueChange = { v -> edit { it.copy(code = v.filter { c -> c.isDigit() }.take(6)) }; codeMsg = null },
                     label = tr("인증코드 6자리", "6-digit code"), keyboardType = KeyboardType.NumberPassword, tag = "signup_code",
-                    error = codeErr,
-                    hint = tr("${codeSentTo}로 보냈어요. 10분 안에 입력해 주세요 (메일이 없으면 스팸함도 확인해 주세요)",
+                    error = codeErr.takeIf { !codeVerified },
+                    hint = if (codeVerified) tr("✓ 인증되었어요", "✓ Verified")
+                    else tr("${codeSentTo}로 보냈어요. 10분 안에 입력해 주세요 (메일이 없으면 스팸함도 확인해 주세요)",
                         "Sent to $codeSentTo. Enter it within 10 minutes (check spam if you can't find it)"),
-                    trailing = {
+                    readOnly = codeVerified,
+                    trailing = if (codeVerified) null else ({
                         TextButton(onClick = { verifyCode() }, enabled = form.code.length == 6 && !checking,
                             modifier = Modifier.testTag("signup_verify_code")) { Text(tr("확인", "Verify"), fontSize = 13.sp) }
-                    },
+                    }),
                     imeAction = ImeAction.Done, onDone = { verifyCode() },
                 )
             }
@@ -696,7 +699,7 @@ fun AccountScreen(
                 imeAction = ImeAction.Done, onDone = { focus.clearFocus() },
             )
             Spacer(Modifier.height(12.dp))
-            Text(tr("연주하는 악기 (여러 개 가능)", "Instruments you play (pick any)"), fontWeight = FontWeight.Bold)
+            Text(tr("연주하는 악기 (중복 선택 가능)", "Instruments you play (pick any)"), fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(10.dp))
             PartChips(parts) { p -> parts = if (p in parts) parts - p else parts + p; error = null }
 
@@ -716,14 +719,13 @@ fun AccountScreen(
                 Switch(checked = dark, onCheckedChange = { dark = it },
                     modifier = Modifier.testTag("dark_mode"))
             }
+            // '수정'을 눌러야 적용된다는 안내는 바꾼 칸 바로 밑에 (다크 모드면 다크 모드 밑, 언어면 언어 밑).
+            if (dark != AppSettings.dark) ApplyHint()
 
             Spacer(Modifier.height(24.dp))
             SectionLabel(tr("언어", "Language"))
             LanguageSwitch(Modifier.fillMaxWidth(), fill = true, selected = lang, onSelect = { lang = it })
-            if (settingsDirty) {
-                Spacer(Modifier.height(6.dp))
-                Text(tr("아래 '수정'을 누르면 적용돼요", "Tap 'Update' below to apply"), fontSize = 12.sp, color = cs.primary)
-            }
+            if (lang != AppSettings.lang) ApplyHint()
 
             Spacer(Modifier.height(24.dp))
             SectionLabel(tr("계정", "Account"))
@@ -736,17 +738,7 @@ fun AccountScreen(
             TextButton(onClick = { reporting = true }, modifier = Modifier.testTag("report_problem")) {
                 Text(tr("문제 신고하기", "Report a problem"))
             }
-            // Debug builds only: a crash on purpose, to check Crashlytics with the screen name (beta plan I7).
-            if (com.team3.rocky.BuildConfig.DEBUG) {
-                TextButton(onClick = { com.team3.rocky.telemetry.CrashReports.testCrash() }, modifier = Modifier.testTag("test_crash")) {
-                    val on = com.team3.rocky.telemetry.CrashReports.enabled
-                    Text(
-                        tr("테스트 크래시 보내기 (디버그, 크래시 보고 ${if (on) "켜짐" else "꺼짐: google-services.json 없음"})",
-                            "Send a test crash (debug, crash reports ${if (on) "on" else "off: no google-services.json"})"),
-                        color = cs.onSurfaceVariant, fontSize = 13.sp,
-                    )
-                }
-            }
+            // 테스트 크래시 버튼(디버그 빌드)은 12/5 화면에서 뺐다. 크래시 보고(CrashReports) 자체는 그대로 켜져 있다.
             TextButton(onClick = { confirm = true }, modifier = Modifier.testTag("logout")) {
                 Text(tr("로그아웃", "Log out"), color = cs.error)
             }
@@ -906,12 +898,13 @@ private fun AuthField(
     hint: String? = null,
     imeAction: ImeAction = ImeAction.Next,
     trailing: (@Composable () -> Unit)? = null,
+    readOnly: Boolean = false,
     onNext: () -> Unit = {},
     onDone: () -> Unit = {},
 ) {
     val cs = MaterialTheme.colorScheme
     OutlinedTextField(
-        value = value, onValueChange = onValueChange, label = { Text(label) },
+        value = value, onValueChange = onValueChange, label = { Text(label) }, readOnly = readOnly,
         singleLine = true, isError = error != null,
         // 틀리면 빨간 글씨(isError), 맞으면(✓ 로 시작하는 안내) 초록 글씨 (12/5 챈).
         supportingText = (error ?: hint)?.let { msg -> { Text(msg, color = if (error == null && msg.startsWith("✓")) cs.success else Color.Unspecified) } },
@@ -1043,3 +1036,10 @@ internal fun privacy() = if (AppSettings.lang == Lang.EN) "Privacy policy" to ""
     • 회원 정보는 ROCKY 서버에 저장되어, 다른 휴대폰에서 로그인하고 밴드와 악보를 공유하는 데 쓰입니다.
     • 동의를 거부할 수 있으나, 거부하면 가입할 수 없습니다.
 """.trimIndent()
+
+/** 내 정보: 바꾼 설정 바로 밑에 '수정을 눌러야 적용' 안내. */
+@Composable
+private fun ApplyHint() {
+    Spacer(Modifier.height(6.dp))
+    Text(tr("아래 '수정'을 누르면 적용돼요", "Tap 'Update' below to apply"), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+}
