@@ -136,10 +136,12 @@ fun RockyTheme(dark: Boolean = AppSettings.dark, content: @Composable () -> Unit
     // 언어를 바꾸면 줄바꿈 규칙(한국어 단어 단위)도 같이 바뀐다.
     val lang = AppSettings.lang
     val typography = remember(lang) { rockyTypography(lang) }
-    // 글씨가 커서 투박해 보인다는 의견(UAT): 앱 전체 글자를 6% 작게 (휴대폰 글자 크기 설정은 그대로 곱해진다).
+    // 글씨가 커서 투박해 보인다는 의견(UAT): 앱 전체 글자를 6% 작게.
+    // 휴대폰 글자 크기 설정은 따르지 않는다: 큰 글씨에서 화면이 넘쳐 안내가 잘리는 일을 막고, 모든 폰에서 테스트한 배치 그대로 보이게.
+    // (휴대폰의 '화면 크기' 설정은 화면 전체를 키우므로 그대로 적용된다.)
     val density = androidx.compose.ui.platform.LocalDensity.current
     androidx.compose.runtime.CompositionLocalProvider(
-        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * TEXT_SCALE),
+        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, TEXT_SCALE),
     ) {
         MaterialTheme(colorScheme = if (dark) DarkColors else LightColors, typography = typography, content = content)
     }
