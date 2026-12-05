@@ -67,15 +67,15 @@ object AppEvents {
     @Volatile var visible = false
 
     /**
-     * Records [name] with [props]. [jobId] is the server job number (12 hex digits) or null.
-     * Unknown names and personal property names are dropped here, as on the server.
-     */
-    /**
      * 이 휴대폰에서 약관에 동의했는지 (회원가입·로그인 때 동의). 동의 전 기록은 모으지도 보내지도 않는다.
      * MainActivity가 켤 때 정하고, FirstRun.agreedBySignIn이 켠다.
      */
     @Volatile var consented = false
 
+    /**
+     * Records [name] with [props]. [jobId] is the server job number (12 hex digits) or null.
+     * Unknown names and personal property names are dropped here, as on the server.
+     */
     fun log(name: String, jobId: String? = null, props: Map<String, Any?> = emptyMap()) {
         runCatching {
             if (!consented) return
