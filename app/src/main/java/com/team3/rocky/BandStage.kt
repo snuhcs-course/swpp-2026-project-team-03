@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,7 +31,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +44,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -74,6 +76,10 @@ private val SPOTS = listOf(
     StageSpot(Demo.GUITAR2, "guitar", 0.69f, 212.dp, 68.dp),
 )
 private val STAGE_HEIGHT = 300.dp
+/** 작은 화면에서 무대를 줄여도 앞줄·뒷줄 악기가 겹치지 않는 최소 높이. */
+private val STAGE_MIN_HEIGHT = 230.dp
+/** 이보다 낮은 화면(가로 모드 등)에서만 스크롤한다: 제목 + 최소 무대 + 안내 자리. */
+private val CONTENT_MIN_HEIGHT = 460.dp
 
 /** 고른 악기의 바깥 테두리가 잘리지 않게 원 둘레에 남겨 두는 여백. */
 private val BADGE_ROOM = 6.dp
@@ -126,11 +132,17 @@ fun BandStageScreen(
                 Column(Modifier.weight(1f)) {
                     Text(tr("우리 밴드", "Your band"), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant)
                     Spacer(Modifier.height(4.dp))
-                    if (names.isEmpty()) {
-                        Text(tr("아직 고른 악기가 없어요", "Nothing picked yet"), fontSize = 14.sp, color = cs.onSurfaceVariant, maxLines = 1)
-                    } else {
-                        Text(summary, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = cs.primary,
-                            maxLines = if (AppSettings.lang == Lang.EN) 2 else 1, overflow = TextOverflow.Ellipsis)
+                    // 요약 줄 수가 바뀌어도 아래 영역 높이가 그대로이게, 가장 긴 경우(영어 2줄) 자리를 늘 잡아 둔다.
+                    val summaryLines = if (AppSettings.lang == Lang.EN) 2 else 1
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        Text("A\nA".take(summaryLines * 2 - 1), fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.alpha(0f).clearAndSetSemantics {})
+                        if (names.isEmpty()) {
+                            Text(tr("아직 고른 악기가 없어요", "Nothing picked yet"), fontSize = 14.sp, color = cs.onSurfaceVariant, maxLines = 1)
+                        } else {
+                            Text(summary, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = cs.primary,
+                                maxLines = summaryLines, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
                 Spacer(Modifier.width(12.dp))
@@ -144,23 +156,29 @@ fun BandStageScreen(
             ) { Text(tr("다음", "Next"), fontSize = 17.sp, fontWeight = FontWeight.Bold) }
         }
     }) {
-        val scroll = rememberScrollState()
-        // 기타 대수를 바꾸면 무대 아래 안내가 나오므로, 가려지지 않게 끝까지 내려 준다.
-        LaunchedEffect(guitars) { if (guitars > 0) scroll.animateScrollTo(scroll.maxValue) }
-        Column(Modifier.verticalScroll(scroll)) {
-            Text(tr("우리 밴드에 어떤 악기가 있나요?", "What instruments are in your band?"),
-                fontSize = 26.sp, fontWeight = FontWeight.Bold, lineHeight = 34.sp)
-            Spacer(Modifier.height(6.dp))
-            Text(tr("무대에서 눌러 고르세요 · 기타는 2대까지", "Tap them on stage · up to 2 guitars"),
-                fontSize = 14.sp, color = cs.onSurfaceVariant)
-            Spacer(Modifier.height(14.dp))
-            Stage(lineup, guitars, onTap = { tap(it) })
-            // 기타 대수에 따른 안내 (개인 연습용과 같은 문구).
-            Demo.guitarNote(guitars)?.let {
-                Spacer(Modifier.height(12.dp))
-                InfoNote(it)
+        // 한 화면에 다 보이게: 무대는 남는 높이만큼(최대 STAGE_HEIGHT) 쓰고, 기타 안내 자리는 미리 비워 둔다.
+        // 그래서 기타를 눌러 안내가 나와도 화면이 움직이지 않는다. 아주 낮은 화면에서만 스크롤한다.
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val available = maxHeight
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Column(Modifier.height(maxOf(available, CONTENT_MIN_HEIGHT))) {
+                    Text(tr("우리 밴드에 어떤 악기가 있나요?", "What instruments are in your band?"),
+                        fontSize = 26.sp, fontWeight = FontWeight.Bold, lineHeight = 34.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Text(tr("무대에서 눌러 고르세요 · 기타는 2대까지", "Tap them on stage · up to 2 guitars"),
+                        fontSize = 14.sp, color = cs.onSurfaceVariant)
+                    Spacer(Modifier.height(14.dp))
+                    Stage(lineup, guitars, onTap = { tap(it) },
+                        modifier = Modifier.weight(1f, fill = false).heightIn(min = STAGE_MIN_HEIGHT, max = STAGE_HEIGHT))
+                    // 기타 대수에 따른 안내 (개인 연습용과 같은 문구). 두 문구 중 긴 쪽 높이를 늘 차지한다.
+                    Spacer(Modifier.height(12.dp))
+                    Box {
+                        listOfNotNull(Demo.guitarNote(1), Demo.guitarNote(2)).forEach { InfoNote(it, Modifier.alpha(0f).clearAndSetSemantics {}) }
+                        Demo.guitarNote(guitars)?.let { InfoNote(it) }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                }
             }
-            Spacer(Modifier.height(16.dp))
         }
     }
 }
@@ -172,25 +190,28 @@ private fun spotLabel(key: String) = when (key) {
 }
 
 @Composable
-private fun Stage(lineup: Set<String>, guitars: Int, onTap: (String) -> Unit) {
+private fun Stage(lineup: Set<String>, guitars: Int, onTap: (String) -> Unit, modifier: Modifier = Modifier) {
     BoxWithConstraints(
-        Modifier.fillMaxWidth().height(STAGE_HEIGHT).clip(RoundedCornerShape(24.dp))
+        modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
             .background(Color(0xFF16161B)),
     ) {
         val stageWidth = maxWidth
+        // 무대가 STAGE_HEIGHT보다 낮으면 자리·크기·조명을 같은 비율로 줄인다.
+        val k = (maxHeight / STAGE_HEIGHT).coerceIn(0f, 1f)
+        val spots = SPOTS.map { StageSpot(it.key, it.icon, it.x, it.y * k, it.size * k) }
         // 무대 배경: 위에서 퍼지는 빛, 바닥, 조명 레일, 고른 악기 위 조명
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
             drawRect(Brush.radialGradient(listOf(Color(0xFF26262F), Color(0xFF16161B)), center = Offset(w / 2, 0f), radius = w * 0.8f))
             // 바닥 (넓은 타원의 윗부분)
-            val floorTop = h - 140.dp.toPx()
+            val floorTop = h - 140.dp.toPx() * k
             drawOval(
                 Brush.verticalGradient(listOf(Color(0xFF22222A), Color(0xFF1A1A20)), startY = floorTop, endY = h),
-                topLeft = Offset(-w * 0.1f, floorTop), size = Size(w * 1.2f, 260.dp.toPx()),
+                topLeft = Offset(-w * 0.1f, floorTop), size = Size(w * 1.2f, 260.dp.toPx() * k),
             )
             drawOval(
-                Color(0xFF2E2E38), topLeft = Offset(-w * 0.1f, floorTop), size = Size(w * 1.2f, 260.dp.toPx()),
+                Color(0xFF2E2E38), topLeft = Offset(-w * 0.1f, floorTop), size = Size(w * 1.2f, 260.dp.toPx() * k),
                 style = Stroke(1.dp.toPx()),
             )
             // 조명 레일
@@ -198,10 +219,10 @@ private fun Stage(lineup: Set<String>, guitars: Int, onTap: (String) -> Unit) {
             var x = 0f
             while (x < w) { drawRect(Color(0xCC2E2E38), Offset(x, 0f), Size(dash, 6.dp.toPx())); x += dash + gap }
             // 고른 악기 위 조명과 바닥 빛
-            SPOTS.filter { it.key in lineup }.forEach { s ->
+            spots.filter { it.key in lineup }.forEach { s ->
                 val cx = w * s.x
                 val cy = s.y.toPx()
-                val half = 44.dp.toPx()
+                val half = 44.dp.toPx() * k
                 val beam = Path().apply {
                     moveTo(cx - half * 0.08f, 0f); lineTo(cx + half * 0.08f, 0f)
                     lineTo(cx + half, cy); lineTo(cx - half, cy); close()
@@ -209,8 +230,8 @@ private fun Stage(lineup: Set<String>, guitars: Int, onTap: (String) -> Unit) {
                 drawPath(beam, Brush.verticalGradient(
                     listOf(Orange.copy(alpha = 0f), Orange.copy(alpha = 0.06f), Orange.copy(alpha = 0.16f)), startY = 0f, endY = cy,
                 ))
-                val poolW = 112.dp.toPx(); val poolH = 34.dp.toPx()
-                val poolTop = cy + s.size.toPx() / 2 - 14.dp.toPx()
+                val poolW = 112.dp.toPx() * k; val poolH = 34.dp.toPx() * k
+                val poolTop = cy + s.size.toPx() / 2 - 14.dp.toPx() * k
                 drawOval(
                     Brush.radialGradient(listOf(Orange.copy(alpha = 0.45f), Orange.copy(alpha = 0f)),
                         center = Offset(cx, poolTop + poolH / 2), radius = poolW / 2),
@@ -218,7 +239,7 @@ private fun Stage(lineup: Set<String>, guitars: Int, onTap: (String) -> Unit) {
                 )
             }
         }
-        SPOTS.forEach { s ->
+        spots.forEach { s ->
             val state = when {
                 s.key in lineup -> SpotState.On
                 s.key == Demo.GUITAR2 && guitars == 0 -> SpotState.Locked

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.rememberScrollState
@@ -122,29 +123,28 @@ fun InstrumentTile(
             .padding(12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        // 기타의 − 숫자 + 는 아이콘 줄 오른쪽에 둔다. 이름 줄에 두면 영어(Guitar)·작은 폰에서 + 버튼이 눌려 찌그러진다.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             InstrumentIcon(inst, fg, size = 32.dp)
             Spacer(Modifier.weight(1f))
             if (onCount != null && !on) Text(tr("1~2대", "1–2"), fontSize = 13.sp, color = cs.onSurfaceVariant, maxLines = 1)
-        }
-        // 이름은 모든 칸에서 같은 자리. 기타는 같은 줄 오른쪽에 − 숫자 + (작은 폰에서도 잘리지 않게 숫자만).
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(Demo.kor(inst), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
-            Spacer(Modifier.weight(1f))
             if (onCount != null && on) {
                 StepButton("−", enabled = count > 1, bg = onFg, fg = onBg) { onCount(count - 1) }
                 Text("$count", fontSize = 16.sp, maxLines = 1, fontWeight = FontWeight.Bold, color = fg,
-                    modifier = Modifier.padding(horizontal = 6.dp))
+                    modifier = Modifier.padding(horizontal = 4.dp))
                 StepButton("+", enabled = count < 2, bg = onFg, fg = onBg) { onCount(count + 1) }
             }
         }
+        // 이름은 모든 칸에서 같은 자리.
+        Text(Demo.kor(inst), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
     }
 }
 
 @Composable
 private fun StepButton(text: String, enabled: Boolean, bg: Color, fg: Color, onClick: () -> Unit) {
     Box(
-        Modifier.size(28.dp)
+        // requiredSize: 칸이 좁아도 원이 찌그러지지 않는다.
+        Modifier.requiredSize(28.dp)
             .then(
                 if (enabled) Modifier.raised(androidx.compose.foundation.shape.CircleShape, MaterialTheme.colorScheme, bg = bg, lift = 3.dp)
                 else Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(bg.copy(alpha = 0.35f)),
