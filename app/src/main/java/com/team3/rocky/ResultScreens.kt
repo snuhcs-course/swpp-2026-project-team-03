@@ -176,41 +176,84 @@ fun ResultScreen(
     var playing by remember { mutableStateOf(false) }
     var position by remember { mutableIntStateOf(0) }
     var duration by remember { mutableIntStateOf(0) }
+    var seekPending by remember { mutableStateOf(false) }
+    var queuedSeek by remember { mutableStateOf<Int?>(null) }
+    var playerGeneration by remember { mutableIntStateOf(0) }
     var dragging by remember { mutableStateOf<Float?>(null) }
     var follow by remember { mutableStateOf(true) }
     DisposableEffect(Unit) { onDispose { player.release() } }
+    fun resetPlayback() {
+        playerGeneration++
+        player.setOnSeekCompleteListener(null)
+        player.reset()
+        seekPending = false
+        queuedSeek = null
+        playing = false
+        loadedPath = null
+        position = 0
+        duration = 0
+    }
     // 듣기는 완성 후 24시간만 (베타 저장 공간: 서버가 MP3를 지운다). 그 뒤에는 재생 바를 아예 숨긴다.
     // 화면을 연 채로 시간이 지나도 맞게 1분마다 다시 본다.
     var clockNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(60_000); clockNow = System.currentTimeMillis() } }
     val audioOn = local?.audioAvailable(clockNow) == true
     LaunchedEffect(audioOn) {
-        if (!audioOn && loadedPath != null) { player.reset(); playing = false; loadedPath = null; position = 0; duration = 0 }
+        if (!audioOn && loadedPath != null) resetPlayback()
+    }
+
+    /** 재생 중에도 소리를 멈춘 뒤 seek가 끝나야 선택한 음원에서 다시 재생한다. */
+    fun seekPrepared(startAt: Int, resume: Boolean) {
+        val target = startAt.coerceIn(0, duration)
+        playing = resume
+        position = target
+        if (seekPending) { queuedSeek = target; return }
+        if (player.isPlaying) player.pause()
+        seekPending = true
+        val generation = playerGeneration
+        player.setOnSeekCompleteListener {
+            if (generation != playerGeneration) return@setOnSeekCompleteListener
+            val next = queuedSeek
+            queuedSeek = null
+            seekPending = false
+            if (next != null && next != target) {
+                seekPrepared(next, playing)
+            } else {
+                player.setOnSeekCompleteListener(null)
+                if (playing && loadedPath != null &&
+                    loadedPath == local?.audio(serverPart(baseOf(selectedPart)))?.absolutePath
+                ) player.start()
+            }
+        }
+        player.seekTo(target.toLong(), MediaPlayer.SEEK_CLOSEST)
     }
 
     /** 선택한 파트의 음원을 준비한다. 위치는 그대로 이어서 재생할 수 있게 [startAt]으로 옮긴다. */
-    fun load(base: String, startAt: Int): Boolean {
+    fun load(base: String, startAt: Int, resume: Boolean): Boolean {
         // 서버 결과는 악보로 합성한 MP3(없으면 MIDI)를 들려준다.
         val path = local?.audio(serverPart(base))?.absolutePath
         if (path == null) {
+            resetPlayback()
             AppEvents.error("no_audio_for_part", work.jobId)
             Toast.makeText(ctx, tr("이 파트는 소리가 없어요", "No audio for this part"), Toast.LENGTH_SHORT).show()
             return false
         }
         return try {
-            player.reset()
+            resetPlayback()
             player.setDataSource(path)
             player.prepare()
-            player.setOnCompletionListener { playing = false; position = 0; player.seekTo(0) }
+            player.setOnCompletionListener { playing = false; position = 0 }
             duration = player.duration
-            player.seekTo(startAt.coerceIn(0, duration))
-            position = startAt.coerceIn(0, duration)
             loadedPath = path
+            if (startAt <= 0) {
+                playing = resume
+                if (resume) player.start()
+            } else seekPrepared(startAt, resume)
             true
         } catch (e: Exception) {
             AppEvents.error("playback_failed", work.jobId)
             Toast.makeText(ctx, tr("재생할 수 없어요", "Can't play this"), Toast.LENGTH_SHORT).show()
-            loadedPath = null
+            resetPlayback()
             false
         }
     }
@@ -219,10 +262,15 @@ fun ResultScreen(
     val audioPath = local?.audio(serverPart(audioBase))?.absolutePath
 
     fun togglePlay() {
-        if (playing) { player.pause(); playing = false; return }
+        if (playing) { if (player.isPlaying) player.pause(); playing = false; return }
         if (changingKey) return
-        if ((loadedPath == null || loadedPath != audioPath) && !load(audioBase, position)) return
-        player.start(); playing = true
+        if (loadedPath == null || loadedPath != audioPath) {
+            if (!load(audioBase, position, true)) return
+        } else if (seekPending) {
+            playing = true
+        } else {
+            player.start(); playing = true
+        }
         AppEvents.log("playback_started", work.jobId, mapOf("part" to (selectedPart ?: "band")))
     }
 
@@ -233,15 +281,14 @@ fun ResultScreen(
         // 듣던 위치에서 새 파트로 이어서 재생한다.
         val wasPlaying = playing
         val newBase = baseOf(part)
-        if (loadedPath != null && loadedPath != local?.audio(serverPart(newBase))?.absolutePath) {
-            if (load(newBase, position) && wasPlaying) player.start() else playing = false
-        }
+        if (loadedPath != null && loadedPath != local?.audio(serverPart(newBase))?.absolutePath)
+            load(newBase, position, wasPlaying)
     }
 
     // 재생 중에는 위치를 자주 읽는다.
     LaunchedEffect(playing) {
         while (playing) {
-            if (dragging == null) position = player.currentPosition
+            if (dragging == null && !seekPending) position = player.currentPosition
             delay(200)
         }
     }
@@ -321,15 +368,8 @@ fun ResultScreen(
         if (!audioOn || changingKey) return
         val start = clock?.seekPositionMs(measure) ?: return
         dragging = null
-        if (loadedPath == null || loadedPath != audioPath) {
-            val wasPlaying = playing
-            if (!load(audioBase, start)) { playing = false; return }
-            if (wasPlaying) player.start()
-        } else {
-            val target = start.coerceIn(0, duration)
-            player.seekTo(target)
-            position = target
-        }
+        // 탭할 때마다 현재 악보의 파트 음원을 다시 준비한다. 재생 중인 디코더 버퍼도 함께 비운다.
+        load(audioBase, start, playing)
     }
     // 마디를 못 찾은 악보(MIDI가 없거나 줄을 못 읽음)는 재생 시간 비율로 쪽을 넘긴다. 마디를 찾았으면 ScoreSheet가 그 쪽·줄로 넘긴다.
     val followPage = pages?.size?.takeIf { measures == null && follow && playing && duration > 0 && it > 0 }
@@ -347,11 +387,7 @@ fun ResultScreen(
                     if (next == 0) ScoreStore.useOriginal(ctx, work.id)
                     else ScoreStore.transpose(ctx, RockyApi.from(ctx), work.id, next)
                 }
-                player.reset()
-                playing = false
-                loadedPath = null
-                position = 0
-                duration = 0
+                resetPlayback()
                 local = updated
                 targetKey = updated.semitones
                 keyDialog = false
@@ -428,7 +464,7 @@ fun ResultScreen(
                     enabled = duration > 0,
                     onValueChange = { dragging = it },
                     onValueChangeFinished = {
-                        dragging?.let { player.seekTo(it.toInt()); position = it.toInt() }
+                        dragging?.let { seekPrepared(it.toInt(), playing) }
                         dragging = null
                     },
                     colors = SliderDefaults.colors(inactiveTrackColor = cs.surfaceVariant),
