@@ -378,7 +378,6 @@ fun ResultScreen(
         if (!audioOn || changingKey) return
         val start = clock?.seekPositionMs(measure) ?: return
         val partAtTap = baseOf(selectedPart)
-        val expectedAtTap = local?.audio(serverPart(partAtTap))?.absolutePath
         dragging = null
         val before = loadedPath
         val beforePlaying = BuildConfig.DEBUG && before != null && player.isPlaying
@@ -388,9 +387,9 @@ fun ResultScreen(
         if (BuildConfig.DEBUG) {
             val root = local?.dir?.absolutePath?.plus(java.io.File.separator).orEmpty()
             fun source(path: String?) = path?.removePrefix(root) ?: "none"
-            Log.d("RockyPlayback", "measure=${measure + 1} part=$partAtTap " +
+            Log.d("RockyPlayback", "measure=${measure + 1} part=$partAtTap score=$scoreBase " +
                 "before=${source(before)} beforePlaying=$beforePlaying " +
-                "loaded=${source(loadedPath)} expected=${source(expectedAtTap)} " +
+                "loaded=${source(loadedPath)} composed=${source(audioPath)} " +
                 "resume=$wasPlaying success=$loaded resultPlayers=${liveResultPlayers.get()}")
         }
     }
