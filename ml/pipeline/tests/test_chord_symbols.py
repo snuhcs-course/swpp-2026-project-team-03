@@ -43,6 +43,13 @@ def test_two_chords_in_one_bar_are_placed_on_each_half():
     assert estimate_chords(midi) == {0: [(0.0, "C"), (0.5, "G")]}
 
 
+def test_halves_on_the_same_root_get_one_name():
+    # C5 power chord, then a C major triad: one chord to a player
+    midi = song([[((48, 55, 60), 0, 2), ((48, 60, 64, 67), 2, 2)]])
+    found = names(estimate_chords(midi))
+    assert list(found) == [0] and len(found[0]) == 1 and found[0][0].startswith("C")
+
+
 def test_unclear_bar_stays_blank():
     midi = song([whole(*range(60, 72)), whole(60), whole(48, 60, 64, 67)])
     assert names(estimate_chords(midi)) == {2: ["C"]}

@@ -393,6 +393,16 @@ def test_a_chord_under_a_held_note_stays_on_the_top_staff_or_is_left_out():
     assert add_chord_symbols(held, ("1", "2"), {0: [(0.5, "G")]}) == 0
 
 
+def test_bars_with_two_chord_names_are_drawn_wider():
+    doc = mscx([[[72] * 4, [74] * 4]], measures=2)
+    add_chord_symbols(doc, ("1",), {0: [(0.0, "C"), (0.5, "G")], 1: [(0.0, "Am")]})
+    first, second = doc.getroot().find("Score").find("Staff").findall("Measure")
+    assert first.findtext("stretch") == f"{piano_score.CHORD_BAR_STRETCH:g}"
+    assert second.find("stretch") is None
+    piano_score.remove_chord_symbols(doc.getroot().find("Score"))
+    assert first.find("stretch") is None
+
+
 def test_removing_chords_also_removes_their_moves():
     doc = mscx([[[72, 72]], [[48] * 4]], measures=1, kind="half")
     for chord in doc.getroot().find("Score").findall("Staff")[1].iter("Chord"):
