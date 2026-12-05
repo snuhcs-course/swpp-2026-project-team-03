@@ -75,6 +75,46 @@ def musescore_score(source: Path, target: Path, musescore: str, *, force: bool =
     stamp.write_text(source_hash + "\n", encoding="ascii")
 
 
+# Guitar and bass parts are written an octave above their sound, as in printed guitar and
+# bass music: on 5 runs the notes with 3+ ledger lines fell from 145-719 to 0-5 per bass staff
+# and from 27-492 to 0-98 per lead guitar staff, compared with a plain clef.
+FRETTED_CLEFS = {"guitar": "G8vb", "bass": "F8vb"}
+
+
+def fretted_clefs(document: ET.ElementTree, parts: list[ET.Element],
+                  tracks: list[pretty_midi.Instrument]) -> int:
+    """Give each guitar and bass staff one clef (FRETTED_CLEFS) for the whole song: drop the
+    clefs MuseScore put in and write the new one at the start. Returns the staves changed."""
+    score = document.getroot().find("Score")
+    bodies = {body.get("id"): body for body in score.findall("Staff")}
+    changed = 0
+    for part, track in zip(parts, tracks):
+        clef = FRETTED_CLEFS.get(family(track))
+        if clef is None:
+            continue
+        instrument = part.find("Instrument")
+        if instrument is not None:
+            for old in instrument.findall("clef"):
+                instrument.remove(old)
+        for staff in part.findall("Staff"):
+            default = staff.find("defaultClef")
+            if default is None:
+                default = ET.SubElement(staff, "defaultClef")
+            default.text = clef
+            measures = bodies[staff.get("id")].findall("Measure")
+            for measure in measures:
+                for voice in measure.findall("voice"):
+                    for old in voice.findall("Clef"):
+                        voice.remove(old)
+            if measures and measures[0].find("voice") is not None:
+                start = ET.Element("Clef")
+                ET.SubElement(start, "concertClefType").text = clef
+                ET.SubElement(start, "transposingClefType").text = clef
+                measures[0].find("voice").insert(0, start)
+            changed += 1
+    return changed
+
+
 def name_parts(parts: list[ET.Element], tracks: list[pretty_midi.Instrument], target: Path) -> None:
     """Print each imported part under its instrument's name (parts[i] came from tracks[i])."""
     guitar_count = sum(family(track) == "guitar" for track in tracks)
@@ -173,7 +213,7 @@ def drum_notation(source: Path, target: Path, musescore: str, *, force: bool = F
     stamp.write_text(key + "\n", encoding="ascii")
 
 
-BAND_NOTATION = "band-2"  # full-band stamps: "<MIDI sha256> <piano_score version> band-2"
+BAND_NOTATION = "band-3"  # full-band stamps: "<MIDI sha256> <piano_score version> band-3"
 ONE_VOICE_FAMILIES = ("guitar", "bass")
 
 
@@ -200,6 +240,7 @@ def band_notation(source: Path, target: Path, musescore: str, *, force: bool = F
         return
     combined = target.with_name(target.stem + "_hands.mid")
     imported = target.with_name(target.stem + "_hands.mscx")
+    options = target.with_name(target.stem + "_hands_import.xml")
     def voiced(track: pretty_midi.Instrument) -> pretty_midi.Instrument:
         if family(track) not in ONE_VOICE_FAMILIES:
             return track
@@ -235,16 +276,22 @@ def band_notation(source: Path, target: Path, musescore: str, *, force: bool = F
         # band order kept; the hands take the place of the first keyboard track
         out.instruments = others[:first] + hand_tracks + others[first:]
         out.write(str(combined))
-        # No `-M` import options here, unlike piano_notation(): they would apply to every track and
-        # take the clef changes off the guitar staves too. The hands do not need them, because
-        # join_hands() removes every clef MuseScore put on the hand staves and sets its own.
-        subprocess.run([musescore, "-o", str(imported), str(combined)], check=True)
+        # The same import options as piano_notation(): no automatic clef changes. Left on,
+        # MuseScore flips a guitar staff to the bass clef for one stray low sixteenth and back
+        # (up to 61 times in a song). Off, each staff keeps one clef chosen by its average
+        # pitch. The hands are not affected: join_hands() sets their clefs itself.
+        options.write_text(piano_score.IMPORT_OPTIONS, encoding="utf-8")
+        subprocess.run([musescore, "-M", str(options), "-o", str(imported), str(combined)], check=True)
         document = ET.parse(imported)
         parts = document.getroot().find("Score").findall("Part")
         if len(parts) != len(out.instruments):
             raise ValueError(f"MuseScore imported {len(parts)} parts for {len(out.instruments)} MIDI tracks")
         hand_count = len(hand_tracks)
         name_parts(parts[:first] + parts[first + hand_count:], others, target)
+        try:
+            fretted_clefs(document, parts[:first] + parts[first + hand_count:], others)
+        except Exception as exc:  # the staves keep the clef MuseScore chose
+            print(f"guitar/bass clefs failed in the band score: {type(exc).__name__}: {exc}", flush=True)
         if hand_tracks:
             right_id, _ = piano_score.join_hands(document, hands=(parts[first], parts[first + 1]))
             try:
@@ -265,7 +312,7 @@ def band_notation(source: Path, target: Path, musescore: str, *, force: bool = F
         if not isinstance(exc, (subprocess.SubprocessError, MemoryError)):
             stamp.write_text(key + " fallback\n", encoding="ascii")
     finally:
-        for path in (combined, imported):
+        for path in (combined, imported, options):
             path.unlink(missing_ok=True)
 
 

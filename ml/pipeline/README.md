@@ -304,6 +304,12 @@ into voices wherever chord notes end at different times or ring into the next ch
 voice fills its gaps with rests and ties; this hit strummed and AI-generated guitar parts most
 (on 5 server runs, guitar and bass staves: bars with two voices 155 → 0, voice rests 216 → 0,
 all rests 1,202 → 789, sixteenth or shorter rests 96 → 27, ties 1,778 → 1,475, no notes dropped).
+The band score is imported with clef changes off, and every guitar staff gets one treble-8vb
+clef and every bass staff one bass-8vb clef (`fretted_clefs`), as in printed guitar and bass
+parts: written an octave above the sound. With clef changes on, MuseScore flipped a lead guitar
+staff to the bass clef for a single stray low sixteenth and back, up to 61 times in a song
+(6 server runs: guitar clef changes 242 → 0; notes with 4+ ledger lines on guitar staves 132 → 69,
+on bass staves 1,169 → 1).
 Drums, in `drums.pdf` (`drum_notation`) and in the band score, keep MuseScore's import, but the
 rests of the lower voice (bass drum, pedal hi-hat) are hidden (`hide_lower_drum_rests`). The drum
 MIDI is already on the sixteenth grid, and MuseScore ignores drum note lengths, so nothing in the
