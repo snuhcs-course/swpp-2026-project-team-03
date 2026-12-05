@@ -172,3 +172,26 @@ def test_swap_puts_the_backup_in_place_and_keeps_the_old_files(restore_env):
     aside = bk.swap(datetime(2026, 12, 7, 12, 0, tzinfo=KST))
     assert sqlite3.connect(str(bk.DB)).execute("SELECT COUNT(*) FROM users").fetchone()[0] == 50
     assert (aside / "rocky.db").is_file() and not bk.RESTORE.exists()
+
+
+def test_swap_needs_the_api_stopped(restore_env, monkeypatch):
+    bk.prepare_restore("rocky-2026-12-07.db.gz")
+    monkeypatch.setattr(bk.sys, "argv", ["dbbackup.py", "--swap"])
+    with pytest.raises(SystemExit) as e:
+        bk.main()
+    assert "--api-stopped" in str(e.value.code)
+    monkeypatch.setattr(bk.sys, "argv", ["dbbackup.py", "--swap", "--api-stopped"])
+    monkeypatch.setattr(bk, "api_pod_exists", lambda: True)
+    with pytest.raises(SystemExit) as e:
+        bk.main()
+    assert "still exists" in str(e.value.code)
+    assert bk.RESTORE.is_file()  # nothing moved
+    assert not any(p.name.startswith("broken-") for p in bk.DB.parent.iterdir())
+
+
+def test_backup_opens_the_live_db_read_only(db, monkeypatch):
+    opened = []
+    real = bk.sqlite3.connect
+    monkeypatch.setattr(bk.sqlite3, "connect", lambda path, *a, **k: opened.append(str(path)) or real(path, *a, **k))
+    bk.backup(DAY)
+    assert opened[0] == f"file:{bk.DB}?mode=ro"

@@ -32,8 +32,9 @@ Restore. The backup is unpacked and checked before the live DB is touched, and t
     k22 exec rocky-dbbackup -- python /data/ops/dbbackup.py --prepare-restore rocky-2026-12-07.db.gz
     # 2. only with no jobs active: stop the API (it holds the DB open)
     k22 delete pod rocky-api
-    # 3. checks rocky.db.restore again, moves rocky.db* into broken-<time>/, puts the restore in place
-    k22 exec rocky-dbbackup -- python /data/ops/dbbackup.py --swap
+    # 3. checks rocky.db.restore again, moves rocky.db* into broken-<time>/, puts the restore in place.
+    #    --api-stopped is required, and --swap also asks Kubernetes and refuses while rocky-api exists.
+    k22 exec rocky-dbbackup -- python /data/ops/dbbackup.py --swap --api-stopped
     k22 apply -f server/k8s/ws2/api-pod.yaml
 
 Copy off the volume (from a laptop with k22):
@@ -61,6 +62,8 @@ KEEP_DAYS = int(os.environ.get("DBBACKUP_KEEP_DAYS", "14"))
 INTERVAL = int(os.environ.get("DBBACKUP_INTERVAL", "300"))
 FAIL_LIMIT = int(os.environ.get("DBBACKUP_FAIL_LIMIT", "3"))
 RESTORE = DB.with_name("rocky.db.restore")
+API_POD = os.environ.get("DBBACKUP_API_POD", "rocky-api")
+SA = Path("/var/run/secrets/kubernetes.io/serviceaccount")
 
 
 def log(msg):
@@ -93,7 +96,8 @@ def backup(day: date) -> tuple[Path, int, str]:
     OUT.mkdir(parents=True, exist_ok=True)
     raw = OUT / f".rocky-{day:%Y-%m-%d}.db.tmp"
     raw.unlink(missing_ok=True)
-    src = sqlite3.connect(str(DB), timeout=30)
+    # read-only: the backup Pod never writes to the live DB
+    src = sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=30)
     try:
         dst = sqlite3.connect(str(raw))
         try:
@@ -210,6 +214,25 @@ def prepare_restore(name: str) -> dict:
     return unpack_checked(src, RESTORE)
 
 
+def api_pod_exists():
+    """True/False from the Kubernetes API with the Pod's service account; None when it can't be asked."""
+    import ssl
+    import urllib.error
+    import urllib.request
+    try:
+        ns = (SA / "namespace").read_text().strip()
+        token = (SA / "token").read_text().strip()
+        ctx = ssl.create_default_context(cafile=str(SA / "ca.crt"))
+        req = urllib.request.Request(f"https://kubernetes.default.svc/api/v1/namespaces/{ns}/pods/{API_POD}",
+                                     headers={"Authorization": f"Bearer {token}"})
+        with urllib.request.urlopen(req, context=ctx, timeout=20):
+            return True
+    except urllib.error.HTTPError as e:
+        return False if e.code == 404 else None
+    except Exception:  # noqa: BLE001  not in a Pod, or no API access
+        return None
+
+
 def swap(now: datetime) -> Path:
     """Put RESTORE in place of the DB. Run only while the API is stopped. Returns the folder the old DB went to."""
     if not RESTORE.is_file():
@@ -242,6 +265,15 @@ def main():
         print("next: stop the API (k22 delete pod rocky-api), then run --swap")
         return
     if "--swap" in args:
+        if "--api-stopped" not in args:
+            sys.exit("--swap replaces the live DB: stop the API first (k22 delete pod rocky-api), "
+                     "then run --swap --api-stopped")
+        running = api_pod_exists()
+        if running:
+            sys.exit(f"Pod {API_POD} still exists: the API would keep writing to the moved DB. "
+                     f"k22 delete pod {API_POD}, wait until it is gone, then run --swap --api-stopped again")
+        if running is None:
+            print(f"warning: could not ask Kubernetes whether {API_POD} is stopped; going on because of --api-stopped")
         aside = swap(datetime.now(KST))
         print(f"ok: restored {DB}; the old DB files are in {aside}")
         print("next: k22 apply -f server/k8s/ws2/api-pod.yaml")
