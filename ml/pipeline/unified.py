@@ -256,13 +256,22 @@ def generated_only(output_dir: Path, aligned: Path, target: str) -> Path:
     return output_dir / f"{aligned.stem}__+{target}_only.mid"
 
 
-def source_audio_duration(audio: Path, separated_wav: Path) -> float:
-    """Use the separated WAV when libsndfile cannot decode an accepted upload."""
-    import soundfile as sf
+def guide_generated_piano(normalized: Path, backing: Path, audio: Path,
+                          output: Path, report: Path, chart: Path) -> None:
+    """Keep the normalized generated piano when optional harmony guidance fails."""
     try:
-        return float(sf.info(str(audio)).duration)
-    except (OSError, RuntimeError, ValueError):
-        return float(sf.info(str(separated_wav)).duration)
+        from generated_piano_harmony import process
+        process(normalized, backing, audio, output, report, chart)
+        if not (valid_midi(output) and report.is_file() and report.stat().st_size
+                and chart.is_file() and chart.stat().st_size):
+            raise ValueError("generated piano harmony outputs are incomplete")
+    except Exception as exc:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(normalized, output)
+        atomic_json(report, {"status": "skipped", "reason": "error",
+                             "error": f"{type(exc).__name__}: {exc}",
+                             "input_sha256": digest(normalized), "output_sha256": digest(output)})
+        chart.write_text("status\treason\nskipped\terror\n", encoding="utf-8")
 
 
 def describe_tracks(score: pretty_midi.PrettyMIDI) -> list[dict]:
@@ -1057,10 +1066,11 @@ class Runner:
         generated = {part: normalized_dir / f"{part}.mid" for part in missing}
         normalization_record = self.out / "generation_normalization.json"
         def normalize():
+            import soundfile as sf
             sys.path.insert(0, str(self.modules / "beat_align"))
             from align import snap_to_reference
             aligned_midi = pretty_midi.PrettyMIDI(str(aligned))
-            duration = max(source_audio_duration(self.audio, no_vocals), aligned_midi.get_end_time())
+            duration = max(float(sf.info(str(self.audio)).duration), aligned_midi.get_end_time())
             stats = {part: normalize_generated(raw_generated[part], part, aligned_midi,
                                                duration, generated[part], snap=snap_to_reference)
                      for part in missing}
@@ -1072,13 +1082,12 @@ class Runner:
             guided_piano = self.out / "generated_harmony" / "piano.mid"
             guided_report = self.out / "generated_harmony" / "piano.json"
             guided_chords = self.out / "generated_harmony" / "piano.chords.tsv"
-            def guide_generated_piano():
+            def guide():
                 sys.path.insert(0, str(self.pipeline))
-                from generated_piano_harmony import process
-                process(normalized_piano, aligned, self.audio, guided_piano,
-                        guided_report, guided_chords, fallback_audio_path=no_vocals)
+                guide_generated_piano(normalized_piano, aligned, self.audio, guided_piano,
+                                      guided_report, guided_chords)
             self.stage("generated_piano_harmony", [guided_piano, guided_report, guided_chords],
-                       guide_generated_piano, validate=lambda: valid_midi(guided_piano))
+                       guide, validate=lambda: valid_midi(guided_piano))
             generated["piano"] = guided_piano
 
         if "guitar" in generated:

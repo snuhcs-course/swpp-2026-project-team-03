@@ -86,17 +86,17 @@ two-hand assembly. It removes weakly supported chromatic conflicts throughout
 the song, including repeated or loud notes; it never adds notes or changes other
 parts. The input is `generated_normalized/piano.mid` plus `aligned.mid` and the
 input audio. The app accepts MP3, WAV, FLAC, and OGG; the server converts compressed
-uploads to WAV before invoking this pipeline. If input audio cannot be decoded,
-the pass uses the separated `stems/no_vocals.wav`; if that also fails,
-the independent MIDI evidence still guides the pass. Outputs are
+uploads to WAV before invoking this pipeline. If the optional harmony pass
+raises an error or produces an invalid output, the normalized piano is copied
+unchanged and `piano.json` records `status: skipped`, `reason: error`, and the
+exception. Outputs are
 `generated_harmony/piano.mid`, `piano.json` (note audit,
 input/output hashes, skipped bars), and `piano.chords.tsv` (per-bar evidence).
 At least two independent original guitar/bass tracks and a matching, regular
 bar grid in both MIDI files are required; otherwise the normalized piano is copied unchanged with a skipped
-reason. To roll back, deploy the preceding pipeline commit and start affected
+reason. If every generated note has the same velocity, the first pass conservatively
+protects off-chord notes from removal. To roll back, deploy the preceding pipeline commit and start affected
 jobs in new output directories; existing results and app data stay untouched.
-The same separated WAV also supplies the song duration for generated-note
-normalization when libsndfile cannot read the original upload.
 
 On SGS, model stages used the common Python 3.11
 environment and guitar/bass TAB used the isolated Python 3.10 environment.

@@ -185,6 +185,8 @@ def strict_harmony_prune(notes, beat_sec, bar_sec, profiles, audio_vectors, chor
     Repetition and velocity are tie breakers. Neither can keep an unsupported semitone.
     The run detector avoids applying a strict triad limit to isolated color chords.
     """
+    if not notes:
+        return set(), [], [], [], []
     groups = defaultdict(lambda: defaultdict(list))
     for index, note in enumerate(notes):
         bar = int(note.start / bar_sec)
@@ -351,7 +353,7 @@ def has_accompaniment_support(note, accompaniment, beat_sec: float):
 
 
 def process(source: Path, backing_path: Path, audio_path: Path, output: Path,
-            audit_path: Path, chart_path: Path, fallback_audio_path: Path | None = None):
+            audit_path: Path, chart_path: Path):
     """Return piano-only MIDI; leave the normalized generator output untouched."""
     midi = pretty_midi.PrettyMIDI(str(source))
     backing = pretty_midi.PrettyMIDI(str(backing_path))
@@ -396,23 +398,8 @@ def process(source: Path, backing_path: Path, audio_path: Path, output: Path,
     quiet_velocity = min(velocities) if len(velocities) > 1 else None
     bar_count = int(np.ceil(max(midi.get_end_time(), backing.get_end_time()) / bar_sec))
     midi_chords, chart, profiles = infer_bars(accompaniment, bar_count, bar_sec, beat_sec)
-    audio_chords, audio_chart, audio_vectors, alignment = {}, [], {}, None
-    audio_source, audio_error, selected_audio = "original", None, audio_path
-    try:
-        audio_chords, audio_chart, audio_vectors, alignment = infer_audio_bars(
-            audio_path, bar_count, bar_sec, profiles)
-    except (OSError, RuntimeError, ValueError) as exc:
-        audio_error = type(exc).__name__
-        if fallback_audio_path is not None:
-            try:
-                audio_chords, audio_chart, audio_vectors, alignment = infer_audio_bars(
-                    fallback_audio_path, bar_count, bar_sec, profiles)
-                audio_source, selected_audio = "no_vocals", fallback_audio_path
-            except (OSError, RuntimeError, ValueError) as fallback_exc:
-                audio_error += f"; fallback {type(fallback_exc).__name__}"
-                audio_source, selected_audio = "midi_only", None
-        else:
-            audio_source, selected_audio = "midi_only", None
+    audio_chords, audio_chart, audio_vectors, alignment = infer_audio_bars(
+        audio_path, bar_count, bar_sec, profiles)
     chords = midi_chords | audio_chords  # audio prior takes precedence only when its root matches the backing MIDI
     for row in chart:
         bar = row["bar"] - 1
@@ -481,11 +468,8 @@ def process(source: Path, backing_path: Path, audio_path: Path, output: Path,
     audit = {"status": "complete", "input_sha256": sha256(source),
              "backing_sha256": sha256(backing_path),
              "input_audio_sha256": sha256(audio_path),
-             "harmony_audio_source": audio_source,
-             "harmony_audio_sha256": sha256(selected_audio) if selected_audio else None,
-             "audio_read_error": audio_error,
              "output": str(output), "output_sha256": sha256(output),
-             "basis": "audio plus guitar/bass MIDI" if selected_audio else "guitar/bass MIDI only",
+             "basis": "WAV chord prior corroborated by guitar/bass MIDI",
              "generated_piano_notes_in": len(piano.notes), "generated_piano_notes_out": len(result_piano.notes),
              "chord_bars": len(chords), "audio_chord_bars": len(audio_chords),
              "midi_fallback_bars": len(set(midi_chords) - set(audio_chords)),

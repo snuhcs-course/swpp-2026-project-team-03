@@ -75,44 +75,9 @@ def test_missing_independent_backing_preserves_generated_piano(tmp_path):
         (n.pitch, n.start, n.end) for n in pretty_midi.PrettyMIDI(str(source)).instruments[0].notes]
 
 
-def test_unreadable_upload_uses_separated_wav_then_midi_only(tmp_path, monkeypatch):
-    piano = pretty_midi.Instrument(0, name="Piano")
-    piano.notes = [note(pitch, 0) for pitch in (59, 63, 65, 66)]
-    guitar = pretty_midi.Instrument(26, name="guitar")
-    guitar.notes = [note(59, 0), note(63, 0), note(66, 0)]
-    bass = pretty_midi.Instrument(33, name="bass")
-    bass.notes = [note(47, 0)]
-    source, backing, output = (tmp_path / name for name in ("generated.mid", "backing.mid", "guided.mid"))
-    midi_with(piano).write(str(source))
-    midi_with(guitar, bass).write(str(backing))
-    original, separated = tmp_path / "upload.mp3", tmp_path / "no_vocals.wav"
-    original.write_bytes(b"unreadable audio fixture")
-    separated.write_bytes(b"wav fixture")
-    calls = []
-
-    def infer(path, bars, _bar_sec, _profiles):
-        calls.append(path)
-        if path == original:
-            raise OSError("unsupported audio")
-        return {}, [], {}, {"mean_chroma_agreement": 0.4}
-
-    monkeypatch.setattr(harmony, "infer_audio_bars", infer)
-    report = harmony.process(source, backing, original, output,
-                             tmp_path / "guided.json", tmp_path / "guided.tsv", separated)
-    assert calls == [original, separated]
-    assert report["harmony_audio_source"] == "no_vocals"
-    assert report["audio_read_error"] == "OSError"
-    assert output.is_file()
-
-    def unreadable(*_args):
-        raise OSError("unsupported audio")
-
-    monkeypatch.setattr(harmony, "infer_audio_bars", unreadable)
-    report = harmony.process(source, backing, original, output,
-                             tmp_path / "guided.json", tmp_path / "guided.tsv", separated)
-    assert report["harmony_audio_source"] == "midi_only"
-    assert report["status"] == "complete"
-    assert output.is_file()
+def test_empty_whole_song_prune_has_no_notes_to_remove():
+    assert harmony.strict_harmony_prune([], 0.5, 2.0, {}, {}, {}, whole_song=True) == (
+        set(), [], [], [], [])
 
 
 @pytest.mark.parametrize("mismatch", ("meter", "tempo"))
