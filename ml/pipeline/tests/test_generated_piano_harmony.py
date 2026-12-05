@@ -75,7 +75,7 @@ def test_missing_independent_backing_preserves_generated_piano(tmp_path):
         (n.pitch, n.start, n.end) for n in pretty_midi.PrettyMIDI(str(source)).instruments[0].notes]
 
 
-def test_unreadable_m4a_uses_separated_wav_then_midi_only(tmp_path, monkeypatch):
+def test_unreadable_upload_uses_separated_wav_then_midi_only(tmp_path, monkeypatch):
     piano = pretty_midi.Instrument(0, name="Piano")
     piano.notes = [note(pitch, 0) for pitch in (59, 63, 65, 66)]
     guitar = pretty_midi.Instrument(26, name="guitar")
@@ -85,8 +85,8 @@ def test_unreadable_m4a_uses_separated_wav_then_midi_only(tmp_path, monkeypatch)
     source, backing, output = (tmp_path / name for name in ("generated.mid", "backing.mid", "guided.mid"))
     midi_with(piano).write(str(source))
     midi_with(guitar, bass).write(str(backing))
-    original, separated = tmp_path / "upload.m4a", tmp_path / "no_vocals.wav"
-    original.write_bytes(b"m4a fixture")
+    original, separated = tmp_path / "upload.mp3", tmp_path / "no_vocals.wav"
+    original.write_bytes(b"unreadable audio fixture")
     separated.write_bytes(b"wav fixture")
     calls = []
 

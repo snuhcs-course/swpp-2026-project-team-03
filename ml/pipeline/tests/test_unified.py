@@ -201,19 +201,19 @@ def test_generated_notes_are_clipped_to_song_duration(tmp_path):
     assert [(x.numerator, x.denominator) for x in result.time_signature_changes] == [(6, 8)]
 
 
-def test_accepted_m4a_uses_separated_wav_for_generation_duration(monkeypatch):
+def test_unreadable_upload_uses_separated_wav_for_generation_duration(monkeypatch):
     import soundfile as sf
     calls = []
 
     def fake_info(path):
         calls.append(path)
-        if path.endswith(".m4a"):
-            raise RuntimeError("AAC unavailable")
+        if path.endswith(".mp3"):
+            raise RuntimeError("audio unavailable")
         return SimpleNamespace(duration=12.5)
 
     monkeypatch.setattr(sf, "info", fake_info)
-    assert source_audio_duration(Path("upload.m4a"), Path("no_vocals.wav")) == 12.5
-    assert calls == ["upload.m4a", "no_vocals.wav"]
+    assert source_audio_duration(Path("upload.mp3"), Path("no_vocals.wav")) == 12.5
+    assert calls == ["upload.mp3", "no_vocals.wav"]
 
 
 def test_tab_resume_requires_gp5_and_processed_midi(tmp_path):
