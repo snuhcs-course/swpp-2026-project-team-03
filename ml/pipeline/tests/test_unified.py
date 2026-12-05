@@ -24,9 +24,10 @@ def instrument(program, name, *, drum=False):
 
 
 def fake_score_export(cmd):
-    target = Path(cmd[2] if cmd[0] == "musescore3" else cmd[3])
+    # musescore3 [-M options.xml] -o target source; node convert.js source target
+    target = Path(cmd[cmd.index("-o") + 1] if cmd[0] == "musescore3" else cmd[3])
     if target.suffix == ".mscx":
-        count = len([track for track in pretty_midi.PrettyMIDI(cmd[3]).instruments if track.notes])
+        count = len([track for track in pretty_midi.PrettyMIDI(cmd[-1]).instruments if track.notes])
         parts = "".join(f"<Part><Staff id='{i}'/><trackName>old</trackName><Instrument><longName>old</longName>"
                         "<shortName>old</shortName><trackName>old</trackName></Instrument></Part>"
                         for i in range(1, count + 1))

@@ -257,8 +257,40 @@ def test_band_score_draws_the_keyboards_as_one_two_hand_grand_staff(tmp_path, mo
     parts = ET.parse(target).getroot().find("Score").findall("Part")
     assert [p.findtext("Instrument/longName") for p in parts] == ["Electric Guitar", "Piano", "Drum Set"]
     assert [len(p.findall("Staff")) for p in parts] == [1, 2, 1]
-    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" two-hand-2 band-2")
+    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" two-hand-2 band-3")
     assert not list(tmp_path.glob("*_hands.*"))  # temporary files removed
+
+
+def test_band_score_is_imported_without_automatic_clef_changes(tmp_path, monkeypatch):
+    calls = []
+    def run(cmd, **kwargs):
+        if "-M" in cmd:
+            calls.append(Path(cmd[cmd.index("-M") + 1]).read_text())
+        return fake_musescore(cmd, **kwargs)
+    monkeypatch.setattr(publish_scores.subprocess, "run", run)
+    source, target = tmp_path / "full_band_render.mid", tmp_path / "full_band_render.mscx"
+    band(source)
+    publish_scores.band_notation(source, target, "musescore3")
+    assert calls and "<ClefChanges>false</ClefChanges>" in calls[0]
+    assert not list(tmp_path.glob("*_import.xml"))  # options file removed
+
+
+def test_band_guitar_and_bass_keep_one_octave_clef(tmp_path):
+    doc = mscx([[[64] * 4] * 2, [[40] * 4] * 2, [[72] * 4] * 2], measures=2)
+    score = doc.getroot().find("Score")
+    for body in score.findall("Staff"):
+        for measure in body.findall("Measure"):
+            measure.find("voice").insert(0, piano_score._clef("F"))  # MuseScore's own changes
+    guitar = pretty_midi.Instrument(29, name="Guitar")
+    bass = pretty_midi.Instrument(33, name="Bass")
+    piano = pretty_midi.Instrument(0, name="Piano")
+    assert publish_scores.fretted_clefs(doc, score.findall("Part"), [guitar, bass, piano]) == 2
+    for body, part, clef in zip(score.findall("Staff"), score.findall("Part"), ["G8vb", "F8vb"]):
+        clefs = [(i, c.findtext("concertClefType")) for i, m in enumerate(body.findall("Measure"))
+                 for c in m.iter("Clef")]
+        assert clefs == [(0, clef)] and part.findtext("Staff/defaultClef") == clef
+    piano_body = score.findall("Staff")[2]
+    assert len(list(piano_body.iter("Clef"))) == 3  # other parts are left alone
 
 
 def recording_musescore(seen):
@@ -280,7 +312,7 @@ def test_band_score_keeps_the_keyboard_tracks_when_the_hands_fail(tmp_path, monk
     parts = ET.parse(target).getroot().find("Score").findall("Part")
     assert [p.findtext("Instrument/longName") for p in parts] == ["Electric Guitar", "Piano", "Organ", "Drum Set"]
     assert [t.name for t in seen[0].instruments] == ["guitar", "piano: piano", "piano: organ", "drums: drums"]
-    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" band-2")  # not a fallback
+    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" band-3")  # not a fallback
 
 
 def test_one_failing_band_step_keeps_the_other_fixes(tmp_path, monkeypatch):
@@ -296,7 +328,7 @@ def test_one_failing_band_step_keeps_the_other_fixes(tmp_path, monkeypatch):
     assert [t.name for t in seen[0].instruments] == ["guitar", "Upper", "Lower", "drums: drums"]  # hands still joined
     parts = ET.parse(target).getroot().find("Score").findall("Part")
     assert [p.findtext("Instrument/longName") for p in parts] == ["Electric Guitar", "Piano", "Drum Set"]
-    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" band-2")
+    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" band-3")
 
 
 def test_band_score_falls_back_to_the_old_import_when_joining_the_hands_fails(tmp_path, monkeypatch):
@@ -309,7 +341,7 @@ def test_band_score_falls_back_to_the_old_import_when_joining_the_hands_fails(tm
     publish_scores.band_notation(source, target, "musescore3")
     parts = ET.parse(target).getroot().find("Score").findall("Part")
     assert [p.findtext("Instrument/longName") for p in parts] == ["Electric Guitar", "Piano", "Organ", "Drum Set"]
-    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" band-2 fallback")
+    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" band-3 fallback")
 
 
 def test_band_score_hands_ignore_the_clef_changes_musescore_adds(tmp_path, monkeypatch):
@@ -520,7 +552,7 @@ def test_band_score_without_keyboards_still_writes_guitar_and_bass_in_one_voice(
     assert [round(n.end, 3) for n in drums.notes] == [0.05, 0.55]             # drums untouched
     parts = ET.parse(target).getroot().find("Score").findall("Part")
     assert [p.findtext("Instrument/longName") for p in parts] == ["Electric Guitar", "Electric Bass", "Drum Set"]
-    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" band-2")
+    assert target.with_suffix(".mscx.source_sha256").read_text().strip().endswith(" band-3")
 
 
 def drum_mscx(path, voices_per_measure):
