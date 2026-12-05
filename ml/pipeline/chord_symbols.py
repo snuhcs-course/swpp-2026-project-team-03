@@ -105,10 +105,14 @@ def estimate_chords(midi) -> dict[int, list[tuple[float, str]]]:
         middle = (start + end) / 2
         first = _classify(*_chroma(notes, start, middle))
         second = _classify(*_chroma(notes, middle, end))
-        if first and second and first != second:
+        if first and second and first[0] != second[0]:
             found = [(0.0, first), (0.5, second)]
         else:
+            # one name for the bar; halves on the same root (Ab5 then Abmaj7) are one chord
+            # to a player, and a second name only crowds the bar
             whole = _classify(*_chroma(notes, start, end))
+            if whole is None and first and second:
+                whole = first
             found = [(0.0, whole)] if whole else []
         if found:
             chords[index] = [(position, names[root] + suffix) for position, (root, suffix) in found]
