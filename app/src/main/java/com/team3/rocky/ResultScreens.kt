@@ -176,6 +176,8 @@ fun ResultScreen(
     val bandPart = myPart?.takeIf { it in work.instruments }
         ?: work.instruments.firstOrNull()?.takeIf { work.personal }
     var selectedPart by remember { mutableStateOf(bandPart) }   // null = 전체
+    var transcribedOnly by remember(work.id) { mutableStateOf(false) }
+    fun audioFor(part: String?) = local?.audio(part, transcribedOnly)
 
     // ----- 재생 -----
     val player = remember { MediaPlayer() }
@@ -237,7 +239,7 @@ fun ResultScreen(
             } else {
                 player.setOnSeekCompleteListener(null)
                 if (playing && loadedPath != null &&
-                    loadedPath == local?.audio(serverPart(baseOf(selectedPart)))?.absolutePath
+                    loadedPath == audioFor(serverPart(baseOf(selectedPart)))?.absolutePath
                 ) player.start()
             }
         }
@@ -250,7 +252,7 @@ fun ResultScreen(
     /** 선택한 파트의 음원을 준비한다. 위치는 그대로 이어서 재생할 수 있게 [startAt]으로 옮긴다. */
     fun load(base: String, startAt: Int, resume: Boolean): Boolean {
         // 서버 결과는 악보로 합성한 MP3(없으면 MIDI)를 들려준다.
-        val path = local?.audio(serverPart(base))?.absolutePath
+        val path = audioFor(serverPart(base))?.absolutePath
         if (path == null) {
             resetPlayback()
             AppEvents.error("no_audio_for_part", work.jobId)
@@ -284,7 +286,7 @@ fun ResultScreen(
     }
 
     val audioBase = baseOf(selectedPart)
-    val audioPath = local?.audio(serverPart(audioBase))?.absolutePath
+    val audioPath = audioFor(serverPart(audioBase))?.absolutePath
 
     fun togglePlay() {
         if (playing) { if (player.isPlaying) player.pause(); playing = false; return }
@@ -299,6 +301,13 @@ fun ResultScreen(
         AppEvents.log("playback_started", work.jobId, mapOf("part" to (selectedPart ?: "band")))
     }
 
+    fun selectTranscribedOnly(checked: Boolean) {
+        if (transcribedOnly == checked) return
+        val wasPlaying = playing
+        transcribedOnly = checked
+        if (selectedPart == null && loadedPath != null) load(Demo.BAND, position, wasPlaying)
+    }
+
     fun selectPart(part: String?) {
         if (part == selectedPart) return
         selectedPart = part
@@ -306,7 +315,7 @@ fun ResultScreen(
         // 듣던 위치에서 새 파트로 이어서 재생한다.
         val wasPlaying = playing
         val newBase = baseOf(part)
-        if (loadedPath != null && loadedPath != local?.audio(serverPart(newBase))?.absolutePath)
+        if (loadedPath != null && loadedPath != audioFor(serverPart(newBase))?.absolutePath)
             load(newBase, position, wasPlaying)
     }
 
@@ -400,7 +409,7 @@ fun ResultScreen(
         // 현재 악보의 파트 음원이 이미 열려 있으면 그 자리에서 옮기고, 다른 파일이 열려 있거나 없으면 다시 준비한다.
         // 탭마다 메인 스레드에서 prepare()를 하지 않게 (#98 리뷰 2). 다른 악기 소리가 난 경우(밴드 MP3가 열려 있던 경우)는
         // 경로가 달라서 여전히 다시 연다.
-        val tapPath = local?.audio(serverPart(partAtTap))?.absolutePath
+        val tapPath = audioFor(serverPart(partAtTap))?.absolutePath
         val loaded = if (tapPath != null && loadedPath == tapPath && duration > 0) {
             seekPrepared(start, wasPlaying); true
         } else load(partAtTap, start, wasPlaying)
@@ -476,47 +485,59 @@ fun ResultScreen(
 
     val playerBar: @Composable (Boolean) -> Unit = { flat ->
         val who = selectedPart?.let { tr("${Demo.label(it, work.instruments)}만", "${Demo.label(it, work.instruments)} only") }
-            ?: tr("밴드 전체", "Full band")
+            ?: if (transcribedOnly && local?.transcribedAudio() != null) tr("채보 악기만", "Transcribed parts")
+            else tr("밴드 전체", "Full band")
         // 몇 번째 마디인지 (MIDI로 셀 수 있을 때)
         val bar = clock?.let { c -> tr(" · ${(currentMeasure ?: 0) + 1}/${c.count}마디", " · bar ${(currentMeasure ?: 0) + 1}/${c.count}") }.orEmpty()
         val listening = who + bar
-        Row(
+        Column(
             Modifier.fillMaxWidth()
                 .then(if (flat) Modifier else Modifier.card(RoundedCornerShape(16.dp), cs))
                 .padding(start = 8.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box {
-                PrimaryCircleButton(onClick = { audioTip = false; togglePlay() }, enabled = !changingKey, size = 48.dp) {
-                    Text(
-                        if (playing) "❚❚" else "▶", fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.semantics { contentDescription = if (playing) tr("일시정지", "Pause") else tr("재생", "Play") },
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box {
+                    PrimaryCircleButton(onClick = { audioTip = false; togglePlay() }, enabled = !changingKey, size = 48.dp) {
+                        Text(
+                            if (playing) "❚❚" else "▶", fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.semantics { contentDescription = if (playing) tr("일시정지", "Pause") else tr("재생", "Play") },
+                        )
+                    }
+                    if (audioTip) AudioTipBubble(onDismiss = { audioTip = false })
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(listening, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(
+                            "${mmss(dragging?.toInt() ?: position)} / ${if (duration > 0) mmss(duration) else "-:--"}",
+                            fontSize = 12.sp, color = cs.onSurfaceVariant, maxLines = 1,
+                        )
+                    }
+                    Slider(
+                        value = (dragging ?: position.toFloat()).coerceIn(0f, duration.toFloat().coerceAtLeast(1f)),
+                        valueRange = 0f..duration.toFloat().coerceAtLeast(1f),
+                        enabled = duration > 0,
+                        onValueChange = { dragging = it },
+                        onValueChangeFinished = {
+                            dragging?.let { seekPrepared(it.toInt(), playing) }
+                            dragging = null
+                        },
+                        colors = SliderDefaults.colors(inactiveTrackColor = cs.surfaceVariant),
+                        modifier = Modifier.height(28.dp),
                     )
                 }
-                if (audioTip) AudioTipBubble(onDismiss = { audioTip = false })
             }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
+            if (selectedPart == null && local?.transcribedAudio() != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(listening, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Text(
-                        "${mmss(dragging?.toInt() ?: position)} / ${if (duration > 0) mmss(duration) else "-:--"}",
-                        fontSize = 12.sp, color = cs.onSurfaceVariant, maxLines = 1,
-                    )
+                    Checkbox(checked = transcribedOnly, onCheckedChange = ::selectTranscribedOnly,
+                        enabled = !changingKey, modifier = Modifier.testTag("transcribed_only_audio"))
+                    Text(tr("AI 생성 악기 제외하고 듣기", "Play without AI-generated parts"),
+                        fontSize = 13.sp, modifier = Modifier.clickable(enabled = !changingKey) {
+                            selectTranscribedOnly(!transcribedOnly)
+                        })
                 }
-                Slider(
-                    value = (dragging ?: position.toFloat()).coerceIn(0f, duration.toFloat().coerceAtLeast(1f)),
-                    valueRange = 0f..duration.toFloat().coerceAtLeast(1f),
-                    enabled = duration > 0,
-                    onValueChange = { dragging = it },
-                    onValueChangeFinished = {
-                        dragging?.let { seekPrepared(it.toInt(), playing) }
-                        dragging = null
-                    },
-                    colors = SliderDefaults.colors(inactiveTrackColor = cs.surfaceVariant),
-                    modifier = Modifier.height(28.dp),
-                )
             }
         }
     }

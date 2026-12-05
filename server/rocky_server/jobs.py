@@ -687,6 +687,7 @@ def audio_expired(job: Job, now: float | None = None) -> bool:
 
 def without_audio(result: dict) -> dict:
     """The result with every MP3 left out (the app then hides its player)."""
+    result.pop("transcribed_only_mp3", None)
     for entry in [result.get("full_band") or {}, *(result.get("instruments") or {}).values()]:
         entry.pop("mp3", None)
     return result

@@ -208,6 +208,7 @@ def result_files(run: Path) -> dict:
     return {
         "full_band": full,
         "instruments": parts,
+        "transcribed_only_mp3": present((audio.get("transcribed_only") or {}).get("mp3")),
         # when each measure starts in the uploaded recording (null for runs from before 2026-11-20)
         "measure_times": present(contract.get("measure_times")),
         "original_parts": manifest.get("original_parts", []),
@@ -234,6 +235,8 @@ def allowed_paths(result: dict) -> set[str]:
     paths = set()
     for entry in [result["full_band"], *result["instruments"].values()]:
         paths.update(entry[k] for k in ("pdf", "midi", "mp3", "measures") if entry.get(k))
+    if result.get("transcribed_only_mp3"):
+        paths.add(result["transcribed_only_mp3"])
     if result.get("measure_times"):
         paths.add(result["measure_times"])
     return {path for path in paths if inside_run(path)}

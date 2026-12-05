@@ -56,6 +56,24 @@ class AudioExpiryTest {
         assertEquals("piano.mid", s.audio("piano")?.name)
     }
 
+    @Test fun transcribedOnlyMixSurvivesLocalResultAndExpiresWithOtherAudio() {
+        val result = ApiJson.result(json.replace("\"original_parts\"",
+            "\"transcribed_only_mp3\":\"scores/transcribed_only.mp3\",\"original_parts\""))
+        val dir = tmp.newFolder()
+        java.io.File(dir, "scores/transcribed_only.mp3").apply { parentFile!!.mkdirs(); writeText("x") }
+        java.io.File(dir, "scores/band.mp3").writeText("x")
+        java.io.File(dir, "scores/bass.mp3").writeText("x")
+        val reopened = ApiJson.result(ScoreStore.toJson(result))
+        assertEquals("scores/transcribed_only.mp3", reopened.transcribedOnlyMp3)
+        val score = LocalScore(dir, reopened, audioUntil = System.currentTimeMillis() + 60_000)
+        assertEquals("transcribed_only.mp3", score.audio(null, transcribedOnly = true)?.name)
+        assertEquals("bass.mp3", score.audio("bass", transcribedOnly = true)?.name)
+        java.io.File(dir, "scores/transcribed_only.mp3").delete()
+        assertNull(score.transcribedAudio())
+        assertEquals("band.mp3", score.audio(null, transcribedOnly = true)?.name)
+        assertNull(LocalScore(dir, reopened, audioUntil = System.currentTimeMillis() - 1).transcribedAudio())
+    }
+
     @Test fun after24HoursThereIsNothingToPlayButTheScoreStays() {
         val s = score(System.currentTimeMillis() - 1)
         assertFalse(s.audioAvailable())
