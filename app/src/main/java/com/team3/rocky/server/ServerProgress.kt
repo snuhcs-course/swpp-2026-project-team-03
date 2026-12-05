@@ -46,6 +46,11 @@ class ServerProgress(
     private val onStatus: (JobStatus) -> Unit = {},
     /** 응답을 못 받을 때마다 연속으로 놓친 횟수와 함께 불린다 (다시 연결하는 중 안내용) */
     private val onMissed: (Int) -> Unit = {},
+    /**
+     * false인 동안 놓친 응답은 세지 않고 계속 다시 묻는다. 앱이 백그라운드에 있으면 안드로이드가 앱의 네트워크를
+     * 막아서 응답을 못 받는데, 이것을 인터넷이 끊긴 것으로 보면 곡이 취소된다 (2026-12-05 베타 점검).
+     */
+    private val countsMisses: () -> Boolean = { true },
 ) : ProgressSource {
 
     override fun track(jobId: String): Flow<JobProgress> = flow {
@@ -56,7 +61,8 @@ class ServerProgress(
             } catch (e: ApiException) {
                 throw e  // 서버가 답은 했지만 거절함(키 틀림, 작업 없음): 기다려도 안 바뀐다
             } catch (e: IOException) {
-                if (++missed > maxMissed) throw e
+                if (!countsMisses()) missed = 0
+                else if (++missed > maxMissed) throw e
                 onMissed(missed)
                 null
             }

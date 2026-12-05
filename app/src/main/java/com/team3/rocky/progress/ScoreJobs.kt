@@ -294,7 +294,9 @@ object ScoreJobs {
                     scope.launch {
                         // 와이파이 → 데이터처럼 바뀌는 중이면 잠깐 기다렸다가 정말 끊겼는지 본다.
                         delay(1_500)
-                        if (cm.activeNetwork == null) jobs.toList().forEach { dropOffline(app, it) }
+                        // 백그라운드에서는 안드로이드가 앱의 네트워크를 막아도 끊긴 것으로 보일 수 있다:
+                        // 그때는 취소하지 않고, 앱으로 돌아왔을 때 응답이 계속 없으면 취소한다.
+                        if (appVisible && cm.activeNetwork == null) jobs.toList().forEach { dropOffline(app, it) }
                     }
                 }
                 override fun onAvailable(network: Network) {
@@ -337,7 +339,8 @@ object ScoreJobs {
         job.phase = null
         val id = job.serverId!!
         // 응답이 세 번(약 6초) 연속 없으면 인터넷이 끊긴 것으로 보고 취소한다 (다시 연결을 기다리지 않음, 2차 UAT).
-        val tracker = ServerProgress(server, maxMissed = 2, onStatus = { st ->
+        // 앱이 백그라운드에 있는 동안 못 받은 응답은 세지 않는다: 안드로이드가 막은 것이지 인터넷이 끊긴 것이 아니다.
+        val tracker = ServerProgress(server, maxMissed = 2, countsMisses = { appVisible }, onStatus = { st ->
             // 차례를 기다리는 동안은 0% '대기 중'. 실제로 시작하면 1%부터 올린다.
             job.queued = st.state == "queued"
             if (!job.queued) job.bar.started()

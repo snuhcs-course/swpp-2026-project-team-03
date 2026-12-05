@@ -249,7 +249,9 @@ class Worker:
         # internet the app cancels the song on its side (2nd UAT); a song nobody has asked about for
         # `abandon_sec` is cancelled here too, so it leaves the queue and stops holding a GPU.
         # Only songs the app has asked about since this server started are watched. 0 turns it off.
-        self.abandon_sec = float(os.environ.get("ROCKY_ABANDON_SEC", "180")) if abandon_sec is None else abandon_sec
+        # 30 minutes, not 3: Android stops a backgrounded app from polling (Galaxy S23, 2026-12-05), and a
+        # user who leaves the app while a song is made (5-10 min) should find it done when they come back.
+        self.abandon_sec = float(os.environ.get("ROCKY_ABANDON_SEC", "1800")) if abandon_sec is None else abandon_sec
         self.last_seen: dict[str, float] = {}
         self.seen_lock = threading.Lock()
         self.cond = threading.Condition()

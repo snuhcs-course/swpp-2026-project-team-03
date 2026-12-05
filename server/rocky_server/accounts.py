@@ -292,11 +292,15 @@ class Accounts:
                  code_key: bytes | None = None):
         if str(path) != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
-        self.db.row_factory = sqlite3.Row
+        self.lock = threading.RLock()
+        conn = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
+        conn.row_factory = sqlite3.Row
+        # One connection is shared by every request thread. Reads used to run without the lock, so two
+        # requests at once could break each other's statement ("bad parameter or other API misuse") or get no
+        # row: a valid login then answered 401 and the app logged the user out (2026-12-05, beta check).
+        self.db = _LockedConnection(conn, self.lock)
         self.db.execute("PRAGMA foreign_keys = ON")
         self.db.execute("PRAGMA journal_mode = WAL")
-        self.lock = threading.RLock()
         self.clock = clock
         # New members must enter a code sent to their email (only when the server can send mail).
         self.email_verification = email_verification
@@ -988,6 +992,50 @@ class Accounts:
                             " (SELECT id FROM users WHERE email LIKE 'demo_@rocky.invalid' AND password_hash IS NULL)",
                             (OLD_DEMO_CODE,))
             self.db.execute("DELETE FROM users WHERE email LIKE 'demo_@rocky.invalid' AND password_hash IS NULL")
+
+
+class _Rows:
+    """The finished result of one statement, read while the lock was held."""
+
+    def __init__(self, cur: sqlite3.Cursor):
+        self._rows = cur.fetchall() if cur.description is not None else []
+        self._next = 0
+        self.description, self.lastrowid, self.rowcount = cur.description, cur.lastrowid, cur.rowcount
+
+    def fetchone(self):
+        if self._next >= len(self._rows):
+            return None
+        self._next += 1
+        return self._rows[self._next - 1]
+
+    def fetchall(self):
+        rest, self._next = self._rows[self._next:], len(self._rows)
+        return rest
+
+    def __iter__(self):
+        return iter(self.fetchall())
+
+
+class _LockedConnection:
+    """The shared connection: each statement runs and is read to the end under the accounts lock."""
+
+    def __init__(self, conn: sqlite3.Connection, lock):
+        self._conn, self._lock = conn, lock
+
+    def execute(self, sql: str, args=()):
+        with self._lock:
+            return _Rows(self._conn.execute(sql, args))
+
+    def executemany(self, sql: str, rows):
+        with self._lock:
+            return _Rows(self._conn.executemany(sql, rows))
+
+    def executescript(self, script: str):
+        with self._lock:
+            return self._conn.executescript(script)
+
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
 
 
 class _Tx:
