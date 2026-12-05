@@ -34,10 +34,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -78,6 +76,11 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.team3.rocky.Button
+import com.team3.rocky.OutlinedButton
+import com.team3.rocky.inset
+import com.team3.rocky.raisedPrimary
+import com.team3.rocky.raised
 
 // ---------- 나의 밴드 (목록) ----------
 @Composable
@@ -218,9 +221,7 @@ fun BandJoinScreen(user: User, repo: BandRepository, onBack: () -> Unit, onDone:
                     val shape = RoundedCornerShape(14.dp)
                     Column(
                         Modifier.weight(1f)
-                            .clip(shape)
-                            .background(if (on) cs.primary else cs.surface)
-                            .border(BorderStroke(1.dp, if (on) cs.primary else cs.surfaceVariant), shape)
+                            .then(if (on) Modifier.raisedPrimary(shape, cs) else Modifier.raised(shape, cs, lift = 5.dp))
                             .clickable { parts = if (on) parts - inst else parts + inst; error = null }
                             .padding(vertical = 10.dp)
                             .testTag("part_$inst"),
@@ -297,9 +298,9 @@ fun BandDetailScreen(
         Column(Modifier.verticalScroll(rememberScrollState())) {
             // 초대 코드
             Row(
+                // 초대 코드는 눌린 홈 안에 새긴 것처럼.
                 Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(cs.surfaceVariant)
+                    .inset(RoundedCornerShape(18.dp), cs)
                     .padding(start = 18.dp, top = 14.dp, bottom = 14.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -613,14 +614,13 @@ private fun Tag(text: String, color: androidx.compose.ui.graphics.Color) {
 private fun Segmented(left: String, right: String, rightOn: Boolean, onChange: (Boolean) -> Unit) {
     val cs = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().card(RoundedCornerShape(14.dp), cs).padding(4.dp),
+        Modifier.fillMaxWidth().inset(RoundedCornerShape(16.dp), cs).padding(4.dp),
     ) {
         listOf(false to left, true to right).forEach { (isRight, label) ->
             val on = isRight == rightOn
             Box(
                 Modifier.weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (on) cs.surfaceVariant else cs.surface)
+                    .then(if (on) Modifier.raised(RoundedCornerShape(12.dp), cs, lift = 4.dp) else Modifier.clip(RoundedCornerShape(12.dp)))
                     .clickable { onChange(isRight) }
                     .padding(vertical = 12.dp)
                     .testTag(if (isRight) "mode_join" else "mode_create"),

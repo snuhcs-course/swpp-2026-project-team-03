@@ -31,12 +31,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -52,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -79,6 +78,12 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.team3.rocky.Button
+import com.team3.rocky.OutlinedButton
+import com.team3.rocky.inset
+import com.team3.rocky.raisedPrimary
+import com.team3.rocky.raised
+import com.team3.rocky.success
 
 // ---------- 로그인 ----------
 @Composable
@@ -90,7 +95,6 @@ fun LoginScreen(auth: AuthRepository, onLoggedIn: (User) -> Unit, onSignUp: () -
     var password by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var editServer by remember { mutableStateOf(false) }
     // 다른 폰에 로그인되어 있을 때의 경고. 확인하면 그 폰을 로그아웃시키고 이 폰으로 로그인한다.
     var elsewhere by remember { mutableStateOf<String?>(null) }
 
@@ -151,17 +155,7 @@ fun LoginScreen(auth: AuthRepository, onLoggedIn: (User) -> Unit, onSignUp: () -
             onClick = onSignUp, enabled = !busy,
             modifier = Modifier.fillMaxWidth().height(52.dp).testTag("go_signup"),
         ) { Text(tr("이메일로 회원가입", "Sign up with email")) }
-        Spacer(Modifier.height(16.dp))
-        Text(
-            tr("Google · Apple 로그인은 준비 중이에요", "Google and Apple sign-in are coming soon"),
-            fontSize = 12.sp, color = cs.onSurfaceVariant, modifier = Modifier.fillMaxWidth(),
-        )
-        // 회원 정보는 ROCKY 서버에 있으므로, 로그인 전에 서버 주소를 바꿀 수 있어야 한다.
-        TextButton(onClick = { editServer = true }, modifier = Modifier.testTag("login_server")) {
-            Text(tr("연결 설정", "Connection settings"), fontSize = 12.sp)
-        }
     }
-    if (editServer) com.team3.rocky.ServerDialog(onDismiss = { editServer = false })
     elsewhere?.let { message ->
         AlertDialog(
             onDismissRequest = { elsewhere = null },
@@ -568,14 +562,17 @@ fun PasswordResetScreen(auth: AuthRepository, onBack: () -> Unit, onDone: () -> 
                 PasswordField(
                     value = password, onValueChange = { password = it; errors = errors - "password" },
                     label = tr("새 비밀번호", "New password"), tag = "reset_password", error = errors["password"],
-                    hint = tr("영문과 숫자를 포함해 ${SignUpValidator.PASSWORD_MIN}자 이상", "${SignUpValidator.PASSWORD_MIN}+ characters with letters and numbers"),
+                    hint = if (password.isNotEmpty() && SignUpValidator.passwordError(password) == null) tr("✓ 사용할 수 있는 비밀번호예요", "✓ Good password")
+                    else tr("영문과 숫자를 포함해 ${SignUpValidator.PASSWORD_MIN}자 이상", "${SignUpValidator.PASSWORD_MIN}+ characters with letters and numbers"),
                     onNext = { focus.moveFocus(FocusDirection.Down) },
                 )
                 Spacer(Modifier.height(8.dp))
                 PasswordField(
                     value = confirm, onValueChange = { confirm = it; errors = errors - "password_confirm" },
                     label = tr("새 비밀번호 확인", "Confirm new password"), tag = "reset_password_confirm",
-                    error = errors["password_confirm"], imeAction = ImeAction.Done, onDone = { change() },
+                    error = errors["password_confirm"],
+                    hint = if (confirm.isNotEmpty() && confirm == password) tr("✓ 비밀번호가 일치해요", "✓ Passwords match") else null,
+                    imeAction = ImeAction.Done, onDone = { change() },
                 )
             }
             message?.let {
@@ -872,13 +869,13 @@ fun LanguageSwitch(
 ) {
     val ctx = LocalContext.current
     val cs = MaterialTheme.colorScheme
-    Row(modifier.card(RoundedCornerShape(12.dp), cs).padding(3.dp)) {
+    // 소프트 엠보스: 눌린 홈 안에서 고른 언어만 주황으로 떠오른다.
+    Row(modifier.inset(RoundedCornerShape(14.dp), cs).padding(4.dp)) {
         Lang.entries.forEach { l ->
             val on = selected == l
             Box(
                 (if (fill) Modifier.weight(1f) else Modifier)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (on) cs.primary else cs.surface)
+                    .then(if (on) Modifier.raisedPrimary(RoundedCornerShape(10.dp), cs) else Modifier.clip(RoundedCornerShape(10.dp)))
                     .clickable { if (onSelect != null) onSelect(l) else AppSettings.setLang(ctx, l) }
                     .padding(horizontal = 14.dp, vertical = 8.dp)
                     .testTag("lang_${l.code}"),
@@ -912,10 +909,12 @@ private fun AuthField(
     onNext: () -> Unit = {},
     onDone: () -> Unit = {},
 ) {
+    val cs = MaterialTheme.colorScheme
     OutlinedTextField(
         value = value, onValueChange = onValueChange, label = { Text(label) },
         singleLine = true, isError = error != null,
-        supportingText = (error ?: hint)?.let { { Text(it) } },
+        // 틀리면 빨간 글씨(isError), 맞으면(✓ 로 시작하는 안내) 초록 글씨 (12/5 챈).
+        supportingText = (error ?: hint)?.let { msg -> { Text(msg, color = if (error == null && msg.startsWith("✓")) cs.success else Color.Unspecified) } },
         trailingIcon = trailing,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
         keyboardActions = KeyboardActions(onNext = { onNext() }, onDone = { onDone() }),
@@ -935,11 +934,13 @@ private fun PasswordField(
     onNext: () -> Unit = {},
     onDone: () -> Unit = {},
 ) {
+    val cs = MaterialTheme.colorScheme
     var visible by remember { mutableStateOf(false) }
     OutlinedTextField(
         value = value, onValueChange = onValueChange, label = { Text(label) },
         singleLine = true, isError = error != null,
-        supportingText = (error ?: hint)?.let { { Text(it) } },
+        // 틀리면 빨간 글씨(isError), 맞으면(✓ 로 시작하는 안내) 초록 글씨 (12/5 챈).
+        supportingText = (error ?: hint)?.let { msg -> { Text(msg, color = if (error == null && msg.startsWith("✓")) cs.success else Color.Unspecified) } },
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         trailingIcon = {
             TextButton(onClick = { visible = !visible }) { Text(if (visible) tr("숨기기", "Hide") else tr("보기", "Show"), fontSize = 12.sp) }
@@ -967,9 +968,7 @@ private fun InstrumentChip(inst: String, on: Boolean, modifier: Modifier, onClic
     val fg = if (on) cs.onPrimary else cs.onSurface
     Column(
         modifier
-            .clip(shape)
-            .background(if (on) cs.primary else cs.surface)
-            .border(BorderStroke(1.dp, if (on) cs.primary else cs.surfaceVariant), shape)
+            .then(if (on) Modifier.raisedPrimary(shape, cs) else Modifier.raised(shape, cs, lift = 5.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 10.dp)
             .testTag("instrument_$inst"),

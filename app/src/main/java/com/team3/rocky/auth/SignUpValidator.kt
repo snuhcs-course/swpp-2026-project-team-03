@@ -11,7 +11,8 @@ object SignUpValidator {
     const val NICKNAME_MAX = 12
 
     private val EMAIL = Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}$")
-    private val NICKNAME = Regex("^[가-힣A-Za-z0-9_]+$")
+    // 초성만 쓴 닉네임(예: ㅊㅇ)도 받는다 (12/5 챈). 모음 낱자는 입력 중에만 잠깐 허용.
+    private val NICKNAME = Regex("^[가-힣ㄱ-ㅎA-Za-z0-9_]+$")
     // 한글을 치는 도중에는 'ㅎ', 'ㅏ'처럼 낱자가 잠깐 들어온다.
     private val NICKNAME_TYPING = Regex("^[가-힣ㄱ-ㅎㅏ-ㅣA-Za-z0-9_]+$")
 
@@ -47,7 +48,7 @@ object SignUpValidator {
         return when {
             n.isEmpty() -> tr("닉네임을 입력해 주세요", "Please enter a nickname")
             n.length < NICKNAME_MIN || n.length > NICKNAME_MAX -> tr("닉네임은 ${NICKNAME_MIN}~${NICKNAME_MAX}자로 정해 주세요", "Use $NICKNAME_MIN–$NICKNAME_MAX characters")
-            !(if (typing) NICKNAME_TYPING else NICKNAME).matches(n) -> tr("닉네임은 한글, 영문, 숫자, _만 쓸 수 있어요", "Use only letters, numbers and _")
+            !(if (typing) NICKNAME_TYPING else NICKNAME).matches(n) -> tr("닉네임은 한글(초성 포함), 영문, 숫자, _만 쓸 수 있어요", "Use only letters, numbers and _")
             else -> null
         }
     }

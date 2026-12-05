@@ -524,7 +524,7 @@ object ScoreJobs {
             else -> Failure(serverFailureMessage(e.errorCode, e.retryFrom, e.userMessage, null), retry = false)
         }
         is ApiException -> when (e.code) {
-            401 -> Failure(failureMessage(e), retry = true)  // 연결 설정을 고친 뒤 다시
+            401 -> Failure(failureMessage(e), retry = true)  // 키가 맞지 않음 (예전 앱). 다시 시도는 남겨 둔다
             404, 410, 413, 415, 422 -> Failure(failureMessage(e), retry = false)
             else -> Failure(failureMessage(e), retry = true)
         }
@@ -619,7 +619,7 @@ object ScoreJobs {
         is JobFailedException -> if (e.reason != null) rejectionMessage(e.reason)
             else serverFailureMessage(e.errorCode, e.retryFrom, e.userMessage, e.retryAfterSec)
         is ApiException -> when (e.code) {
-            401 -> tr("접속할 수 없어요.\n연결 설정을 확인해 주세요.", "Can't connect.\nCheck the connection settings.")
+            401 -> tr("접속할 수 없어요.\n앱을 최신 버전으로 업데이트해 주세요.", "Can't connect.\nPlease update the app to the latest version.")
             413 -> tr("파일이 너무 커요.\n더 짧은 곡이나 MP3 파일로 올려 주세요.", "The file is too big.\nTry a shorter song or an MP3.")
             415 -> tr("MP3·WAV·FLAC·OGG 파일만 올릴 수 있어요.", "Only MP3, WAV, FLAC or OGG files can be used.")
             // 422는 악기 구성·모드·기타 대수 등 여러 입력 검사에서 온다: 한 가지 이유로 단정하지 않는다.

@@ -1,6 +1,8 @@
 // AI-generated with Claude Code, 2026-11-09
 package com.team3.rocky
 
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
@@ -24,7 +26,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,7 +57,6 @@ import androidx.compose.ui.unit.sp
 private val Orange = Color(0xFFFF6B2C)
 private val OnOrange = Color(0xFF1A1A1A)
 private val SpotOff = Color(0xFF24242C)
-private val SpotOffLine = Color(0xFF34343E)
 private val LabelOn = Color(0xFFF2F2F2)
 private val LabelOff = Color(0xFFB4B4C0)
 private val LabelLocked = Color(0xFF5E5E6A)
@@ -233,12 +233,14 @@ private enum class SpotState { On, Off, Locked }
 
 @Composable
 private fun InstrumentSpot(spot: StageSpot, state: SpotState, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
     val on = state == SpotState.On
     val fill by animateColorAsState(if (on) Orange else if (state == SpotState.Locked) Color.Transparent else SpotOff, label = "fill")
     val iconColor by animateColorAsState(if (on) OnOrange else if (state == SpotState.Locked) LabelLocked else LabelOff, label = "icon")
     val label = spotLabel(spot.key)
     Column(
-        Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick)
+        // 주황빛 그림자가 잘리지 않게 자르지 않고, 눌림 표시는 색이 바뀌는 것으로 대신한다.
+        Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .semantics {
                 role = Role.Checkbox
                 selected = on
@@ -252,13 +254,14 @@ private fun InstrumentSpot(spot: StageSpot, state: SpotState, onClick: () -> Uni
     ) {
         // 원 둘레의 BADGE_ROOM 여백은 고른 악기의 주황 테두리(4dp)가 잘리지 않게 둔다.
         Box(Modifier.size(spot.size + BADGE_ROOM * 2)) {
+            // 소프트 엠보스: 고른 악기는 쨍한 주황으로 떠오르고(주황빛 그림자), 안 고른 악기는 어두운 버튼.
             Box(
-                Modifier.padding(BADGE_ROOM).fillMaxSize().clip(CircleShape).background(fill)
+                Modifier.padding(BADGE_ROOM).fillMaxSize()
                     .then(
                         when (state) {
-                            SpotState.On -> Modifier.border(4.dp, Orange.copy(alpha = 0.25f), CircleShape)
-                            SpotState.Off -> Modifier.border(1.5.dp, SpotOffLine, CircleShape)
-                            SpotState.Locked -> Modifier
+                            SpotState.On -> Modifier.raisedPrimary(CircleShape, cs, color = Orange)
+                            SpotState.Off -> Modifier.raised(CircleShape, cs, bg = fill, lift = 5.dp)
+                            SpotState.Locked -> Modifier.clip(CircleShape)
                         },
                     ),
                 contentAlignment = Alignment.Center,
@@ -293,9 +296,10 @@ fun StepBars(current: Int, total: Int = 2) {
     val cs = MaterialTheme.colorScheme
     Row(Modifier.padding(end = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         repeat(total) { i ->
+            val bar = RoundedCornerShape(3.dp)
             Box(
-                Modifier.width(22.dp).height(4.dp).clip(RoundedCornerShape(2.dp))
-                    .background(if (i < current) cs.primary else cs.surfaceVariant),
+                Modifier.width(22.dp).height(6.dp)
+                    .then(if (i < current) Modifier.raisedPrimary(bar, cs) else Modifier.inset(bar, cs)),
             )
         }
     }
