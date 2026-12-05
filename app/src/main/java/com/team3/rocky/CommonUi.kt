@@ -146,9 +146,14 @@ fun RockyTheme(dark: Boolean = AppSettings.dark, content: @Composable () -> Unit
 /** 앱 전체 글자 크기 배율. */
 const val TEXT_SCALE = 0.94f
 
-/** 카드 바탕: 둥근 모서리 + 면 색 + 얇은 1px 테두리 (시안 A). */
-fun Modifier.card(shape: Shape, cs: ColorScheme, bg: Color = cs.surface, line: Color = cs.outlineVariant): Modifier =
-    clip(shape).background(bg).border(1.dp, line, shape)
+/**
+ * 카드 바탕 (12/5 소프트 엠보스): 살짝 떠 있는 면. 주황 바탕이면 쨍한 주황 버튼 모양.
+ * 기본 테두리는 그리지 않고, 고른 표시처럼 다른 색 테두리(line)를 줄 때만 그린다.
+ */
+fun Modifier.card(shape: Shape, cs: ColorScheme, bg: Color = cs.surface, line: Color = cs.outlineVariant): Modifier {
+    val base = if (bg == cs.primary) raisedPrimary(shape, cs) else raised(shape, cs, bg)
+    return if (line == cs.outlineVariant || line == bg) base else base.border(1.5.dp, line, shape)
+}
 
 // ---------- 악기 아이콘 ----------
 /**

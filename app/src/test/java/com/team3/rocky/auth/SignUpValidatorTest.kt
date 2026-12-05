@@ -49,10 +49,16 @@ class SignUpValidatorTest {
     }
 
     @Test fun koreanJamoIsAllowedOnlyWhileTyping() {
-        // '락스ㅌ'처럼 한글을 치는 도중의 낱자는 입력 중에는 오류로 보지 않는다.
-        assertNull(SignUpValidator.nicknameError("락스ㅌ", typing = true))
-        assertNotNull(SignUpValidator.nicknameError("락스ㅌ"))
+        // '락스ㅏ'처럼 한글을 치는 도중의 모음 낱자는 입력 중에만 오류로 보지 않는다.
+        assertNull(SignUpValidator.nicknameError("락스ㅏ", typing = true))
+        assertNotNull(SignUpValidator.nicknameError("락스ㅏ"))
+        // 자음(초성)은 12/5부터 닉네임에 그대로 쓸 수 있다.
+        assertNull(SignUpValidator.nicknameError("락스ㅌ"))
         assertNull(SignUpValidator.nicknameError("락스타"))
+        // 초성만 쓴 닉네임도 된다 (모음 낱자만은 아직 안 됨).
+        assertNull(SignUpValidator.nicknameError("ㅊㅇ"))
+        assertNull(SignUpValidator.nicknameError("ㄹㅋ_03"))
+        assertNotNull(SignUpValidator.nicknameError("ㅏㅏ"))
     }
 
     @Test fun allRequiredAgreementsAreNeeded() {

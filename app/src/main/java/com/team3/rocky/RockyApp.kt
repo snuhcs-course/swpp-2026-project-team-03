@@ -51,17 +51,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -84,6 +79,15 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ripple
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -271,7 +275,7 @@ fun RockyApp() {
             else {
                 AppEvents.error("score_download_failed", job)
                 Toast.makeText(
-                    ctx, tr("악보를 받지 못했어요. 인터넷이나 연결 설정을 확인해 주세요", "Couldn't get the score. Check the internet or connection settings"),
+                    ctx, tr("악보를 받지 못했어요. 인터넷 연결을 확인해 주세요", "Couldn't get the score. Check your internet connection"),
                     Toast.LENGTH_LONG,
                 ).show()
             }
@@ -492,8 +496,13 @@ fun Page(
                     // 긴 제목은 옆으로 흘러가며 끝까지 보여준다.
                     title = { Text(title, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.basicMarquee()) },
                     navigationIcon = {
-                        if (onBack != null) TextButton(onClick = onBack) {
-                            Text("←", fontSize = 22.sp, modifier = Modifier.semantics { contentDescription = tr("뒤로", "Back") })
+                        // 소프트 엠보스: 뒤로 버튼은 작게 떠 있는 동그라미.
+                        if (onBack != null) Box(
+                            Modifier.padding(start = 8.dp).size(40.dp).raised(CircleShape, cs, lift = 4.dp)
+                                .clickable(onClick = onBack),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("←", fontSize = 20.sp, color = cs.onSurface, modifier = Modifier.semantics { contentDescription = tr("뒤로", "Back") })
                         }
                     },
                     actions = actions,
@@ -569,7 +578,7 @@ fun EmojiRow(onPick: (String) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         QUICK_EMOJI.forEach { e ->
             Box(
-                Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(cs.surfaceVariant).clickable { onPick(e) },
+                Modifier.size(38.dp).raised(RoundedCornerShape(10.dp), cs, lift = 3.dp).clickable { onPick(e) },
                 contentAlignment = Alignment.Center,
             ) { Text(e, fontSize = 18.sp) }
         }
@@ -617,24 +626,36 @@ fun MainTabs(
         containerColor = cs.background,
         bottomBar = {
             // 하단 탭이 갤럭시 홈·뒤로 버튼 줄에 가리지 않게 그 높이만큼 위로 올린다.
-            NavigationBar(containerColor = cs.surfaceContainer, windowInsets = BottomSystemBars) {
-                Tab.entries.forEach { t ->
-                    NavigationBarItem(
-                        selected = t == tab,
-                        onClick = { onTab(t) },
-                        icon = {
+            // 소프트 엠보스: 떠 있는 바 하나, 고른 탭은 눌려 들어간 홈 + 주황 아이콘.
+            Box(
+                Modifier.fillMaxWidth().background(cs.background).windowInsetsPadding(BottomSystemBars)
+                    .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 12.dp),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().height(68.dp).raised(RoundedCornerShape(24.dp), cs).padding(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Tab.entries.forEach { t ->
+                        val selected = t == tab
+                        Column(
+                            Modifier.weight(1f).fillMaxHeight()
+                                .then(if (selected) Modifier.inset(RoundedCornerShape(18.dp), cs) else Modifier.clip(RoundedCornerShape(18.dp)))
+                                .selectable(selected = selected, role = Role.Tab, onClick = { onTab(t) }),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
                             val running = ScoreJobs.runningCount
                             if (t == Tab.PROGRESS && running > 0) {
-                                BadgedBox(badge = { Badge { Text("$running") } }) { TabIcon(t, t == tab) }
-                            } else TabIcon(t, t == tab)
-                        },
-                        label = { Text(t.label, fontSize = 12.sp, maxLines = 1) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = cs.primary, selectedTextColor = cs.primary,
-                            indicatorColor = cs.primary.copy(alpha = 0.16f),
-                            unselectedIconColor = cs.onSurfaceVariant, unselectedTextColor = cs.onSurfaceVariant,
-                        ),
-                    )
+                                BadgedBox(badge = { Badge { Text("$running") } }) { TabIcon(t, selected) }
+                            } else TabIcon(t, selected)
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                t.label, fontSize = 12.sp, maxLines = 1,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                color = if (selected) cs.onSurface else cs.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
         },
@@ -712,7 +733,8 @@ fun HomeTab(
                 modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             // 오른쪽 위 프로필을 누르면 내 정보(수정·화면 모드·언어·로그아웃)로 간다.
             Row(
-                Modifier.clip(RoundedCornerShape(20.dp)).clickable(onClick = onAccount).padding(4.dp),
+                Modifier.raised(RoundedCornerShape(24.dp), cs, lift = 4.dp).clickable(onClick = onAccount)
+                    .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(tr("내 정보", "Profile"), fontSize = 13.sp, color = cs.onSurfaceVariant)
@@ -776,22 +798,30 @@ private fun ModeButton(title: String, sub: String, primary: Boolean, icon: @Comp
     val shape = RoundedCornerShape(24.dp)
     val bg = if (primary) cs.primary else cs.surface
     val fg = if (primary) cs.onPrimary else cs.onSurface
+    // 소프트 엠보스: 누르는 동안 살짝 작아지고 그림자가 줄어 눌린 느낌.
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.985f else 1f, label = "mode_press")
     Column(
         Modifier.fillMaxWidth().heightIn(min = 140.dp)
-            .card(shape, cs, bg = bg, line = if (primary) cs.primary else cs.outlineVariant)
-            .clickable(onClick = onClick)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .then(if (primary) Modifier.raisedPrimary(shape, cs, pressed) else Modifier.raised(shape, cs))
+            .clickable(interactionSource = source, indication = ripple(color = fg), onClick = onClick)
             .semantics { contentDescription = title }
             .padding(22.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            // 아이콘 자리는 눌려 들어간 홈, 화살표는 작게 떠 있는 동그라미.
             Box(
-                Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(if (primary) fg.copy(alpha = 0.14f) else cs.primary.copy(alpha = 0.14f)),
+                Modifier.size(48.dp).inset(CircleShape, cs, bg = if (primary) lerp(cs.primary, Color.Black, 0.12f) else cs.background),
                 contentAlignment = Alignment.Center,
             ) { icon(if (primary) fg else cs.primary) }
             Spacer(Modifier.weight(1f))
-            Text("→", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = if (primary) fg else cs.primary)
+            Box(
+                Modifier.size(40.dp).then(if (primary) Modifier.raisedPrimary(CircleShape, cs) else Modifier.raised(CircleShape, cs, lift = 4.dp)),
+                contentAlignment = Alignment.Center,
+            ) { Text("→", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = if (primary) fg else cs.primary) }
         }
         Spacer(Modifier.height(14.dp))
         Text(title, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = fg, letterSpacing = (-0.4).sp)
@@ -847,7 +877,7 @@ private fun HowStep(no: String, title: String, sub: String, last: Boolean = fals
         // 왼쪽: 번호 원과, 다음 단계로 이어지는 선
         Column(Modifier.width(30.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
-                Modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(cs.primary),
+                Modifier.size(30.dp).raisedPrimary(CircleShape, cs),
                 contentAlignment = Alignment.Center,
             ) { Text(no, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = cs.onPrimary) }
             if (!last) {
@@ -917,7 +947,7 @@ fun BigCard(title: String, sub: String, bg: Color, fg: Color, onClick: () -> Uni
         }
         Spacer(Modifier.width(12.dp))
         Box(
-            Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).background(fg.copy(alpha = 0.12f)),
+            Modifier.size(44.dp).inset(CircleShape, cs, bg = if (bg == cs.primary) lerp(cs.primary, Color.Black, 0.12f) else cs.background),
             contentAlignment = Alignment.Center,
         ) { Text("→", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = fg) }
     }
@@ -977,8 +1007,8 @@ fun ProgressTab(modifier: Modifier, onOpen: (ScoreJob) -> Unit, onNew: () -> Uni
                 Text(tr("홈에서 새 악보 만들기", "Make a new score from Home"))
             }
         } else {
-            InfoNote(tr("다른 화면이나 앱을 봐도 계속 만들어요.\n다 되거나 문제가 생기면 알려 드려요.\n완성된 곡은 24시간 뒤 이 목록에서 빠져요 (보관함에는 남아요).",
-                "ROCKY keeps working while you use other screens or apps.\nWe'll tell you when it's done or if something goes wrong.\nFinished songs leave this list after 24 hours (they stay in your library)."))
+            InfoNote(tr("다른 화면이나 앱을 봐도 계속 만들어요.\n다 되거나 문제가 생기면 알려 드려요.\n완성된 곡은 보관함에 자동으로 저장되고, 24시간 뒤 아래 목록에서 사라져요.",
+                "ROCKY keeps working while you use other screens or apps.\nWe'll tell you when it's done or if something goes wrong.\nFinished songs are saved to your library automatically and leave this list after 24 hours."))
             Spacer(Modifier.height(12.dp))
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(jobs, key = { it.id }) { job -> JobCard(job, onOpen = { onOpen(job) }, onNew = onNew) }
@@ -1023,8 +1053,12 @@ private fun JobCard(job: ScoreJob, onOpen: () -> Unit, onNew: () -> Unit) {
         Text(wrapAtDots(modeLabel(job.personal) + " · " + Demo.labels(job.lineup)), fontSize = 12.sp, color = cs.onSurfaceVariant,
             lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(10.dp))
-        Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(cs.surfaceVariant)) {
-            Box(Modifier.fillMaxWidth(shown).height(8.dp).background(if (job.failed) cs.error else cs.primary))
+        // 진행 막대: 눌린 홈 안에 쨍한 주황 막대가 차오른다.
+        Box(Modifier.fillMaxWidth().height(12.dp).inset(RoundedCornerShape(6.dp), cs).padding(2.dp)) {
+            if (shown > 0f) Box(
+                Modifier.fillMaxWidth(shown).height(8.dp)
+                    .raisedPrimary(RoundedCornerShape(4.dp), cs, color = if (job.failed) cs.error else cs.primary),
+            )
         }
         Spacer(Modifier.height(10.dp))
         val err = job.error
@@ -1305,7 +1339,6 @@ fun UploadScreen(onBack: () -> Unit, onStart: (title: String, audio: AudioFile) 
     var title by remember { mutableStateOf("") }
     // 고른 음원 파일.
     var audio by remember { mutableStateOf<AudioFile?>(null) }
-    var editServer by remember { mutableStateOf(false) }
     // 고른 파일을 확인하는 중 / 확인해 보니 문제가 있는 파일
     var checking by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<AudioCheck.Result?>(null) }
@@ -1360,7 +1393,6 @@ fun UploadScreen(onBack: () -> Unit, onStart: (title: String, audio: AudioFile) 
         )
     }
     val shape = RoundedCornerShape(24.dp)
-    if (editServer) ServerDialog(onDismiss = { editServer = false })
     val ready = audio != null && title.isNotBlank()
     Page(tr("2 / 2단계", "Step 2 of 2"), onBack, actions = { StepBars(2) }, bottom = {
         Button(shape = ButtonShape,
@@ -1383,9 +1415,10 @@ fun UploadScreen(onBack: () -> Unit, onStart: (title: String, audio: AudioFile) 
             Text(tr("MP3 · WAV · FLAC · OGG 파일 · 원곡 악기는 ROCKY가 들어 보고 알아서 판단해요", "MP3, WAV, FLAC or OGG · ROCKY works out the song's instruments"), color = cs.onSurfaceVariant, lineHeight = 22.sp)
             Spacer(Modifier.height(20.dp))
             Column(
+                // 파일 고르는 자리는 눌린 홈, 고르면 주황 테두리.
                 Modifier.fillMaxWidth().height(170.dp)
-                    .card(shape, cs)
-                    .border(BorderStroke(2.dp, if (picked == null) cs.surfaceVariant else cs.primary), shape)
+                    .inset(shape, cs)
+                    .then(if (picked == null) Modifier else Modifier.border(BorderStroke(2.dp, cs.primary), shape))
                     .clickable { AppEvents.pickerOpened(); launcher.launch(PICK_TYPES) }
                     .padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -1425,49 +1458,8 @@ fun UploadScreen(onBack: () -> Unit, onStart: (title: String, audio: AudioFile) 
                     fontSize = 13.sp, color = cs.onSurfaceVariant, lineHeight = 19.sp,
                 )
             }
-            Spacer(Modifier.height(8.dp))
-            // 시연·개발용 접속 설정. 일반 사용자에게는 눈에 띄지 않게 작게 둔다.
-            TextButton(onClick = { editServer = true }, modifier = Modifier.padding(top = 4.dp)) {
-                Text(tr("연결 설정", "Connection settings"), fontSize = 12.sp, color = cs.onSurfaceVariant, maxLines = 1)
-            }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
 
-/** 접속 주소·키 바꾸기와 연결 확인 (시연·개발용). 기본값은 빌드 때 넣은 값(보통 http://localhost:8000). */
-@Composable
-fun ServerDialog(onDismiss: () -> Unit) {
-    val ctx = LocalContext.current
-    var url by remember { mutableStateOf(ServerSettings.url(ctx)) }
-    var key by remember { mutableStateOf(ServerSettings.key(ctx)) }
-    var checking by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf<String?>(null) }
-    androidx.compose.runtime.LaunchedEffect(checking) {
-        if (checking) {
-            val ok = withContext(Dispatchers.IO) { RockyApi(ServerSettings.normalize(url), key).health() }
-            result = if (ok) tr("연결됨 ✓", "Connected ✓") else tr("연결할 수 없어요", "Can't connect")
-            checking = false
-        }
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(tr("연결 설정", "Connection settings")) },
-        text = {
-            Column {
-                OutlinedTextField(url, { url = it; result = null }, label = { Text(tr("주소", "Address")) }, singleLine = true)
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(key, { key = it; result = null }, label = { Text(tr("키 (없으면 비워 두기)", "Key (leave empty if none)")) }, singleLine = true)
-                Spacer(Modifier.height(4.dp))
-                Text(tr("노트북에 USB로 연결했다면 http://localhost:8000", "Connected to a laptop by USB: http://localhost:8000"), fontSize = 12.sp)
-                TextButton(onClick = { checking = true }, enabled = !checking && url.isNotBlank()) {
-                    Text(if (checking) tr("확인 중…", "Checking…") else result ?: tr("연결 확인", "Test connection"))
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { ServerSettings.save(ctx, url, key); onDismiss() }) { Text(tr("저장", "Save")) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("취소", "Cancel")) } },
-    )
-}

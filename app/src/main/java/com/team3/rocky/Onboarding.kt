@@ -27,10 +27,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -325,7 +323,7 @@ private fun GuideDialog(slides: List<GuideSlide>, neverStart: Boolean, showNever
                     val slide = slides[i]
                     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(
-                            Modifier.fillMaxWidth().height(GUIDE_ART).clip(RoundedCornerShape(24.dp))
+                            Modifier.fillMaxWidth().height(GUIDE_ART).inset(RoundedCornerShape(24.dp), cs)
                                 .background(Brush.verticalGradient(listOf(cs.primary.copy(alpha = 0.20f), cs.primary.copy(alpha = 0.06f)))),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -353,7 +351,7 @@ private fun GuideDialog(slides: List<GuideSlide>, neverStart: Boolean, showNever
                         val on = i == pager.currentPage
                         Box(
                             Modifier.padding(horizontal = 3.dp).height(6.dp).width(if (on) 18.dp else 6.dp)
-                                .clip(CircleShape).background(if (on) cs.primary else cs.outlineVariant),
+                                .then(if (on) Modifier.raisedPrimary(CircleShape, cs) else Modifier.inset(CircleShape, cs)),
                         )
                     }
                 }

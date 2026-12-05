@@ -53,7 +53,8 @@ JOB_ID_RE = re.compile(r"[0-9a-f]{12}")
 
 # Same rules as the app's SignUpValidator.
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$")
-NICK_RE = re.compile(r"^[가-힣A-Za-z0-9_]{2,12}$")
+# 초성만 쓴 닉네임(예: ㅊㅇ)도 허용 (12/5).
+NICK_RE = re.compile(r"^[가-힣ㄱ-ㅎA-Za-z0-9_]{2,12}$")
 
 
 class AccountError(Exception):

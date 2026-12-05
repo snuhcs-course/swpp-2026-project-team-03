@@ -264,3 +264,11 @@ def test_profile_photo_is_seen_by_band_members(client):
     assert client.get(f"/users/{a['user']['id']}/photo").status_code == 401
     client.delete("/me/photo", headers=auth(a))
     assert client.get(f"/users/{a['user']['id']}/photo", headers=auth(b)).status_code == 404
+
+
+def test_signup_accepts_initial_consonant_nickname(client):
+    """초성만 쓴 닉네임(ㅊㅇ)도 가입할 수 있다. 모음 낱자만은 여전히 거절."""
+    s = sign_up(client, email="chosung@snu.ac.kr", nickname="ㅊㅇ")
+    assert client.get("/me", headers=auth(s)).json()["nickname"] == "ㅊㅇ"
+    bad = client.post("/auth/signup", json={"email": "v@snu.ac.kr", "password": "band2026", "nickname": "ㅏㅏ"})
+    assert (bad.status_code, bad.json()["field"]) == (422, "nickname")

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -118,9 +117,7 @@ fun InstrumentTile(
     val fg = if (on) onFg else cs.onSurface
     Column(
         modifier.height(108.dp)
-            .clip(shape)
-            .background(if (on) onBg else cs.surface)
-            .border(BorderStroke(2.dp, if (on) onBg else cs.surfaceVariant), shape)
+            .then(if (on) Modifier.raisedPrimary(shape, cs, color = onBg) else Modifier.raised(shape, cs))
             .clickable(onClick = onClick)
             .padding(12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
@@ -148,8 +145,10 @@ fun InstrumentTile(
 private fun StepButton(text: String, enabled: Boolean, bg: Color, fg: Color, onClick: () -> Unit) {
     Box(
         Modifier.size(28.dp)
-            .clip(androidx.compose.foundation.shape.CircleShape)
-            .background(bg.copy(alpha = if (enabled) 1f else 0.35f))
+            .then(
+                if (enabled) Modifier.raised(androidx.compose.foundation.shape.CircleShape, MaterialTheme.colorScheme, bg = bg, lift = 3.dp)
+                else Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(bg.copy(alpha = 0.35f)),
+            )
             .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = if (text == "+") tr("기타 늘리기", "More guitars") else tr("기타 줄이기", "Fewer guitars") },
         contentAlignment = Alignment.Center,

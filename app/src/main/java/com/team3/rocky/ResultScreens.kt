@@ -73,13 +73,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -405,7 +402,7 @@ fun ResultScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box {
-                FilledIconButton(onClick = { audioTip = false; togglePlay() }, enabled = !changingKey, modifier = Modifier.size(48.dp), shape = CircleShape) {
+                PrimaryCircleButton(onClick = { audioTip = false; togglePlay() }, enabled = !changingKey, size = 48.dp) {
                     Text(
                         if (playing) "❚❚" else "▶", fontSize = 16.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.semantics { contentDescription = if (playing) tr("일시정지", "Pause") else tr("재생", "Play") },
@@ -874,7 +871,7 @@ private fun ScoreSheet(
                 // 한 쪽 보기에서는 악보를 가리지 않게 왼쪽 여백의 '두 쪽' 버튼 위에 둔다.
                 modifier = Modifier.align(if (fitOne) Alignment.BottomStart else Alignment.BottomCenter)
                     .padding(start = if (fitOne) 10.dp else 0.dp, bottom = if (fitOne) 58.dp else 10.dp)
-                    .clip(CircleShape).background(chrome)
+                    .raised(CircleShape, MaterialTheme.colorScheme, bg = chrome, lift = 4.dp)
                     .semantics { contentDescription = tr("쪽 이동: 누르면 쪽 번호 입력, 꾹 누르고 옆으로 밀면 빠르게 넘기기", "Go to page: tap to type a page, hold and slide to flip") }
                     .pointerInput(n) {
                         awaitEachGesture {
@@ -905,7 +902,7 @@ private fun ScoreSheet(
             // 꾹 눌러 넘기는 동안 가운데에 크게 몇 쪽인지 보여 준다.
             scrubbing?.let { pg ->
                 Column(
-                    Modifier.align(Alignment.Center).clip(RoundedCornerShape(18.dp)).background(chrome)
+                    Modifier.align(Alignment.Center).raised(RoundedCornerShape(18.dp), MaterialTheme.colorScheme, bg = chrome, lift = 4.dp)
                         .padding(horizontal = 28.dp, vertical = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -937,7 +934,7 @@ private fun ScoreSheet(
                 if (onePage) tr("두 쪽", "2 pages") else tr("한 쪽", "1 page"),
                 fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
                 modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 10.dp)
-                    .clip(CircleShape).background(chrome)
+                    .raised(CircleShape, MaterialTheme.colorScheme, bg = chrome, lift = 4.dp)
                     .clickable { onePage = !onePage }
                     .testTag("score_page_mode")
                     .padding(horizontal = 16.dp, vertical = 9.dp),
@@ -953,7 +950,7 @@ private fun ScoreSheet(
             contentAlignment = Alignment.Center,
         ) {
             Box(
-                Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(chrome),
+                Modifier.size(34.dp).raised(RoundedCornerShape(10.dp), MaterialTheme.colorScheme, bg = chrome, lift = 4.dp),
                 contentAlignment = Alignment.Center,
             ) { FullScreenGlyph(exit = fullScreen, color = Color.White) }
         }
@@ -1188,16 +1185,15 @@ private fun PartChip(
     val shape = RoundedCornerShape(8.dp)
     Row(
         modifier
-            .card(
-                shape, cs,
-                bg = when {
-                    !enabled -> cs.surfaceVariant.copy(alpha = 0.35f)
-                    selected -> cs.primary
-                    warn -> cs.error.copy(alpha = 0.16f)
-                    ai -> cs.secondary.copy(alpha = 0.18f)
-                    else -> cs.surface
+            // 소프트 엠보스: 고른 칸은 주황으로 떠 있고, 고를 수 있는 칸은 눌린 홈, 곡에 없는 칸은 평평하게.
+            .then(
+                when {
+                    !enabled -> Modifier.clip(shape).background(cs.surfaceVariant.copy(alpha = 0.35f))
+                    selected -> Modifier.raisedPrimary(shape, cs)
+                    warn -> Modifier.inset(shape, cs).background(cs.error.copy(alpha = 0.16f))
+                    ai -> Modifier.inset(shape, cs).background(cs.secondary.copy(alpha = 0.18f))
+                    else -> Modifier.inset(shape, cs)
                 },
-                line = if (selected) cs.primary else cs.outlineVariant,
             )
             .clickable(enabled = enabled, onClick = onClick)
             .semantics { if (!enabled) contentDescription = tr("$text · 이 곡에 없음", "$text · not in this song") }

@@ -132,7 +132,7 @@ class ServerBandRepository(
             BandResult.Failure(e.message ?: com.team3.rocky.tr("요청을 처리하지 못했어요", "Couldn't do that"))
         } catch (e: IOException) {
             BandResult.Failure(
-                com.team3.rocky.tr("서버에 연결하지 못했어요. 인터넷이나 연결 설정을 확인해 주세요", "Can't reach the server. Check the internet or connection settings"),
+                com.team3.rocky.tr("서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요", "Can't reach the server. Check your internet connection"),
             )
         }
     }
