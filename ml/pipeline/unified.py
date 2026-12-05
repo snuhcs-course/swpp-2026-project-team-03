@@ -436,7 +436,7 @@ class Runner:
             note_floor_db=getattr(args, "note_floor_db", GateConfig.note_floor_db),
             min_notes_per_minute=getattr(args, "min_notes_per_minute", GateConfig.min_notes_per_minute))
         self.config = {
-            "pipeline_contract": 18,
+            "pipeline_contract": 19,
             "audio": str(self.audio), "audio_sha256": digest(self.audio),
             "original": "unknown" if self.original_unknown else sorted(self.original_parts),
             "original_guitars": self.original_guitars,
@@ -457,6 +457,7 @@ class Runner:
                 name: digest(self.pipeline / "keyboard_arrangement" / name)
                 for name in KEYBOARD_ARRANGEMENT_FILES}
                 if self.original_unknown or "piano" in self.original_parts else {}),
+            "generated_piano_harmony_sha256": digest(self.pipeline / "generated_piano_harmony.py"),
             "guitar_count_classifier": self.guitar_count_classifier,
             "guitar_count_model_sha256": self.guitar_count_model_sha256,
             "guitar_count_arm": self.alpha_arm,
@@ -1057,6 +1058,20 @@ class Runner:
                      for part in missing}
             atomic_json(normalization_record, {"duration_sec": round(duration, 3), "parts": stats})
         self.stage("normalize_generated", [normalization_record, *generated.values()], normalize)
+
+        if "piano" in generated:
+            normalized_piano = generated["piano"]
+            guided_piano = self.out / "generated_harmony" / "piano.mid"
+            guided_report = self.out / "generated_harmony" / "piano.json"
+            guided_chords = self.out / "generated_harmony" / "piano.chords.tsv"
+            def guide_generated_piano():
+                sys.path.insert(0, str(self.pipeline))
+                from generated_piano_harmony import process
+                process(normalized_piano, aligned, self.audio, guided_piano,
+                        guided_report, guided_chords)
+            self.stage("generated_piano_harmony", [guided_piano, guided_report, guided_chords],
+                       guide_generated_piano, validate=lambda: valid_midi(guided_piano))
+            generated["piano"] = guided_piano
 
         if "guitar" in generated:
             generated_guitar_dir = self.out / ("guitar_generated" if source_guitars else "guitar")
