@@ -291,7 +291,7 @@ fun BandDetailScreen(
                 onClick = { d?.let { onNewScore(it.members.flatMap { m -> m.parts }) } },
                 enabled = d != null,
                 modifier = Modifier.weight(1f).height(52.dp).testTag("band_new_score"), contentPadding = TightButtonPadding,
-            ) { Text(tr("이 밴드로 새 악보", "New score for this band")) }
+            ) { Text(tr("이 밴드로 새 악보", "New score\nfor this band"), textAlign = TextAlign.Center) }
         }
     }) {
         if (d == null) { Loading(); return@Page }
