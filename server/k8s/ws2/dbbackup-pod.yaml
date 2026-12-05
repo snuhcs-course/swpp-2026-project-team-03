@@ -1,0 +1,42 @@
+# gpu22: daily backup of the server DB (rocky.db) on the volume. Once a day from 04:00 KST, and once
+# right after the Pod starts if today's backup is missing: SQLite online backup -> integrity check ->
+# /data/backups/rocky-db/rocky-YYYY-MM-DD.db.gz. Backups 14 or more days old are deleted.
+# CPU only, stays up. Code: /data/ops/dbbackup.py (restore steps are in its docstring).
+#
+#   k22 cp server/ops/dbbackup.py rocky-api:/data/ops/dbbackup.py
+#   k22 apply -f server/k8s/ws2/dbbackup-pod.yaml
+#   k22 logs -f rocky-dbbackup          # first lines: the backup made on start
+apiVersion: v1
+kind: Pod
+metadata:
+  name: rocky-dbbackup
+  labels:
+    app: rocky-dbbackup
+spec:
+  # same node as the volume rocky-data (see server/k8s/ws2/api-pod.yaml)
+  nodeSelector:
+    kubernetes.io/hostname: ford
+  restartPolicy: Always
+  containers:
+    - name: dbbackup
+      image: python:3.12-slim
+      command: ["python", "-u", "/data/ops/dbbackup.py"]
+      env:
+        - name: DBBACKUP_HOUR
+          value: "4"
+        - name: DBBACKUP_KEEP_DAYS
+          value: "14"
+      resources:
+        limits:
+          cpu: "200m"
+          memory: 256Mi
+        requests:
+          cpu: "0"
+          memory: "0"
+      volumeMounts:
+        - name: data
+          mountPath: /data
+  volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: rocky-data
