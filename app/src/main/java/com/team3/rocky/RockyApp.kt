@@ -67,6 +67,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -432,13 +433,15 @@ fun RockyApp() {
                     openTab(Tab.PROGRESS)
                 },
             )
-            is Screen.Result -> ResultScreen(
-                work = s.work,
-                myPart = s.myPart,
-                onBack = { back() },
-                onSaved = { s.jobId?.let { ScoreJobs.find(it) }?.saved = true },
-                onShareToBand = { go(Screen.ShareToBand(listOf(s.work))) },
-            )
+            is Screen.Result -> key(s.work.id) {
+                ResultScreen(
+                    work = s.work,
+                    myPart = s.myPart,
+                    onBack = { back() },
+                    onSaved = { s.jobId?.let { ScoreJobs.find(it) }?.saved = true },
+                    onShareToBand = { go(Screen.ShareToBand(listOf(s.work))) },
+                )
+            }
 
             // ---------- 나의 밴드 ----------
             Screen.BandJoin -> user?.let { u ->
