@@ -103,9 +103,11 @@ val Pretendard = FontFamily(
 /**
  * 긴 문장의 줄바꿈: 한국어는 단어(어절) 단위로만 넘긴다 ('합쳐져서, 혼 / 자'처럼 단어 중간에서 끊기지 않게).
  * 안드로이드 13(API 33) 이상에서 글자 언어가 한국어일 때 적용된다. 그 아래 버전은 기본 줄바꿈.
+ * 줄은 끝까지 채운다(HighQuality, 안드로이드 기본). Balanced는 줄 길이를 고르게 맞추느라 일찍 줄을 바꿔
+ * 오른쪽이 크게 비었다(특히 영어).
  */
 private val WordLineBreak = LineBreak(
-    strategy = LineBreak.Strategy.Balanced,
+    strategy = LineBreak.Strategy.HighQuality,
     strictness = LineBreak.Strictness.Normal,
     wordBreak = LineBreak.WordBreak.Phrase,
 )
