@@ -322,7 +322,7 @@ object ScoreJobs {
                         // 서버가 unified.py 형식(keyboard,bass,guitar1|guitar2,drums / unknown)으로 바꾼다.
                         server.upload(it, audio.fileName, job.title, requestedParts(job.lineup),
                             original = job.original, lineup = job.lineup,
-                            mode = if (job.personal) "personal" else "band").also { id -> job.serverId = id }
+                            mode = if (job.personal) "personal" else "band", workId = job.id).also { id -> job.serverId = id }
                     }
                 }
             } catch (e: Exception) {

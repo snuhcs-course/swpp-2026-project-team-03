@@ -271,6 +271,11 @@ CREATE TABLE IF NOT EXISTS request_log (
     duration_ms REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_request_log_time ON request_log(created_at);
+-- songs the server has put into their owner's library itself (once per song, so a later delete stays)
+CREATE TABLE IF NOT EXISTS auto_saved_jobs (
+    job_id   TEXT PRIMARY KEY,
+    saved_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS email_codes (
     email        TEXT    NOT NULL,
     purpose      TEXT    NOT NULL,          -- signup or reset
@@ -778,6 +783,25 @@ class Accounts:
                  join("original"), join("unrecognized"), 1 if work.get("personal") else 0,
                  int(work.get("saved_at") or self.clock())))
             return self._work_json(self._one("SELECT * FROM works WHERE user_id = ? AND work_id = ?", user.id, int(work_id)))
+
+    def auto_save_work(self, user_id: int, work_id: int, work: dict) -> bool:
+        """A finished song goes into its uploader's library even if the app was closed meanwhile.
+        Once per song: if the member deletes it later, it stays deleted. An entry the app already saved
+        under the same number is kept as it is. True if this call added it."""
+        with self.lock, self._tx():
+            if self.db.execute("INSERT OR IGNORE INTO auto_saved_jobs (job_id, saved_at) VALUES (?, ?)",
+                               (work["job_id"], self.clock())).rowcount != 1:
+                return False
+            if self._one("SELECT 1 FROM users WHERE id = ?", user_id) is None:
+                return False  # the account was deleted while the song was made
+            join = lambda key: ",".join(str(i) for i in (work.get(key) or []) if str(i) in BAND_PARTS)
+            return self.db.execute(
+                """INSERT INTO works (user_id, work_id, job_id, title, instruments, work_date, original,
+                                      unrecognized, personal, saved_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (user_id, work_id) DO NOTHING""",
+                (user_id, int(work_id), work["job_id"], str(work.get("title") or "")[:120] or "song",
+                 join("instruments"), str(work.get("date", ""))[:40], join("original"), join("unrecognized"),
+                 1 if work.get("personal") else 0, self.clock())).rowcount == 1
 
     def delete_work(self, user: User, work_id: int) -> bool:
         with self.lock:
