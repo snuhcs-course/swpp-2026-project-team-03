@@ -351,7 +351,7 @@ def has_accompaniment_support(note, accompaniment, beat_sec: float):
 
 
 def process(source: Path, backing_path: Path, audio_path: Path, output: Path,
-            audit_path: Path, chart_path: Path):
+            audit_path: Path, chart_path: Path, fallback_audio_path: Path | None = None):
     """Return piano-only MIDI; leave the normalized generator output untouched."""
     midi = pretty_midi.PrettyMIDI(str(source))
     backing = pretty_midi.PrettyMIDI(str(backing_path))
@@ -362,12 +362,27 @@ def process(source: Path, backing_path: Path, audio_path: Path, output: Path,
     if len(piano_tracks) != 1 or len(midi.instruments) != 1:
         raise ValueError(f"Expected one generated piano track, found {len(midi.instruments)}")
     times, tempos = midi.get_tempo_changes()
+    backing_times, backing_tempos = backing.get_tempo_changes()
     meter = midi.time_signature_changes[0] if len(midi.time_signature_changes) == 1 else None
-    if len(accompaniment) < 2 or len(tempos) != 1 or meter is None or meter.time != 0:
+    backing_meter = (backing.time_signature_changes[0]
+                     if len(backing.time_signature_changes) == 1 else None)
+    grid_ok = (len(tempos) == len(backing_tempos) == 1 and meter is not None
+               and backing_meter is not None and meter.time == backing_meter.time == 0
+               and (meter.numerator, meter.denominator) ==
+                   (backing_meter.numerator, backing_meter.denominator)
+               and np.allclose(times, backing_times, atol=0.002)
+               and np.allclose(tempos, backing_tempos, atol=0.002))
+    if grid_ok:
+        bar_duration = 60 / float(tempos[0]) * meter.numerator * 4 / meter.denominator
+        downbeats = backing.get_downbeats()
+        grid_ok = (len(downbeats) > 0 and abs(downbeats[0]) < 0.002
+                   and np.allclose(np.diff(downbeats), bar_duration, atol=0.005))
+    if len(accompaniment) < 2 or not grid_ok:
         # Without independent chord evidence or a stable bar grid, preserve generation.
         output.parent.mkdir(parents=True, exist_ok=True)
         midi.write(str(output))
-        report = {"status": "skipped", "reason": "insufficient backing or unsupported bar grid",
+        reason = "insufficient_original_backing" if len(accompaniment) < 2 else "unsupported_bar_grid"
+        report = {"status": "skipped", "reason": reason,
                   "input_sha256": sha256(source), "backing_sha256": sha256(backing_path),
                   "output_sha256": sha256(output), "generated_piano_notes_in": len(piano_tracks[0].notes),
                   "generated_piano_notes_out": len(piano_tracks[0].notes), "removed_notes": []}
@@ -381,8 +396,23 @@ def process(source: Path, backing_path: Path, audio_path: Path, output: Path,
     quiet_velocity = min(velocities) if len(velocities) > 1 else None
     bar_count = int(np.ceil(max(midi.get_end_time(), backing.get_end_time()) / bar_sec))
     midi_chords, chart, profiles = infer_bars(accompaniment, bar_count, bar_sec, beat_sec)
-    audio_chords, audio_chart, audio_vectors, alignment = infer_audio_bars(
-        audio_path, bar_count, bar_sec, profiles)
+    audio_chords, audio_chart, audio_vectors, alignment = {}, [], {}, None
+    audio_source, audio_error, selected_audio = "original", None, audio_path
+    try:
+        audio_chords, audio_chart, audio_vectors, alignment = infer_audio_bars(
+            audio_path, bar_count, bar_sec, profiles)
+    except (OSError, RuntimeError, ValueError) as exc:
+        audio_error = type(exc).__name__
+        if fallback_audio_path is not None:
+            try:
+                audio_chords, audio_chart, audio_vectors, alignment = infer_audio_bars(
+                    fallback_audio_path, bar_count, bar_sec, profiles)
+                audio_source, selected_audio = "no_vocals", fallback_audio_path
+            except (OSError, RuntimeError, ValueError) as fallback_exc:
+                audio_error += f"; fallback {type(fallback_exc).__name__}"
+                audio_source, selected_audio = "midi_only", None
+        else:
+            audio_source, selected_audio = "midi_only", None
     chords = midi_chords | audio_chords  # audio prior takes precedence only when its root matches the backing MIDI
     for row in chart:
         bar = row["bar"] - 1
@@ -451,8 +481,11 @@ def process(source: Path, backing_path: Path, audio_path: Path, output: Path,
     audit = {"status": "complete", "input_sha256": sha256(source),
              "backing_sha256": sha256(backing_path),
              "input_audio_sha256": sha256(audio_path),
+             "harmony_audio_source": audio_source,
+             "harmony_audio_sha256": sha256(selected_audio) if selected_audio else None,
+             "audio_read_error": audio_error,
              "output": str(output), "output_sha256": sha256(output),
-             "basis": "WAV chord prior corroborated by guitar/bass MIDI",
+             "basis": "audio plus guitar/bass MIDI" if selected_audio else "guitar/bass MIDI only",
              "generated_piano_notes_in": len(piano.notes), "generated_piano_notes_out": len(result_piano.notes),
              "chord_bars": len(chords), "audio_chord_bars": len(audio_chords),
              "midi_fallback_bars": len(set(midi_chords) - set(audio_chords)),

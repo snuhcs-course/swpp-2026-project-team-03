@@ -1068,7 +1068,7 @@ class Runner:
                 sys.path.insert(0, str(self.pipeline))
                 from generated_piano_harmony import process
                 process(normalized_piano, aligned, self.audio, guided_piano,
-                        guided_report, guided_chords)
+                        guided_report, guided_chords, fallback_audio_path=no_vocals)
             self.stage("generated_piano_harmony", [guided_piano, guided_report, guided_chords],
                        guide_generated_piano, validate=lambda: valid_midi(guided_piano))
             generated["piano"] = guided_piano

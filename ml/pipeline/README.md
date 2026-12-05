@@ -81,14 +81,17 @@ MIDI-GPT can generate notes past the input song's end; its raw `_only.mid` is
 retained for audit, while `generated_normalized/<part>.mid` is capped at the
 larger of the audio duration and the aligned MIDI end before TAB and assembly.
 When piano is generated, `generated_piano_harmony` compares its normalized notes
-with the original WAV and aligned original guitar/bass MIDI before the usual
+with the original upload and aligned original guitar/bass MIDI before the usual
 two-hand assembly. It removes weakly supported chromatic conflicts throughout
 the song, including repeated or loud notes; it never adds notes or changes other
 parts. The input is `generated_normalized/piano.mid` plus `aligned.mid` and the
-original WAV. Outputs are `generated_harmony/piano.mid`, `piano.json` (note audit,
+original audio. Unreadable uploads (including M4A on libsndfile builds without
+AAC support) use the separated `stems/no_vocals.wav`; if that also fails,
+the independent MIDI evidence still guides the pass. Outputs are
+`generated_harmony/piano.mid`, `piano.json` (note audit,
 input/output hashes, skipped bars), and `piano.chords.tsv` (per-bar evidence).
-At least two independent original guitar/bass tracks and one stable meter/tempo
-are required; otherwise the normalized piano is copied unchanged with a skipped
+At least two independent original guitar/bass tracks and a matching, regular
+bar grid in both MIDI files are required; otherwise the normalized piano is copied unchanged with a skipped
 reason. To roll back, deploy the preceding pipeline commit and start affected
 jobs in new output directories; existing results and app data stay untouched.
 

@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 import pretty_midi
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import generated_piano_harmony as harmony  # noqa: E402
@@ -72,3 +73,67 @@ def test_missing_independent_backing_preserves_generated_piano(tmp_path):
     assert report["status"] == "skipped"
     assert [(n.pitch, n.start, n.end) for n in pretty_midi.PrettyMIDI(str(output)).instruments[0].notes] == [
         (n.pitch, n.start, n.end) for n in pretty_midi.PrettyMIDI(str(source)).instruments[0].notes]
+
+
+def test_unreadable_m4a_uses_separated_wav_then_midi_only(tmp_path, monkeypatch):
+    piano = pretty_midi.Instrument(0, name="Piano")
+    piano.notes = [note(pitch, 0) for pitch in (59, 63, 65, 66)]
+    guitar = pretty_midi.Instrument(26, name="guitar")
+    guitar.notes = [note(59, 0), note(63, 0), note(66, 0)]
+    bass = pretty_midi.Instrument(33, name="bass")
+    bass.notes = [note(47, 0)]
+    source, backing, output = (tmp_path / name for name in ("generated.mid", "backing.mid", "guided.mid"))
+    midi_with(piano).write(str(source))
+    midi_with(guitar, bass).write(str(backing))
+    original, separated = tmp_path / "upload.m4a", tmp_path / "no_vocals.wav"
+    original.write_bytes(b"m4a fixture")
+    separated.write_bytes(b"wav fixture")
+    calls = []
+
+    def infer(path, bars, _bar_sec, _profiles):
+        calls.append(path)
+        if path == original:
+            raise OSError("unsupported audio")
+        return {}, [], {}, {"mean_chroma_agreement": 0.4}
+
+    monkeypatch.setattr(harmony, "infer_audio_bars", infer)
+    report = harmony.process(source, backing, original, output,
+                             tmp_path / "guided.json", tmp_path / "guided.tsv", separated)
+    assert calls == [original, separated]
+    assert report["harmony_audio_source"] == "no_vocals"
+    assert report["audio_read_error"] == "OSError"
+    assert output.is_file()
+
+    def unreadable(*_args):
+        raise OSError("unsupported audio")
+
+    monkeypatch.setattr(harmony, "infer_audio_bars", unreadable)
+    report = harmony.process(source, backing, original, output,
+                             tmp_path / "guided.json", tmp_path / "guided.tsv", separated)
+    assert report["harmony_audio_source"] == "midi_only"
+    assert report["status"] == "complete"
+    assert output.is_file()
+
+
+@pytest.mark.parametrize("mismatch", ("meter", "tempo"))
+def test_mismatched_backing_bar_grid_preserves_generated_piano(tmp_path, mismatch):
+    piano = pretty_midi.Instrument(0, name="Piano")
+    piano.notes = [note(59, 0), note(65, 0)]
+    guitar = pretty_midi.Instrument(26, name="guitar")
+    guitar.notes = [note(59, 0)]
+    bass = pretty_midi.Instrument(33, name="bass")
+    bass.notes = [note(47, 0)]
+    source, backing, output = (tmp_path / name for name in ("generated.mid", "backing.mid", "guided.mid"))
+    midi_with(piano).write(str(source))
+    inconsistent = midi_with(guitar, bass)
+    if mismatch == "meter":
+        inconsistent.time_signature_changes = [pretty_midi.TimeSignature(3, 4, 0)]
+    else:
+        inconsistent = pretty_midi.PrettyMIDI(initial_tempo=100)
+        inconsistent.time_signature_changes = [pretty_midi.TimeSignature(4, 4, 0)]
+        inconsistent.instruments.extend((guitar, bass))
+    inconsistent.write(str(backing))
+    report = harmony.process(source, backing, tmp_path / "unused.wav", output,
+                             tmp_path / "guided.json", tmp_path / "guided.tsv")
+    assert report["reason"] == "unsupported_bar_grid"
+    assert len(pretty_midi.PrettyMIDI(str(output)).instruments[0].notes) == len(piano.notes)
