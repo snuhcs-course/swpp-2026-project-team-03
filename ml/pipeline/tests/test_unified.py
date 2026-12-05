@@ -13,7 +13,7 @@ import pretty_midi
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from unified import Runner, STEMS, TRANSCRIBE_STEMS, assemble, cli, describe_tracks, guitar_case, guitars_to_make, merge_stem_midis, merge_tracks, normalize_generated, parse_lineup, present_parts, tab_ready  # noqa: E402
+from unified import Runner, STEMS, TRANSCRIBE_STEMS, assemble, cli, describe_tracks, guitar_case, guitars_to_make, guide_generated_piano, merge_stem_midis, merge_tracks, normalize_generated, parse_lineup, present_parts, tab_ready  # noqa: E402
 from publish_scores import publication_ready, publish  # noqa: E402
 
 
@@ -201,6 +201,36 @@ def test_generated_notes_are_clipped_to_song_duration(tmp_path):
     assert [(x.numerator, x.denominator) for x in result.time_signature_changes] == [(6, 8)]
 
 
+@pytest.mark.parametrize("failure", ("raises", "invalid_output"))
+def test_generated_piano_harmony_error_keeps_normalized_midi(tmp_path, monkeypatch, failure):
+    import generated_piano_harmony as harmony
+
+    normalized = tmp_path / "normalized.mid"
+    score = pretty_midi.PrettyMIDI()
+    score.instruments.append(instrument(0, "generated piano"))
+    score.write(str(normalized))
+    guided = tmp_path / "harmony" / "piano.mid"
+    report = guided.with_suffix(".json")
+    chart = guided.with_suffix(".chords.tsv")
+
+    def broken_process(_source, _backing, _audio, output, audit, chords):
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(b"partial MIDI")
+        audit.write_text("partial audit", encoding="utf-8")
+        chords.write_text("partial chart", encoding="utf-8")
+        if failure == "raises":
+            raise ValueError("invalid chord grid")
+
+    monkeypatch.setattr(harmony, "process", broken_process)
+    guide_generated_piano(normalized, tmp_path / "aligned.mid", tmp_path / "input.wav",
+                          guided, report, chart)
+    audit = json.loads(report.read_text(encoding="utf-8"))
+    assert guided.read_bytes() == normalized.read_bytes()
+    assert audit["status"] == "skipped" and audit["reason"] == "error"
+    assert audit["error"].startswith("ValueError:")
+    assert chart.read_text(encoding="utf-8") == "status\treason\nskipped\terror\n"
+
+
 def test_tab_resume_requires_gp5_and_processed_midi(tmp_path):
     midi = tmp_path / "guitar.mid"
     gp5 = tmp_path / "song.gp5"
@@ -222,7 +252,7 @@ def test_stage_failure_is_recorded_and_resume_checks_same_input(tmp_path):
                            tab_python=Path(sys.executable), bsroformer_models_dir=tmp_path / "models",
                            bsroformer_lib_dir=tmp_path / "pylib")
     runner = Runner(args)
-    assert runner.config["pipeline_contract"] == 18
+    assert runner.config["pipeline_contract"] == 19
     assert runner.config["beat_mix_stems"] == ["drums", "bass", "guitar", "piano", "other"]
     assert runner.config["separator"].endswith("BS-RoFormer-SW-6stem")
     output = runner.out / "result.mid"

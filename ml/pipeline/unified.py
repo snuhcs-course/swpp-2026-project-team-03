@@ -256,6 +256,24 @@ def generated_only(output_dir: Path, aligned: Path, target: str) -> Path:
     return output_dir / f"{aligned.stem}__+{target}_only.mid"
 
 
+def guide_generated_piano(normalized: Path, backing: Path, audio: Path,
+                          output: Path, report: Path, chart: Path) -> None:
+    """Keep the normalized generated piano when optional harmony guidance fails."""
+    try:
+        from generated_piano_harmony import process
+        process(normalized, backing, audio, output, report, chart)
+        if not (valid_midi(output) and report.is_file() and report.stat().st_size
+                and chart.is_file() and chart.stat().st_size):
+            raise ValueError("generated piano harmony outputs are incomplete")
+    except Exception as exc:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(normalized, output)
+        atomic_json(report, {"status": "skipped", "reason": "error",
+                             "error": f"{type(exc).__name__}: {exc}",
+                             "input_sha256": digest(normalized), "output_sha256": digest(output)})
+        chart.write_text("status\treason\nskipped\terror\n", encoding="utf-8")
+
+
 def describe_tracks(score: pretty_midi.PrettyMIDI) -> list[dict]:
     """Return JSON-safe track metadata (model outputs may use NumPy scalars)."""
     return [dict(name=str(i.name), program=int(i.program),
@@ -436,7 +454,7 @@ class Runner:
             note_floor_db=getattr(args, "note_floor_db", GateConfig.note_floor_db),
             min_notes_per_minute=getattr(args, "min_notes_per_minute", GateConfig.min_notes_per_minute))
         self.config = {
-            "pipeline_contract": 18,
+            "pipeline_contract": 19,
             "audio": str(self.audio), "audio_sha256": digest(self.audio),
             "original": "unknown" if self.original_unknown else sorted(self.original_parts),
             "original_guitars": self.original_guitars,
@@ -457,6 +475,7 @@ class Runner:
                 name: digest(self.pipeline / "keyboard_arrangement" / name)
                 for name in KEYBOARD_ARRANGEMENT_FILES}
                 if self.original_unknown or "piano" in self.original_parts else {}),
+            "generated_piano_harmony_sha256": digest(self.pipeline / "generated_piano_harmony.py"),
             "guitar_count_classifier": self.guitar_count_classifier,
             "guitar_count_model_sha256": self.guitar_count_model_sha256,
             "guitar_count_arm": self.alpha_arm,
@@ -1057,6 +1076,19 @@ class Runner:
                      for part in missing}
             atomic_json(normalization_record, {"duration_sec": round(duration, 3), "parts": stats})
         self.stage("normalize_generated", [normalization_record, *generated.values()], normalize)
+
+        if "piano" in generated:
+            normalized_piano = generated["piano"]
+            guided_piano = self.out / "generated_harmony" / "piano.mid"
+            guided_report = self.out / "generated_harmony" / "piano.json"
+            guided_chords = self.out / "generated_harmony" / "piano.chords.tsv"
+            def guide():
+                sys.path.insert(0, str(self.pipeline))
+                guide_generated_piano(normalized_piano, aligned, self.audio, guided_piano,
+                                      guided_report, guided_chords)
+            self.stage("generated_piano_harmony", [guided_piano, guided_report, guided_chords],
+                       guide, validate=lambda: valid_midi(guided_piano))
+            generated["piano"] = guided_piano
 
         if "guitar" in generated:
             generated_guitar_dir = self.out / ("guitar_generated" if source_guitars else "guitar")
