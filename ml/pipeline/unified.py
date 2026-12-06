@@ -274,6 +274,23 @@ def guide_generated_piano(normalized: Path, backing: Path, audio: Path,
         chart.write_text("status\treason\nskipped\terror\n", encoding="utf-8")
 
 
+def transcribed_instruments(aligned: pretty_midi.PrettyMIDI, requested: set[str],
+                            guitar_split: Path) -> list[pretty_midi.Instrument]:
+    """One track per transcribed instrument of the final score, for the generated-rest rule.
+
+    Only requested parts count (an unrequested original part is not in the score). The aligned
+    MIDI holds every guitar in one track; when the final score keeps the TAB stage's two split
+    guitars (``guitar_split`` exists), those count as two instruments."""
+    tracks = [inst for inst in aligned.instruments
+              if inst.notes and family(inst) is not None and family(inst) in requested]
+    if guitar_split.is_file():
+        split = [inst for inst in pretty_midi.PrettyMIDI(str(guitar_split)).instruments
+                 if inst.notes and family(inst) == "guitar"]
+        if len(split) > 1:
+            tracks = [inst for inst in tracks if family(inst) != "guitar"] + split
+    return tracks
+
+
 def describe_tracks(score: pretty_midi.PrettyMIDI) -> list[dict]:
     """Return JSON-safe track metadata (model outputs may use NumPy scalars)."""
     return [dict(name=str(i.name), program=int(i.program),
@@ -476,6 +493,7 @@ class Runner:
                 for name in KEYBOARD_ARRANGEMENT_FILES}
                 if self.original_unknown or "piano" in self.original_parts else {}),
             "generated_piano_harmony_sha256": digest(self.pipeline / "generated_piano_harmony.py"),
+            "generated_rests_sha256": digest(self.pipeline / "generated_rests.py"),
             "guitar_count_classifier": self.guitar_count_classifier,
             "guitar_count_model_sha256": self.guitar_count_model_sha256,
             "guitar_count_arm": self.alpha_arm,
@@ -1076,6 +1094,24 @@ class Runner:
                      for part in missing}
             atomic_json(normalization_record, {"duration_sec": round(duration, 3), "parts": stats})
         self.stage("normalize_generated", [normalization_record, *generated.values()], normalize)
+
+        if generated:
+            rested_dir = self.out / "generated_rests"
+            rested = {part: rested_dir / f"{part}.mid" for part in missing}
+            rests_record = self.out / "generated_rests.json"
+            def rest_quiet_bars():
+                sys.path.insert(0, str(self.pipeline))
+                from generated_rests import apply
+                reference = pretty_midi.PrettyMIDI(str(aligned))
+                # guitar_dir is still the transcribed guitar score here (guitar_compressed when
+                # two heard guitars become one staff, so no split file is there)
+                band = transcribed_instruments(reference, self.requested_parts,
+                                               guitar_dir / "skyline_lead_rhythm.mid")
+                report = {part: apply(band, reference, generated[part], rested[part]) for part in missing}
+                atomic_json(rests_record, {"parts": report})
+            self.stage("generated_rests", [rests_record, *rested.values()], rest_quiet_bars,
+                       validate=lambda: all(valid_midi(p) for p in rested.values()))
+            generated = rested
 
         if "piano" in generated:
             normalized_piano = generated["piano"]
