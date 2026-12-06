@@ -80,11 +80,22 @@ final assembly. The MIDI-GPT `_band.mid` files are not merged again.
 MIDI-GPT can generate notes past the input song's end; its raw `_only.mid` is
 retained for audit, while `generated_normalized/<part>.mid` is capped at the
 larger of the audio duration and the aligned MIDI end before TAB and assembly.
+`generated_rests` then rests every generated part in quiet bars. It counts every
+instrument transcribed from the song (also parts not picked for the score;
+generated parts are not counted; two heard guitars count as two). With three or
+more instruments, a bar where at most one of them plays is quiet ("plays" means
+an onset in the bar, or a held pitched note covering half of it). Generated notes
+that start in a quiet bar are removed, and notes held into it are cut at the
+barline. With fewer than three instruments, or when the rule would remove every
+note, the part is unchanged; if the stage raises an error, the normalized part is
+copied unchanged and its status is `error`. Outputs are
+`generated_rests/<part>.mid` and `generated_rests.json` (rest bars, removed and
+cut notes per part); the later steps use these files.
 When piano is generated, `generated_piano_harmony` compares its normalized notes
 with the server-normalized input WAV and aligned original guitar/bass MIDI before the usual
 two-hand assembly. It removes weakly supported chromatic conflicts throughout
 the song, including repeated or loud notes; it never adds notes or changes other
-parts. The input is `generated_normalized/piano.mid` plus `aligned.mid` and the
+parts. The input is `generated_rests/piano.mid` plus `aligned.mid` and the
 input audio. The app accepts MP3, WAV, FLAC, and OGG; the server converts compressed
 uploads to WAV before invoking this pipeline. If the optional harmony pass
 raises an error or produces an invalid output, the normalized piano is copied
