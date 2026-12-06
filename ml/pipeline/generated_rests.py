@@ -1,6 +1,6 @@
 """Rest AI-generated parts in bars where the transcribed band is (almost) silent.
 
-Rules, counting the transcribed instruments of the final score:
+Rules, counting every instrument transcribed from the song (also ones not picked for the score):
 - a bar in which none of them plays is a rest bar for each MIDI-GPT part;
 - with three or more of them, a bar in which only one plays is a rest bar too.
 The generated notes that start in a rest bar are removed and notes held into it are cut at its

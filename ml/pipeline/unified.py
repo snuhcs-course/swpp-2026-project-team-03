@@ -274,15 +274,13 @@ def guide_generated_piano(normalized: Path, backing: Path, audio: Path,
         chart.write_text("status\treason\nskipped\terror\n", encoding="utf-8")
 
 
-def transcribed_instruments(aligned: pretty_midi.PrettyMIDI, requested: set[str],
-                            guitar_split: Path) -> list[pretty_midi.Instrument]:
-    """One track per transcribed instrument of the final score, for the generated-rest rule.
+def transcribed_instruments(aligned: pretty_midi.PrettyMIDI, guitar_split: Path) -> list[pretty_midi.Instrument]:
+    """One track per instrument transcribed from the song, for the generated-rest rule.
 
-    Only requested parts count (an unrequested original part is not in the score). The aligned
-    MIDI holds every guitar in one track; when the final score keeps the TAB stage's two split
-    guitars (``guitar_split`` exists), those count as two instruments."""
-    tracks = [inst for inst in aligned.instruments
-              if inst.notes and family(inst) is not None and family(inst) in requested]
+    Every transcribed part counts, also one the user did not pick for the score. The aligned
+    MIDI holds every guitar in one track; when the TAB stage heard and split two guitars
+    (``guitar_split`` exists), those count as two instruments."""
+    tracks = [inst for inst in aligned.instruments if inst.notes and family(inst) is not None]
     if guitar_split.is_file():
         split = [inst for inst in pretty_midi.PrettyMIDI(str(guitar_split)).instruments
                  if inst.notes and family(inst) == "guitar"]
@@ -1103,10 +1101,9 @@ class Runner:
                 sys.path.insert(0, str(self.pipeline))
                 from generated_rests import apply
                 reference = pretty_midi.PrettyMIDI(str(aligned))
-                # guitar_dir is still the transcribed guitar score here (guitar_compressed when
-                # two heard guitars become one staff, so no split file is there)
-                band = transcribed_instruments(reference, self.requested_parts,
-                                               guitar_dir / "skyline_lead_rhythm.mid")
+                # guitar/skyline_lead_rhythm.mid exists when two guitars were heard, even if the
+                # score later compresses them to one staff (guitar_compressed)
+                band = transcribed_instruments(reference, self.out / "guitar" / "skyline_lead_rhythm.mid")
                 report = {part: apply(band, reference, generated[part], rested[part]) for part in missing}
                 atomic_json(rests_record, {"parts": report})
             self.stage("generated_rests", [rests_record, *rested.values()], rest_quiet_bars,

@@ -111,14 +111,13 @@ def test_two_split_guitars_count_as_two_instruments(tmp_path):
     split.instruments = [track(29, [0], name="lead"), track(25, [0], name="rhythm")]
     path = tmp_path / "skyline_lead_rhythm.mid"
     split.write(str(path))
-    parts = {"guitar", "drums", "piano"}
-    assert len(transcribed_instruments(aligned, parts, tmp_path / "missing.mid")) == 2
-    assert [i.name for i in transcribed_instruments(aligned, parts, path)] == ["", "lead", "rhythm"]
+    assert len(transcribed_instruments(aligned, tmp_path / "missing.mid")) == 2
+    assert [i.name for i in transcribed_instruments(aligned, path)] == ["", "lead", "rhythm"]
 
 
-def test_only_parts_in_the_final_score_are_counted():
+def test_every_transcribed_part_counts_even_if_not_in_the_score():
     aligned = pretty_midi.PrettyMIDI()
     aligned.instruments = [track(25, [0], name="guitar"), track(33, [0], name="bass"),
-                           track(0, [0], drum=True, name="drums")]
-    names = [i.name for i in transcribed_instruments(aligned, {"guitar", "piano"}, Path("none.mid"))]
-    assert names == ["guitar"]
+                           track(0, [0], drum=True, name="drums"), pretty_midi.Instrument(0, name="empty")]
+    names = [i.name for i in transcribed_instruments(aligned, Path("none.mid"))]
+    assert names == ["guitar", "bass", "drums"]
