@@ -617,17 +617,22 @@ def publication_ready(run: Path) -> bool:
     """Validate the full publication contract before --resume skips the stage."""
     try:
         contract = json.loads((run / "scores" / "score_outputs.json").read_text(encoding="utf-8"))
-        if contract.get("version") != 6 or sha256(run / "full_score.mid") != contract["full_score_midi_sha256"]:
+        if contract.get("version") != 7 or sha256(run / "full_score.mid") != contract["full_score_midi_sha256"]:
             return False
-        tracks = [track for track in pretty_midi.PrettyMIDI(str(run / "full_score.mid")).instruments
-                  if track.notes]
+        score = pretty_midi.PrettyMIDI(str(run / "full_score.mid"))
+        tracks = [track for track in score.instruments if track.notes]
         families = {family(track) for track in tracks}
         split = sum(family(track) == "guitar" for track in tracks) == 2
         expected = families | ({"guitar_1", "guitar_2"} if split else set())
         if set(contract["instruments"]) != expected or set(contract["audio"]["instruments"]) != expected:
             return False
+        manifest = json.loads((run / "manifest.json").read_text(encoding="utf-8"))
+        if bool(contract["audio"].get("transcribed_only")) != (transcribed_only_score(score, manifest) is not None):
+            return False
         pdfs = [contract["full_band"], *contract["instruments"].values()]
         mp3s = [contract["audio"]["full_band"], *contract["audio"]["instruments"].values()]
+        if contract["audio"].get("transcribed_only"):
+            mp3s.append(contract["audio"]["transcribed_only"])
         for item in pdfs + mp3s:
             relative = Path(item.get("pdf", item.get("mp3", "")))
             if relative.is_absolute() or ".." in relative.parts:
@@ -686,6 +691,26 @@ def export_part_midi(score: pretty_midi.PrettyMIDI, part: str, path: Path) -> li
     path.parent.mkdir(parents=True, exist_ok=True)
     result.write(str(path))
     return [{"name": str(track.name), "program": int(track.program), "notes": len(track.notes)} for track in tracks]
+
+
+def transcribed_only_score(score: pretty_midi.PrettyMIDI, manifest: dict) -> pretty_midi.PrettyMIDI | None:
+    """Keep recorded tracks; the extra AI guitar shares the guitar family with a recorded one."""
+    generated = set(manifest.get("generated_targets") or [])
+    if not generated:
+        return None
+    hybrid_guitar = "guitar" in generated and bool(manifest.get("guitar_extra_dir"))
+    if hybrid_guitar:
+        guitars = [track for track in score.instruments if track.notes and family(track) == "guitar"]
+        if sum("AI generated" in track.name for track in guitars) != 1:
+            raise ValueError("Cannot identify the generated guitar in the published score")
+    kept = [copy.deepcopy(track) for track in score.instruments if track.notes and
+            (family(track) not in generated or
+             (hybrid_guitar and family(track) == "guitar" and "AI generated" not in track.name))]
+    if not kept:
+        return None
+    result = copy.deepcopy(score)
+    result.instruments = kept
+    return result
 
 
 def notation_midi(source: pretty_midi.PrettyMIDI, path: Path) -> dict[int, int]:
@@ -808,6 +833,7 @@ def publish(run: Path, musescore: str, node: str, gp5_converter: Path, pdfinfo: 
         musescore_score(source, notation, musescore, force=force)
         target = out / f"{key}.mp3"
         prior = (previous.get("audio", {}).get("full_band", {}) if key == "band"
+                 else previous.get("audio", {}).get("transcribed_only", {}) if key == "transcribed_only"
                  else previous.get("audio", {}).get("instruments", {}).get(key, {}))
         if force or not unchanged(target, notation, prior):
             target.unlink(missing_ok=True)
@@ -935,6 +961,13 @@ def publish(run: Path, musescore: str, node: str, gp5_converter: Path, pdfinfo: 
     render_audio("band", band_audio,
                  [{"name": str(track.name), "program": int(track.program), "notes": len(track.notes)}
                   for track in score.instruments if track.notes])
+    transcribed = transcribed_only_score(score, manifest)
+    if transcribed is not None:
+        only_audio = out / "transcribed_only.mid"
+        transcribed.write(str(only_audio))
+        render_audio("transcribed_only", only_audio,
+                     [{"name": str(track.name), "program": int(track.program), "notes": len(track.notes)}
+                      for track in transcribed.instruments])
     for part in ("guitar", "bass", "piano", "drums"):
         if part in families:
             render_audio(part, part_midis[part], part_tracks[part])
@@ -954,7 +987,7 @@ def publish(run: Path, musescore: str, node: str, gp5_converter: Path, pdfinfo: 
                 future.result()
 
     extra_keys = ("guitar_1", "guitar_2") if split_guitars else ()
-    contract = {"version": 6, "full_score_midi": final.relative_to(run).as_posix(), "full_score_midi_sha256": source_hash,
+    contract = {"version": 7, "full_score_midi": final.relative_to(run).as_posix(), "full_score_midi_sha256": source_hash,
                 "drum_notation_map": {str(k): v for k, v in DRUM_NOTATION_MAP.items()},
                 "drum_notation_mapped_counts": {str(k): v for k, v in drum_mapping_counts.items()},
                 "full_band": outputs["full_band"],
@@ -962,6 +995,8 @@ def publish(run: Path, musescore: str, node: str, gp5_converter: Path, pdfinfo: 
                 "audio": {"full_band": audio_outputs["band"],
                           "instruments": {part: audio_outputs[part] for part in ("guitar", "bass", "piano", "drums", *extra_keys)
                                           if part in audio_outputs}}}
+    if transcribed is not None:
+        contract["audio"]["transcribed_only"] = audio_outputs["transcribed_only"]
     # When each measure starts in the original recording, for following the uploaded song.
     starts = measure_times(manifest.get("alignment") or {}, int(len(score.get_downbeats())) + 1)
     times_path = out / "measure_times.json"

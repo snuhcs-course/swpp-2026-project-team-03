@@ -14,7 +14,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from unified import Runner, STEMS, TRANSCRIBE_STEMS, assemble, cli, describe_tracks, guitar_case, guitars_to_make, guide_generated_piano, merge_stem_midis, merge_tracks, normalize_generated, parse_lineup, present_parts, tab_ready  # noqa: E402
-from publish_scores import publication_ready, publish  # noqa: E402
+from publish_scores import publication_ready, publish, transcribed_only_score  # noqa: E402
 
 
 def instrument(program, name, *, drum=False):
@@ -40,6 +40,24 @@ def fake_score_export(cmd):
 def fake_gp5_score(source, target, parts, *, force=False, keep_track=None, chords=None, score_bars=None,
                    score_meters=None):
     shutil.copyfile(source, target)
+
+
+def test_transcribed_only_score_excludes_generated_second_guitar():
+    score = pretty_midi.PrettyMIDI()
+    score.instruments = [instrument(26, "Guitar 1"),
+                         instrument(26, "Guitar 2 (AI generated)"),
+                         instrument(33, "Bass")]
+    result = transcribed_only_score(score, {"generated_targets": ["guitar"],
+                                           "guitar_extra_dir": "guitar_generated"})
+    assert [track.name for track in result.instruments] == ["Guitar 1", "Bass"]
+    assert transcribed_only_score(score, {"generated_targets": []}) is None
+    generated_only = pretty_midi.PrettyMIDI()
+    generated_only.instruments = [instrument(0, "AI generated piano")]
+    assert transcribed_only_score(generated_only, {"generated_targets": ["piano"]}) is None
+    score.instruments[1].name = "Guitar 2"
+    with pytest.raises(ValueError, match="Cannot identify"):
+        transcribed_only_score(score, {"generated_targets": ["guitar"],
+                                       "guitar_extra_dir": "guitar_generated"})
 
 
 def test_merge_keeps_only_four_band_stems(tmp_path):
@@ -332,7 +350,7 @@ def test_publication_adds_demo_audio_and_scores_to_completed_run(tmp_path, monke
     monkeypatch.setattr("publish_scores.gp5_score", fake_gp5_score)
     runner.publish_outputs()
     contract = json.loads((runner.out / "scores" / "score_outputs.json").read_text(encoding="utf-8"))
-    assert contract["version"] == 6
+    assert contract["version"] == 7
     assert contract["audio"]["full_band"]["mp3"] == "scores/band.mp3"
     assert set(contract["audio"]["instruments"]) == {"guitar", "bass", "piano", "drums"}
     assert contract["audio"]["instruments"]["guitar"]["source"] == "scores/guitar_audio.mscx"
@@ -384,6 +402,20 @@ def test_publication_adds_demo_audio_and_scores_to_completed_run(tmp_path, monke
     Runner(args).publish_outputs()
     assert publication_ready(resumed.out)
     assert [Path(cmd[3]).name for cmd in calls if cmd[0] == "node"] == ["guitar.pdf"]
+
+    # The optional mix retains only recorded tracks and is part of the resume contract.
+    runner.manifest["generated_targets"] = ["piano"]
+    runner.manifest_path.write_text(json.dumps(runner.manifest), encoding="utf-8")
+    assert not publication_ready(runner.out)
+    publish(runner.out, "musescore3", "node", args.gp5_converter, "pdfinfo", force=False)
+    contract = json.loads((runner.out / "scores" / "score_outputs.json").read_text(encoding="utf-8"))
+    assert contract["audio"]["transcribed_only"]["mp3"] == "scores/transcribed_only.mp3"
+    kept = pretty_midi.PrettyMIDI(str(runner.out / "scores" / "transcribed_only.mid")).instruments
+    assert [part.program for part in kept] == [26, 33, 0]  # drum is program 0
+    assert kept[-1].is_drum
+    assert publication_ready(runner.out)
+    (runner.out / "scores" / "transcribed_only.mp3").unlink()
+    assert not publication_ready(runner.out)
 
 
 def test_auto_publication_checks_tools_before_creating_run(tmp_path):
@@ -484,7 +516,7 @@ def test_publication_exports_both_guitars_when_second_is_generated(tmp_path, mon
     monkeypatch.setattr("publish_scores.gp5_score", fake_gp5_score)
     runner.publish_outputs()
     contract = json.loads((runner.out / "scores" / "score_outputs.json").read_text(encoding="utf-8"))
-    assert contract["version"] == 6
+    assert contract["version"] == 7
     assert set(contract["instruments"]) == {"guitar", "guitar_1", "guitar_2"}
     assert contract["instruments"]["guitar"]["converter"] == "musescore-score"
     assert contract["instruments"]["guitar_1"]["converter"] == "gp5-alphatab"
