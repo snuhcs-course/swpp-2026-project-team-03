@@ -80,13 +80,14 @@ final assembly. The MIDI-GPT `_band.mid` files are not merged again.
 MIDI-GPT can generate notes past the input song's end; its raw `_only.mid` is
 retained for audit, while `generated_normalized/<part>.mid` is capped at the
 larger of the audio duration and the aligned MIDI end before TAB and assembly.
-`generated_rests` then rests every generated part in quiet bars: when the final
-score has three or more transcribed instruments (requested parts only; generated
-parts are not counted; two guitar staves count as two), each
-bar where at most one of them plays (an onset in the bar, or a held pitched note
-covering half of it) loses the generated notes that start there, and notes held
-into it are cut at the barline. With fewer than three instruments, or when the
-rule would remove every note, the part is unchanged. Outputs are
+`generated_rests` then rests every generated part in quiet bars. It counts the
+transcribed instruments of the final score (requested parts only; generated
+parts are not counted; two guitar staves count as two). A bar where none of them
+plays is quiet; with three or more instruments, a bar where only one plays is
+quiet too ("plays" means an onset in the bar, or a held pitched note covering
+half of it). Generated notes that start in a quiet bar are removed, and notes held
+into it are cut at the barline. Without transcribed instruments, or when the
+rules would remove every note, the part is unchanged. Outputs are
 `generated_rests/<part>.mid` and `generated_rests.json` (rest bars, removed and
 cut notes per part); the later steps use these files.
 When piano is generated, `generated_piano_harmony` compares its normalized notes

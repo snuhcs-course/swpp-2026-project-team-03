@@ -74,14 +74,24 @@ def test_held_transcribed_note_counts_as_playing():
     assert rest_bars(band, bar_starts(reference(list(band), bars=2), 2 * BAR)) == []
 
 
-def test_fewer_than_three_instruments_leaves_the_part_unchanged(tmp_path):
-    band = [track(25, [0]), track(33, [0])]
+def test_fewer_than_three_instruments_rest_only_silent_bars(tmp_path):
+    band = [track(25, [1, 2]), track(33, [2])]
+    # bar 1: nobody, bar 2: guitar only (kept: fewer than three), bar 3: both, bar 4: nobody
     ref = reference(band)
     source = generated_piano(tmp_path, [(b * BAR, b * BAR + 1) for b in range(4)])
     out = tmp_path / "out.mid"
     report = apply(band, ref, source, out)
+    assert report["status"] == "applied" and report["rest_bars"] == [1, 4]
+    assert notes_of(out) == [(2, 3), (4, 5)]
+
+
+def test_without_transcribed_instruments_the_part_is_unchanged(tmp_path):
+    ref = reference([])
+    source = generated_piano(tmp_path, [(0, 1), (2, 3)])
+    out = tmp_path / "out.mid"
+    report = apply([], ref, source, out)
     assert report["status"] == "not_applied" and report["rest_bars"] == []
-    assert len(notes_of(out)) == 4
+    assert len(notes_of(out)) == 2
 
 
 def test_part_is_kept_when_every_note_would_be_removed(tmp_path):

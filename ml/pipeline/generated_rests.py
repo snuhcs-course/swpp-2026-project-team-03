@@ -1,9 +1,10 @@
 """Rest AI-generated parts in bars where the transcribed band is (almost) silent.
 
-Rule: when the song has three or more transcribed instruments, every bar in which only zero or one
-of them plays becomes a rest bar for each MIDI-GPT part. The generated notes that start in such a
-bar are removed and notes held into it are cut at its barline, so the score shows rests there.
-With fewer than three transcribed instruments nothing changes.
+Rules, counting the transcribed instruments of the final score:
+- a bar in which none of them plays is a rest bar for each MIDI-GPT part;
+- with three or more of them, a bar in which only one plays is a rest bar too.
+The generated notes that start in a rest bar are removed and notes held into it are cut at its
+barline, so the score shows rests there. Without transcribed instruments nothing changes.
 """
 
 from __future__ import annotations
@@ -43,14 +44,16 @@ def plays_in(notes: list[pretty_midi.Note], start: float, end: float, drum: bool
 
 
 def rest_bars(transcribed: list[pretty_midi.Instrument], bounds: list[float]) -> list[int]:
-    """Indices of bars where at most ``MAX_ACTIVE_TO_REST`` transcribed instruments play."""
+    """Indices of quiet bars: no transcribed instrument plays, or (with ``MIN_TRANSCRIBED`` or
+    more instruments) at most ``MAX_ACTIVE_TO_REST`` play."""
     tracks = [t for t in transcribed if t.notes]
-    if len(tracks) < MIN_TRANSCRIBED:
-        return []
+    if not tracks:
+        return []  # nothing transcribed to follow
+    limit = MAX_ACTIVE_TO_REST if len(tracks) >= MIN_TRANSCRIBED else 0
     quiet = []
     for i in range(len(bounds) - 1):
         a, b = bounds[i], bounds[i + 1]
-        if sum(plays_in(t.notes, a, b, t.is_drum) for t in tracks) <= MAX_ACTIVE_TO_REST:
+        if sum(plays_in(t.notes, a, b, t.is_drum) for t in tracks) <= limit:
             quiet.append(i)
     return quiet
 
@@ -100,7 +103,7 @@ def apply(transcribed: list[pretty_midi.Instrument], reference: pretty_midi.Pret
               "dropped_notes": 0, "cut_notes": 0}
     output.parent.mkdir(parents=True, exist_ok=True)
     if not quiet:
-        report["status"] = "not_applied" if report["transcribed_instruments"] < MIN_TRANSCRIBED else "no_quiet_bars"
+        report["status"] = "not_applied" if not report["transcribed_instruments"] else "no_quiet_bars"
         generated.write(str(output))
         return report
     result = copy.deepcopy(generated)
