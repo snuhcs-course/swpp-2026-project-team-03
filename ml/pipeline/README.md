@@ -87,7 +87,8 @@ more instruments, a bar where at most one of them plays is quiet ("plays" means
 an onset in the bar, or a held pitched note covering half of it). Generated notes
 that start in a quiet bar are removed, and notes held into it are cut at the
 barline. With fewer than three instruments, or when the rule would remove every
-note, the part is unchanged. Outputs are
+note, the part is unchanged; if the stage raises an error, the normalized part is
+copied unchanged and its status is `error`. Outputs are
 `generated_rests/<part>.mid` and `generated_rests.json` (rest bars, removed and
 cut notes per part); the later steps use these files.
 When piano is generated, `generated_piano_harmony` compares its normalized notes

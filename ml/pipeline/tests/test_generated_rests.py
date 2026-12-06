@@ -6,7 +6,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from generated_rests import apply  # noqa: E402
-from unified import transcribed_instruments  # noqa: E402
+from unified import rest_generated, transcribed_instruments  # noqa: E402
 
 BAR = 2.0  # 120 bpm, 4/4
 
@@ -112,3 +112,32 @@ def test_every_transcribed_part_counts_even_if_not_in_the_score():
                            track(0, [0], drum=True, name="drums"), pretty_midi.Instrument(0, name="empty")]
     names = [i.name for i in transcribed_instruments(aligned, Path("none.mid"))]
     assert names == ["guitar", "bass", "drums"]
+
+
+def test_duplicate_last_downbeat_does_not_loop_forever(monkeypatch):
+    from generated_rests import bar_starts
+    ref = pretty_midi.PrettyMIDI()
+    monkeypatch.setattr(ref, "get_downbeats", lambda: [0.0, 2.0, 2.0])
+    starts = bar_starts(ref, 9.0)
+    assert starts[0] == 0.0 and starts[-1] >= 9.0 and len(starts) < 10
+
+
+@pytest.mark.parametrize("failure", ("raises", "invalid_output"))
+def test_rest_error_keeps_the_normalized_part(tmp_path, monkeypatch, failure):
+    import generated_rests
+
+    band = [track(25, [0]), track(33, [0]), track(0, [0], drum=True)]
+    source = generated_piano(tmp_path, [(0, 1), (6.2, 7)])
+    out = tmp_path / "rests" / "piano.mid"
+
+    def broken(_band, _ref, _source, output):
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(b"partial MIDI")
+        if failure == "raises":
+            raise ValueError("bad bars")
+        return {"status": "applied"}
+
+    monkeypatch.setattr(generated_rests, "apply", broken)
+    report = rest_generated(band, reference(band), source, out)
+    assert report["status"] == "error"
+    assert out.read_bytes() == source.read_bytes()

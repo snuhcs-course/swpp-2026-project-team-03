@@ -289,6 +289,21 @@ def transcribed_instruments(aligned: pretty_midi.PrettyMIDI, guitar_split: Path)
     return tracks
 
 
+def rest_generated(band: list[pretty_midi.Instrument], reference: pretty_midi.PrettyMIDI,
+                   source: Path, output: Path) -> dict:
+    """Apply the optional quiet-bar rests; on any error keep the normalized part unchanged."""
+    try:
+        from generated_rests import apply
+        report = apply(band, reference, source, output)
+        if not valid_midi(output):
+            raise ValueError("generated rests output is not a valid MIDI")
+        return report
+    except Exception as exc:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, output)
+        return {"status": "error", "error": f"{type(exc).__name__}: {exc}"}
+
+
 def describe_tracks(score: pretty_midi.PrettyMIDI) -> list[dict]:
     """Return JSON-safe track metadata (model outputs may use NumPy scalars)."""
     return [dict(name=str(i.name), program=int(i.program),
@@ -1098,13 +1113,23 @@ class Runner:
             rested = {part: rested_dir / f"{part}.mid" for part in missing}
             rests_record = self.out / "generated_rests.json"
             def rest_quiet_bars():
+                # optional clean-up: an error keeps the normalized parts (status "error")
                 sys.path.insert(0, str(self.pipeline))
-                from generated_rests import apply
-                reference = pretty_midi.PrettyMIDI(str(aligned))
-                # guitar/skyline_lead_rhythm.mid exists when two guitars were heard, even if the
-                # score later compresses them to one staff (guitar_compressed)
-                band = transcribed_instruments(reference, self.out / "guitar" / "skyline_lead_rhythm.mid")
-                report = {part: apply(band, reference, generated[part], rested[part]) for part in missing}
+                try:
+                    reference = pretty_midi.PrettyMIDI(str(aligned))
+                    # guitar/skyline_lead_rhythm.mid exists when two guitars were heard, even if
+                    # the score later compresses them to one staff (guitar_compressed)
+                    band = transcribed_instruments(reference, self.out / "guitar" / "skyline_lead_rhythm.mid")
+                except Exception as exc:
+                    reference, band, error = None, [], f"{type(exc).__name__}: {exc}"
+                report = {}
+                for part in missing:
+                    if reference is None:
+                        rested[part].parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copyfile(generated[part], rested[part])
+                        report[part] = {"status": "error", "error": error}
+                    else:
+                        report[part] = rest_generated(band, reference, generated[part], rested[part])
                 atomic_json(rests_record, {"parts": report})
             self.stage("generated_rests", [rests_record, *rested.values()], rest_quiet_bars,
                        validate=lambda: all(valid_midi(p) for p in rested.values()))

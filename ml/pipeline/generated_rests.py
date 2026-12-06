@@ -25,7 +25,9 @@ def bar_starts(reference: pretty_midi.PrettyMIDI, end: float) -> list[float]:
     if not starts or starts[0] > 1e-6:
         starts.insert(0, 0.0)
     while starts[-1] < end - 1e-6:
-        step = starts[-1] - starts[-2] if len(starts) > 1 else max(end - starts[-1], 1.0)
+        step = starts[-1] - starts[-2] if len(starts) > 1 else 0.0
+        if step <= 1e-6:  # duplicate downbeats: one closing bar instead of looping forever
+            step = max(end - starts[-1], 1.0)
         starts.append(starts[-1] + step)
     if len(starts) == 1:
         starts.append(starts[0] + max(end, 1.0))
