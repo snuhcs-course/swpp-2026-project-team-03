@@ -710,13 +710,18 @@ class Accounts:
 
     # ---------- shared scores ----------
 
-    def job_of_work(self, user: User, work_id) -> str | None:
-        """The server job number of a score in this member's library, or None."""
+    def library_work(self, user: User, work_id) -> dict | None:
+        """This member's library entry for work_id ({job_id, personal}), or None."""
         try:
-            row = self._one("SELECT job_id FROM works WHERE user_id = ? AND work_id = ?", user.id, int(work_id))
+            row = self._one("SELECT job_id, personal FROM works WHERE user_id = ? AND work_id = ?", user.id, int(work_id))
         except (TypeError, ValueError):
             return None
-        return row["job_id"] if row is not None else None
+        return {"job_id": row["job_id"], "personal": bool(row["personal"])} if row is not None else None
+
+    def job_of_work(self, user: User, work_id) -> str | None:
+        """The server job number of a band (not personal) score in this member's library, or None."""
+        w = self.library_work(user, work_id)
+        return w["job_id"] if w is not None and not w["personal"] else None
 
     def share(self, user: User, band_id: int, work: dict) -> bool:
         """True if newly shared, False if this band already has the score.

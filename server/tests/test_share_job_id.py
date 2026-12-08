@@ -74,3 +74,14 @@ def test_start_repairs_scores_shared_without_a_job_number(env):
     again = Accounts(store.root / "rocky.db")  # the server starting again on the same DB
     row = again.db.execute("SELECT job_id FROM shared_scores WHERE work_id = ?", (WORK,)).fetchone()
     assert row["job_id"] == job.id
+
+
+def test_personal_in_the_library_is_refused_even_if_the_job_is_gone(env):
+    c, store, *_ = env
+    a, b, band_id = band_with_two(c)
+    job = store.create("solo", "", ["drums"], mode="personal")
+    store.update(job, state="complete")
+    save(c, a, job.id, personal=True)
+    (store.root / f"{job.id}.json").unlink()  # the job record is gone, the library entry stays
+    assert store.get(job.id) is None
+    assert share(c, a, band_id).status_code == 409
