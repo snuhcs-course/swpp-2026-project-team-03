@@ -720,8 +720,11 @@ def create_app(store: JobStore | None = None, runner=None, start_worker: bool = 
         if "work_id" not in body:
             raise HTTPException(422, "work_id is required")
         # solo practice scores stay with their owner
-        shared_job = store.get(str(body.get("job_id"))) if body.get("job_id") else None
-        if shared_job is not None and shared_job.mode == "personal":
+        # the library says personal, or the job does: the same rule as the start-up repair (#111 review)
+        in_library = accounts.library_work(user, body.get("work_id"))
+        job_id = body.get("job_id") or (in_library or {}).get("job_id")
+        shared_job = store.get(str(job_id)) if job_id else None
+        if (in_library is not None and in_library["personal"]) or (shared_job is not None and shared_job.mode == "personal"):
             raise HTTPException(409, "개인 연습용 악보는 밴드에 공유할 수 없어요")
         return {"created": accounts.share(user, band_id, body)}
 

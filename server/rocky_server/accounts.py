@@ -333,6 +333,17 @@ class Accounts:
         add("sessions", "device_hash", "TEXT")       # SHA-256 of the phone's device id (null = an older app)
         add("sessions", "last_seen_at", "INTEGER")   # last call with this token
         self.db.execute("UPDATE sessions SET last_seen_at = created_at WHERE last_seen_at IS NULL")
+        # Scores shared without a job number (the sharing phone had not opened the score yet, 12/8 beta):
+        # take it from the sharer's library so members can open the files.
+        self.db.execute(
+            """UPDATE shared_scores SET job_id = (
+                   SELECT w.job_id FROM works w
+                   WHERE w.user_id = shared_scores.shared_by AND w.work_id = shared_scores.work_id
+                     AND w.job_id IS NOT NULL AND w.personal = 0)
+               WHERE job_id IS NULL AND EXISTS (
+                   SELECT 1 FROM works w
+                   WHERE w.user_id = shared_scores.shared_by AND w.work_id = shared_scores.work_id
+                     AND w.job_id IS NOT NULL AND w.personal = 0)""")
         add("ratings", "comment", "TEXT NOT NULL DEFAULT ''")  # optional words after the stars
         for column, kind in (("assigned_model", "TEXT"), ("applied_model", "TEXT"),
                              ("model_sha256", "TEXT"), ("assignment_probability", "REAL"),
@@ -699,11 +710,26 @@ class Accounts:
 
     # ---------- shared scores ----------
 
+    def library_work(self, user: User, work_id) -> dict | None:
+        """This member's library entry for work_id ({job_id, personal}), or None."""
+        try:
+            row = self._one("SELECT job_id, personal FROM works WHERE user_id = ? AND work_id = ?", user.id, int(work_id))
+        except (TypeError, ValueError):
+            return None
+        return {"job_id": row["job_id"], "personal": bool(row["personal"])} if row is not None else None
+
+    def job_of_work(self, user: User, work_id) -> str | None:
+        """The server job number of a band (not personal) score in this member's library, or None."""
+        w = self.library_work(user, work_id)
+        return w["job_id"] if w is not None and not w["personal"] else None
+
     def share(self, user: User, band_id: int, work: dict) -> bool:
-        """True if newly shared, False if this band already has the score."""
+        """True if newly shared, False if this band already has the score.
+        A phone that has not opened the score yet sends no job number (12/8 beta: members saw a blank score);
+        the member's library has it, so it is taken from there."""
         with self.lock, self._tx():
             self._member_band(user, band_id)
-            job_id = work.get("job_id") or None
+            job_id = work.get("job_id") or self.job_of_work(user, work.get("work_id"))
             if job_id is not None and not re.fullmatch(r"[0-9a-f]{12}", str(job_id)):
                 raise AccountError(422, "작업 번호가 올바르지 않아요", "job_id")
             title = str(work.get("title", "")).strip()[:120]
@@ -716,6 +742,9 @@ class Accounts:
                 (band_id, int(work["work_id"]), job_id, title,
                  ",".join(str(i) for i in work.get("instruments", [])), str(work.get("date", "")),
                  ",".join(str(i) for i in work.get("original", [])), user.id, self.clock()))
+            if cur.rowcount != 1 and job_id is not None:  # shared before without a job number: fill it in now
+                self.db.execute("UPDATE shared_scores SET job_id = ? WHERE band_id = ? AND work_id = ? AND job_id IS NULL",
+                                (job_id, band_id, int(work["work_id"])))
             return cur.rowcount == 1
 
     def rename_score(self, user: User, band_id: int, score_id: int, title: str) -> None:
