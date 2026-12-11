@@ -74,7 +74,7 @@ jobs:
           mkdir -p /tmp/rocky
           cd server
           ROCKY_RUNNER=subprocess ROCKY_HOME=/tmp/rocky/app ROCKY_RUNS=/tmp/rocky/runs ROCKY_INPUTS=/tmp/rocky/input \
-          ROCKY_MIDI_CMD="python $PWD/tests/ci_fake_pipeline.py midi {audio} {run}" \
+          ROCKY_MIDI_CMD="python $PWD/tests/ci_fake_pipeline.py midi {audio} {run} {guitar_count}" \
           ROCKY_PDF_CMD="python $PWD/tests/ci_fake_pipeline.py pdf {run}" \
           nohup uvicorn rocky_server.app:app_from_env --factory --host 0.0.0.0 --port 8000 > /tmp/rocky/server.log 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:8000/health && break; sleep 1; done
