@@ -43,7 +43,7 @@ class BandScreensTest {
     private val work = Work(id = 77, title = "Immigrant Song", instruments = listOf("drums", "bass", "guitar"), date = "2026.12.11 12:00")
 
     @Before fun setUp() {
-        AppSettings.lang = Lang.KO
+        AppSettings.setLang(ctx, Lang.KO)
         db = BandDatabase(ctx, name = null)
         repo = LocalBandRepository(ctx, db) { now++ }
     }

@@ -36,7 +36,7 @@ class BugReportDialogTest {
     private var dismissed = 0
 
     @Before fun setUp() {
-        AppSettings.lang = Lang.KO
+        AppSettings.setLang(ctx, Lang.KO)
         savedUrl = prefs.getString("url", null)
         savedKey = prefs.getString("key", null)
         // 닫힌 포트: 보내기가 바로 실패한다.

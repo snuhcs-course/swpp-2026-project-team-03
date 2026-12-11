@@ -1,6 +1,7 @@
 // AI-generated with Claude Code, 2026-12-11
 package com.team3.rocky
 
+import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -29,7 +31,7 @@ class LineupScreensTest {
     private var picked by mutableStateOf(emptySet<String>())
     private var next = 0
 
-    @Before fun korean() { AppSettings.lang = Lang.KO }
+    @Before fun korean() { AppSettings.setLang(ApplicationProvider.getApplicationContext<Context>(), Lang.KO) }
 
     private fun personal() = rule.setContent {
         RockyTheme {
