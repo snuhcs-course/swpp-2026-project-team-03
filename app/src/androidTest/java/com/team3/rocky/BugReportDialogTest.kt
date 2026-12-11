@@ -2,6 +2,7 @@
 package com.team3.rocky
 
 import android.content.Context
+import android.os.Looper
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
@@ -36,6 +37,8 @@ class BugReportDialogTest {
     private var dismissed = 0
 
     @Before fun setUp() {
+        // 화면의 코루틴이 테스트 스레드에서 돌아서, 거기서 띄우는 Toast에 Looper가 필요하다 (앱에서는 메인 스레드).
+        if (Looper.myLooper() == null) Looper.prepare()
         AppSettings.setLang(ctx, Lang.KO)
         savedUrl = prefs.getString("url", null)
         savedKey = prefs.getString("key", null)

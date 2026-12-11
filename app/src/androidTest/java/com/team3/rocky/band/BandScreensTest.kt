@@ -2,11 +2,13 @@
 package com.team3.rocky.band
 
 import android.content.Context
+import android.os.Looper
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
@@ -43,6 +45,8 @@ class BandScreensTest {
     private val work = Work(id = 77, title = "Immigrant Song", instruments = listOf("drums", "bass", "guitar"), date = "2026.12.11 12:00")
 
     @Before fun setUp() {
+        // 화면의 코루틴이 테스트 스레드에서 돌아서, 거기서 띄우는 Toast에 Looper가 필요하다 (앱에서는 메인 스레드).
+        if (Looper.myLooper() == null) Looper.prepare()
         AppSettings.setLang(ctx, Lang.KO)
         db = BandDatabase(ctx, name = null)
         repo = LocalBandRepository(ctx, db) { now++ }
@@ -130,10 +134,10 @@ class BandScreensTest {
         rule.onNodeWithTag("band_rename").assertExists()          // 방장만 밴드 이름을 바꿀 수 있다
 
         val score = runBlocking { repo.detail(band.id) }!!.scores.single()
-        rule.onNodeWithTag("band_score_${score.id}").performClick()
+        rule.onNodeWithTag("band_score_${score.id}").performScrollTo().performClick()
         rule.runOnIdle { assertEquals("bass", opened) }           // 이 밴드에서 내 악기가 먼저 골라진다
 
-        rule.onNodeWithTag("band_leave").performClick()
+        rule.onNodeWithTag("band_leave").performScrollTo().performClick()
         rule.onNodeWithText("밴드에서 나갈까요?").assertExists()
         rule.onNodeWithTag("band_leave_confirm").performClick()
         rule.waitUntil(5_000) { left == 1 }
