@@ -41,7 +41,10 @@ class LocalScore(
     fun audioAvailable(now: Long = System.currentTimeMillis()) = now < audioUntil
 
     /** 재생할 파일: MP3가 있으면 MP3, 없으면 MIDI (둘 다 악보로 합성한 소리, 원곡 아님). 24시간이 지나면 없음. */
-    fun audio(part: String?): File? = if (audioAvailable()) mp3(part) ?: midi(part) else null
+    fun audio(part: String?, transcribedOnly: Boolean = false): File? = if (audioAvailable())
+        (if (part == null && transcribedOnly) transcribedAudio() else null) ?: mp3(part) ?: midi(part) else null
+
+    fun transcribedAudio(): File? = if (audioAvailable()) file(result.transcribedOnlyMp3) else null
 
     val generated: Set<String> get() = result.generatedParts.toSet()
 
@@ -142,6 +145,7 @@ object ScoreStore {
         for (p in listOf(result.fullBand) + result.instruments.values) {
             add(p.pdf); p.midi?.let(::add); p.mp3?.let(::add); p.measures?.let(::add)
         }
+        result.transcribedOnlyMp3?.let(::add)
     }
 
     /** 폰에 저장하는 result.json. [ApiJson.result]로 다시 읽는다. */
@@ -156,6 +160,7 @@ object ScoreStore {
             .put("full_band", part(r.fullBand)).put("instruments", inst)
             .put("original_parts", org.json.JSONArray(r.originalParts))
             .put("generated_parts", org.json.JSONArray(r.generatedParts))
+            .put("transcribed_only_mp3", r.transcribedOnlyMp3 ?: org.json.JSONObject.NULL)
             .put("faint_parts", org.json.JSONArray(r.faintParts))
             .put("guitars_delivered", r.guitarsDelivered ?: org.json.JSONObject.NULL)
             .put("audio_expires_at", r.audioExpiresAt?.let { it / 1000.0 } ?: org.json.JSONObject.NULL)
