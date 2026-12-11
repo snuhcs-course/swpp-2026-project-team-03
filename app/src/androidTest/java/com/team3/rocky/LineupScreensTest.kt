@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -31,7 +32,12 @@ class LineupScreensTest {
     private var picked by mutableStateOf(emptySet<String>())
     private var next = 0
 
-    @Before fun korean() { AppSettings.setLang(ApplicationProvider.getApplicationContext<Context>(), Lang.KO) }
+    private val ctx = ApplicationProvider.getApplicationContext<Context>()
+    private val savedLang = AppSettings.lang
+
+    @Before fun korean() { AppSettings.setLang(ctx, Lang.KO) }
+
+    @After fun restoreLang() { AppSettings.setLang(ctx, savedLang) }   // 다른 테스트가 보는 언어를 바꿔 두지 않는다
 
     private fun personal() = rule.setContent {
         RockyTheme {

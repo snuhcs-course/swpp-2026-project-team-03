@@ -2,6 +2,7 @@
 package com.team3.rocky.band
 
 import android.content.Context
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -39,6 +40,7 @@ class BandScreensTest {
     private lateinit var local: LocalBandRepository
     private lateinit var repo: BandRepository
     private var now = 1_000L
+    private val savedLang = AppSettings.lang
 
     private val me = User(1, "u1@snu.ac.kr", "락스타", listOf("bass"), AuthProvider.EMAIL, 0)
     private val friend = User(2, "u2@snu.ac.kr", "드러머", listOf("drums"), AuthProvider.EMAIL, 0)
@@ -61,7 +63,10 @@ class BandScreensTest {
         override suspend fun leave(user: User, bandId: Long) = runBlocking { r.leave(user, bandId) }
     }
 
-    @After fun tearDown() { db.close() }
+    @After fun tearDown() {
+        db.close()
+        AppSettings.setLang(ctx, savedLang)   // 다른 테스트가 보는 언어를 바꿔 두지 않는다
+    }
 
     private fun newBand(name: String = "우리 밴드") =
         runBlocking { (repo.create(me, name, "bass") as BandResult.Success).band }
@@ -69,7 +74,7 @@ class BandScreensTest {
     private fun waitForText(text: String) =
         rule.waitUntil(5_000) { rule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
 
-    @Test fun listShowsEmptyStateThenMyBand() {
+    @Test fun listShowsEmptyState() {
         var added = 0
         rule.setContent { RockyTheme { BandListScreen(me, repo, onBack = null, onOpen = {}, onAdd = { added++ }) } }
         waitForText("참여한 밴드가 없어요.")
@@ -110,7 +115,7 @@ class BandScreensTest {
         rule.onNodeWithTag("part_drums").performClick()
         rule.onNodeWithTag("band_code").performTextInput("ZZZZZZ")
         rule.onNodeWithTag("band_submit").performClick()
-        rule.waitUntil(5_000) { rule.onAllNodes(androidx.compose.ui.test.hasTestTag("band_error")).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("band_error")).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(-1L, done)
 
         rule.onNodeWithTag("band_code").performTextClearance()
@@ -172,7 +177,7 @@ class BandScreensTest {
         rule.setContent {
             RockyTheme { ShareToBandScreen(me, repo, listOf(work), onBack = {}, onShared = { shared++ }, onAddBand = {}) }
         }
-        rule.waitUntil(5_000) { rule.onAllNodes(androidx.compose.ui.test.hasTestTag("share_to_${band.id}")).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("share_to_${band.id}")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("share_to_${band.id}").performClick()
         rule.waitUntil(5_000) { shared == 1 }
         assertEquals(listOf("Immigrant Song"), runBlocking { repo.detail(band.id) }!!.scores.map { it.work.title })

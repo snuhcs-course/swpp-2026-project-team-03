@@ -33,6 +33,7 @@ class BugReportDialogTest {
     private var savedUrl: String? = null
     private var savedKey: String? = null
     private var dismissed = 0
+    private val savedLang = AppSettings.lang
 
     @Before fun setUp() {
         AppSettings.setLang(ctx, Lang.KO)
@@ -46,6 +47,7 @@ class BugReportDialogTest {
     }
 
     @After fun restore() {
+        AppSettings.setLang(ctx, savedLang)   // 다른 테스트가 보는 언어를 바꿔 두지 않는다
         prefs.edit().apply {
             if (savedUrl == null) remove("url") else putString("url", savedUrl)
             if (savedKey == null) remove("key") else putString("key", savedKey)
