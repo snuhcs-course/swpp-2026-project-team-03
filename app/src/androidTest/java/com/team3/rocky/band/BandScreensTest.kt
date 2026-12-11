@@ -2,7 +2,6 @@
 package com.team3.rocky.band
 
 import android.content.Context
-import android.os.Looper
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -37,7 +36,8 @@ class BandScreensTest {
     @get:Rule val rule = createComposeRule()
     private val ctx = ApplicationProvider.getApplicationContext<Context>()
     private lateinit var db: BandDatabase
-    private lateinit var repo: LocalBandRepository
+    private lateinit var local: LocalBandRepository
+    private lateinit var repo: BandRepository
     private var now = 1_000L
 
     private val me = User(1, "u1@snu.ac.kr", "락스타", listOf("bass"), AuthProvider.EMAIL, 0)
@@ -45,11 +45,20 @@ class BandScreensTest {
     private val work = Work(id = 77, title = "Immigrant Song", instruments = listOf("drums", "bass", "guitar"), date = "2026.12.11 12:00")
 
     @Before fun setUp() {
-        // 화면의 코루틴이 테스트 스레드에서 돌아서, 거기서 띄우는 Toast에 Looper가 필요하다 (앱에서는 메인 스레드).
-        if (Looper.myLooper() == null) Looper.prepare()
         AppSettings.setLang(ctx, Lang.KO)
         db = BandDatabase(ctx, name = null)
-        repo = LocalBandRepository(ctx, db) { now++ }
+        local = LocalBandRepository(ctx, db) { now++ }
+        repo = SameThread(local)
+    }
+
+    /**
+     * 공유·나가기 뒤의 Toast는 화면 코루틴이 이어지는 스레드에서 뜬다. 앱에서는 메인 스레드지만, Compose 테스트의
+     * 코루틴은 저장소가 IO 스레드로 갔다 오면 그 IO 스레드에서 이어져서 Toast가 죽는다. 그래서 테스트에서는 이 둘만
+     * 부른 스레드(클릭한 메인 스레드)에서 끝나게 한다. 메모리 DB라 잠깐 막아도 된다.
+     */
+    private class SameThread(private val r: LocalBandRepository) : BandRepository by r {
+        override suspend fun share(user: User, bandId: Long, work: Work): Boolean = runBlocking { r.share(user, bandId, work) }
+        override suspend fun leave(user: User, bandId: Long) = runBlocking { r.leave(user, bandId) }
     }
 
     @After fun tearDown() { db.close() }
