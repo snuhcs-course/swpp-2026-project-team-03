@@ -174,9 +174,11 @@ def test_signed_phase_shift():
 
 
 def test_strict_triplet_beats_needs_both_triplet_slots():
-    positions = [0.0, 1 / 3, 2 / 3, 1.0, 1.5, 2.0, 2.33, 3.0]   # beat 0 full triplet, beat 2 only one slot
-    assert 0 in BF.strict_triplet_beats(positions)
-    assert 1 not in BF.strict_triplet_beats(positions)
+    positions = [0.0, 1 / 3, 2 / 3, 1.0, 1.5, 2.0, 2.33, 3.0]   # beat 0 full triplet, beat 1 8ths, beat 2 one slot
+    chosen = BF.strict_triplet_beats(positions)
+    assert 0 in chosen
+    assert 1 not in chosen
+    assert 2 not in chosen
 
 
 def test_tempo_sections_split_at_a_tempo_change():
@@ -322,9 +324,61 @@ def test_script_fixes_planted_beat_errors_and_keeps_every_note(tmp_path, monkeyp
         assert [len(i.notes) for i in pretty_midi.PrettyMIDI(str(p)).instruments] == [n_keys, n_drums], p.name
 
 
-def test_script_with_compound_as_4_and_no_options(tmp_path, monkeypatch):
+def compound_song(d):
+    """32 bars of 6/8 at dotted quarter 70, with Beat This! marking every 8th as a beat and a downbeat every 6
+    (the case align.detect_compound reads as compound: 8th-level beats, 6 beats per bar)."""
+    e8, n = 60 / (70 * 3), 6 * 32
+    keys = pretty_midi.PrettyMIDI(resolution=480)
+    p = pretty_midi.Instrument(0, name="Piano")
+    prog = [[48, 60, 64, 67], [45, 57, 60, 64], [41, 57, 60, 65], [43, 55, 59, 62]]
+    for e in range(n):
+        ch = prog[(e // 12) % 4]
+        p.notes += [pretty_midi.Note(90, q, e * e8, e * e8 + 0.9 * e8) for q in (ch if e % 3 == 0 else ch[1:])]
+    keys.instruments.append(p)
+    keys.write(str(d / "keys.mid"))
+    drums = pretty_midi.PrettyMIDI(resolution=480)
+    dr = pretty_midi.Instrument(0, is_drum=True, name="Drums")
+    for e in range(n):
+        t = e * e8
+        dr.notes.append(pretty_midi.Note(70, 42, t, t + 0.05))
+        if e % 6 in (0, 3):
+            dr.notes.append(pretty_midi.Note(100, 36 if e % 6 == 0 else 38, t, t + 0.1))
+        if e % 24 == 0:
+            dr.notes.append(pretty_midi.Note(110, 49, t, t + 0.3))
+    drums.instruments.append(dr)
+    drums.write(str(d / "drums.mid"))
+    other = pretty_midi.PrettyMIDI(resolution=480)
+    other.instruments.append(pretty_midi.Instrument(33, name="Bass"))
+    other.write(str(d / "other.mid"))
+    json.dump({"beats": [e * e8 for e in range(n)], "downbeats": [e * e8 for e in range(0, n, 6)]},
+              open(d / "beats.json", "w"))
+    return len(p.notes), len(dr.notes)
+
+
+def written(path):
+    """(time signatures, bars up to the last note, notes per track) of a written MIDI file."""
+    m = pretty_midi.PrettyMIDI(str(path))
+    end = max(n.start for i in m.instruments for n in i.notes)
+    return ({(t.numerator, t.denominator) for t in m.time_signature_changes},
+            sum(1 for x in m.get_downbeats() if x <= end), [len(i.notes) for i in m.instruments])
+
+
+def test_compound_as_4_writes_a_compound_song_in_4_4(tmp_path, monkeypatch):
+    n_keys, n_drums = compound_song(tmp_path)
+    rep = run_main(monkeypatch, tmp_path, ["--compound-as-4"])
+
+    assert rep["compound_as_4"]["dotted_quarter_bpm"] == pytest.approx(70.0, abs=0.5)
+    out = tmp_path / "out"
+    # align.py as the pipeline runs it: 32 bars of 6/8
+    assert written(out / "t - 1_current.mid") == ({(6, 8)}, 32, [n_keys, n_drums])
+    # --compound-as-4: two 6/8 bars become one 4/4 bar, every note kept
+    assert written(next(out.glob("t - 6_*.mid"))) == ({(4, 4)}, 16, [n_keys, n_drums])
+
+
+def test_compound_as_4_leaves_a_4_4_song(tmp_path, monkeypatch):
     n_keys, n_drums = synthetic_song(tmp_path, seed=1)
     rep = run_main(monkeypatch, tmp_path, ["--compound-as-4"])
+    assert "compound_as_4" not in rep
     assert rep["beats_fix"]["beats_per_bar"] == 4
-    final = next((tmp_path / "out").glob("t - 6_*.mid"))
-    assert [len(i.notes) for i in pretty_midi.PrettyMIDI(str(final)).instruments] == [n_keys, n_drums]
+    ts, _, notes = written(next((tmp_path / "out").glob("t - 6_*.mid")))
+    assert ts == {(4, 4)} and notes == [n_keys, n_drums]
