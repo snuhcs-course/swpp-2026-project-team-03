@@ -12,7 +12,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from align import (align_midi, align_pretty_midi, beat_levels, choose_triplet_beats,  # noqa: E402
                    compute_beat_offset, detect_compound, drum_bar_phase, estimate_beats_per_bar,
-                   estimate_bpm, fix_beats, triplet_share)
+                   eighth_level_beats, estimate_bpm, fix_beats, triplet_share)
 
 
 def make_midi(notes):
@@ -537,6 +537,43 @@ def test_detect_compound_from_eighth_note_beats():
     # 같은 6박 마디라도 박이 느리면(4분음표 박의 6/4) 겹박자로 보지 않는다
     quarters = np.arange(0, 60) * 0.6
     assert detect_compound(quarters, [k * 0.6 for k in range(50)], quarters[::6])[0] is False
+
+
+def _mixed_level_song():
+    """점4분음표 = 0.84 s 겹박자를 Beat This!가 처음 30박은 8분음표(0.28 s)마다, 이어서 30박은 점4분음표마다,
+    마지막 30박은 다시 8분음표마다 찍은 경우 (afa0cb0b66ef). 다운비트는 실제 마디(점4분음표 2개)마다."""
+    e = 0.28
+    beats = np.concatenate([np.arange(0, 30) * e, 30 * e + np.arange(0, 30) * 3 * e,
+                            30 * e + 90 * e + np.arange(0, 30) * e])
+    downbeats = np.arange(0, 150 * e, 6 * e)
+    onsets = list(np.arange(0, 150) * e)
+    return beats, downbeats, onsets
+
+
+def test_detect_compound_when_beat_level_switches_mid_song():
+    beats, downbeats, onsets = _mixed_level_song()
+    assert estimate_beats_per_bar(beats, downbeats) != 6       # 원래 박으로는 규칙 B가 안 걸림
+    found, bpm, bar = detect_compound(beats, onsets, downbeats)
+    assert found and bpm == pytest.approx(60 / 0.84, abs=0.5) and bar == 2
+
+
+def test_eighth_level_beats_splits_only_long_triple_runs():
+    beats, _, _ = _mixed_level_song()
+    out = eighth_level_beats(beats)
+    assert len(out) == len(beats) + 2 * 30 and np.allclose(np.diff(out), 0.28)
+    # 4/4 곡에서 박 몇 개가 빠져 3배 간격이 잠깐 생긴 곳은 그대로 둔다
+    simple = np.arange(0, 100) * 0.3
+    holes = np.delete(simple, [21, 22, 41, 42, 61, 62])
+    assert np.array_equal(eighth_level_beats(holes), holes)
+    # 8분음표보다 짧은 간격이 없으면(느린 박만 있으면) 그대로
+    slow = np.arange(0, 40) * 0.6
+    assert np.array_equal(eighth_level_beats(slow), slow)
+
+
+def test_four_four_with_short_triple_gaps_is_not_compound():
+    simple = np.arange(0, 100) * 0.3
+    holes = np.delete(simple, [21, 22, 41, 42, 61, 62])
+    assert detect_compound(holes, [k * 0.15 for k in range(190)], simple[::4])[0] is False
 
 
 def test_eighth_note_beats_become_six_eight():

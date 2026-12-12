@@ -65,6 +65,8 @@ TEMPO_MEAN_WINDOW = 0.08 # 템포: 중앙값 ±8% 안의 박 간격 평균 (박 
 COMPOUND_MIN_LEVEL = 0.10    # 자동 12/8: 두 박 단위(x1, x2/3) 중 적은 쪽이 박 간격의 10% 이상이고
 COMPOUND_MIN_TRIPLET = 0.12  #           박 위가 아닌 음 중 셋잇단 자리에 확실히 가까운 음이 12% 이상
 EIGHTH_LEVEL_MAX_INTERVAL = 0.4  # 겹박자 B: 박 간격이 이보다 짧고 마디당 6박이면 8분음표 박으로 본다
+TRIPLE_GAP_TOLERANCE = 0.12   # 겹박자 B: 8분음표 간격의 3배 ±12%인 간격을 점4분음표 하나로 본다
+TRIPLE_GAP_MIN_RUN = 8        # 겹박자 B: 3배 간격이 이만큼 이어진 구간만 8분음표 박으로 나눈다
 PHASE_MIN_GAIN = 0.25        # 자동 마디선: 드럼 점수가 이만큼 좋아질 때만 Beat This! 마디선을 옮긴다
 KICK_PITCHES = (35, 36)
 SNARE_PITCHES = (37, 38, 40)
@@ -306,6 +308,7 @@ def detect_compound(beats: Sequence[float], onsets: Sequence[float],
        박 안의 음이 셋잇단 자리에 12% 이상. 마디당 박 수는 다운비트로 정한다 (None).
     B. Beat This!가 8분음표 하나하나를 박으로 찍음 (여수 밤바다): 다운비트 사이가 대부분 박 6개이고
        박 간격이 0.4 s(150 BPM)보다 짧음. 박 3개를 점4분음표 하나로 묶고, 마디는 2박(6/8)으로 쓴다.
+       일부 구간만 점4분음표마다 찍었으면(afa0cb0b66ef) 그 구간을 8분음표로 나눈 박(eighth_level_beats)으로 다시 본다.
     A는 11곡(4/4 10곡, 12/8 1곡), B는 여수 밤바다 1곡으로 정한 기준이다.
     """
     b = np.asarray(beats, dtype=float)
@@ -315,11 +318,45 @@ def detect_compound(beats: Sequence[float], onsets: Sequence[float],
     trip = triplet_share(np.interp(onsets, b, np.arange(len(b))))
     if level >= COMPOUND_MIN_LEVEL and trip >= COMPOUND_MIN_TRIPLET:
         return True, (60.0 / v if v else 0.0), None
-    if len(downbeats) >= 2 and estimate_beats_per_bar(b, np.asarray(downbeats, dtype=float)) == 6:
-        _, eighth = estimate_bpm(b)
-        if eighth < EIGHTH_LEVEL_MAX_INTERVAL:
-            return True, 60.0 / (3 * eighth), 2
+    if len(downbeats) >= 2:
+        d = np.asarray(downbeats, dtype=float)
+        for cand in (b, eighth_level_beats(b)):
+            if estimate_beats_per_bar(cand, d) == 6:
+                _, eighth = estimate_bpm(cand)
+                if eighth < EIGHTH_LEVEL_MAX_INTERVAL:
+                    return True, 60.0 / (3 * eighth), 2
     return False, (60.0 / v if v else 0.0), None
+
+
+def eighth_level_beats(beats: Sequence[float]) -> np.ndarray:
+    """Beat This!가 어떤 구간은 8분음표마다, 어떤 구간은 점4분음표(8분음표 3개)마다 박을 찍었을 때
+    점4분음표 간격을 3등분해 곡 전체를 8분음표 박으로 맞춘다 (겹박자 B용).
+
+    8분음표 간격 = 0.4 s보다 짧은 간격의 중앙값. 그 3배(±12%) 간격이 TRIPLE_GAP_MIN_RUN개 이상
+    이어진 구간만 나눈다 (4/4 곡에서 박이 몇 개 빠진 곳은 건드리지 않는다). 나눌 곳이 없으면 그대로.
+    """
+    b = np.asarray(beats, dtype=float)
+    iv = np.diff(b)
+    short = iv[(iv > MIN_BEAT_INTERVAL) & (iv < EIGHTH_LEVEL_MAX_INTERVAL)]
+    if len(short) == 0:
+        return b
+    eighth = float(np.median(short))
+    triple = np.abs(iv / (3 * eighth) - 1) < TRIPLE_GAP_TOLERANCE
+    split = np.zeros(len(iv), dtype=bool)
+    s = 0
+    for k in range(1, len(iv) + 1):
+        if k == len(iv) or triple[k] != triple[s]:
+            if triple[s] and k - s >= TRIPLE_GAP_MIN_RUN:
+                split[s:k] = True
+            s = k
+    if not split.any():
+        return b
+    out = [b[0]]
+    for t0, t1, cut in zip(b[:-1], b[1:], split):
+        if cut:
+            out += [t0 + (t1 - t0) / 3, t0 + 2 * (t1 - t0) / 3]
+        out.append(t1)
+    return np.asarray(out)
 
 
 def drum_bar_phase(midi: pretty_midi.PrettyMIDI, beats: Sequence[float],
