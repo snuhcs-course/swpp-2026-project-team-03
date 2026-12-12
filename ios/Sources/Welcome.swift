@@ -33,9 +33,10 @@ struct Welcome: View {
                         }
                         Button(tr("처음 안내 다시 보기", "See the intro again")) { intro = true }
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(.top)
-                }.padding(18).background(.thinMaterial, in: RoundedRectangle(cornerRadius: 18))
+                }.padding(18).background(Deck())
             }.padding(24)
         }
+        .rockyBackdrop()
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { if !seen { intro = true } }
         .sheet(isPresented: $intro, onDismiss: { seen = true }) {
@@ -67,8 +68,14 @@ struct Welcome: View {
 
     func mode(_ solo: Bool) -> some View {
         Button { start(solo) } label: {
-            HStack(spacing: 16) {
-                Image(systemName: solo ? "person.fill" : "person.3.fill").font(.title).frame(width: 42)
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Image(systemName: solo ? "person" : "person.3").font(.title3.bold())
+                        .frame(width: 42, height: 42).background(Circle().fill(Color.black.opacity(0.2).shadow(.inner(color: .black.opacity(0.5), radius: 4, y: 3))))
+                    Spacer()
+                    Image(systemName: "arrow.right").font(.headline)
+                        .frame(width: 38, height: 38).background(Deck(lit: true, radius: 24))
+                }
                 VStack(alignment: .leading, spacing: 8) {
                     Text(solo ? tr("개인 연습용", "Solo practice") : tr("밴드 합주용", "Band rehearsal"))
                         .font(.title3.bold())
@@ -76,11 +83,10 @@ struct Welcome: View {
                               : tr("우리 밴드 파트별 악보를 받아요", "A score for every part in your band"))
                         .font(.subheadline).multilineTextAlignment(.leading)
                 }
-                Spacer()
-                Image(systemName: "chevron.right")
+
             }
             .padding(20).frame(maxWidth: .infinity, minHeight: 116)
-            .foregroundStyle(.black).background(Color(red: 1, green: 0.42, blue: 0.17), in: RoundedRectangle(cornerRadius: 22))
-        }.buttonStyle(.plain)
+            .foregroundStyle(.black).background(Deck(lit: true, radius: 22))
+        }.buttonStyle(KeyPress())
     }
 }

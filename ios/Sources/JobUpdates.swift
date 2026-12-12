@@ -28,9 +28,13 @@ struct JobMeter: View {
                     Text((step > 0 ? "\(step)/4 " : "") + ProgressLabels.shared.title(stage: status.stage ?? "", state: status.state))
                 }
                 Spacer()
-                Text(status.state == "complete" ? "100%" : "\(percent)%").bold().monospacedDigit()
+                Text(status.state == "complete" ? "100%" : "\(percent)%").bold().monospacedDigit().foregroundStyle(rockyOrange)
             }
-            ProgressView(value: status.state == "complete" ? 1.0 : Double(percent) / 100)
+            GeometryReader { bounds in
+                let fraction = status.state == "complete" ? 1.0 : Double(percent) / 100
+                Deck(lit: true, radius: 6).frame(width: max(6, bounds.size.width * fraction))
+            }.frame(height: 9).background(Deck(radius: 6, inset: true))
+                .accessibilityLabel(tr("진행률", "Progress"))
             if status.state != "complete" && status.state != "queued" {
                 Text(eta < 0 ? tr("남은 시간 계산 중", "Estimating time") :
                         ProgressLabels.shared.eta(seconds: Int32(clamping: eta))).font(.caption).foregroundStyle(.secondary)
@@ -52,7 +56,53 @@ struct JobMeter: View {
 }
 
 @MainActor
+final class PushDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
+        Task { await JobAlerts.bind(token) }
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        JobAlerts.registeredSession = nil
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completion: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completion([.banner, .list, .sound])
+    }
+}
+
+@MainActor
 enum JobAlerts {
+    static var registeredSession: String?
+    static func registerIfAllowed() async {
+        guard Bundle.main.object(forInfoDictionaryKey: "RockyPushEnabled") as? Bool == true,
+              !Vault.read("token").isEmpty,
+              await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .authorized else { return }
+        UIApplication.shared.registerForRemoteNotifications()
+    }
+
+    static func bind(_ token: Data) async {
+        let session = Vault.read("token")
+        guard !session.isEmpty, let topic = Bundle.main.bundleIdentifier else { return }
+        struct Reply: Decodable { let enabled: Bool }
+        do {
+            let data = try await API(token: session).data("/me/push", "PUT", [
+                "token": token.map { String(format: "%02x", $0) }.joined(),
+                "topic": topic, "lang": tr("ko", "en")
+            ])
+            let reply = try JSONDecoder().decode(Reply.self, from: data)
+            if session == Vault.read("token") { registeredSession = reply.enabled ? session : nil }
+        } catch {
+            // A non-upgraded server can still use local notifications.
+        }
+    }
+
     static let identifier = "com.team3.rocky.checkscores"
 
     static func authorize() async {
@@ -60,6 +110,7 @@ enum JobAlerts {
         if await center.notificationSettings().authorizationStatus == .notDetermined {
             _ = try? await center.requestAuthorization(options: [.alert, .sound])
         }
+        await registerIfAllowed()
     }
 
     static func schedule() {
@@ -68,15 +119,24 @@ enum JobAlerts {
         try? BGTaskScheduler.shared.submit(request)
     }
 
-    static func announce(_ job: Pending, owner: Int) async {
+    @discardableResult
+    static func announce(_ job: Pending, owner: Int) async -> Bool {
+        let center = UNUserNotificationCenter.current()
+        guard await center.notificationSettings().authorizationStatus == .authorized else { return false }
+        if registeredSession == Vault.read("token") { return true }
+        let delivered = await center.deliveredNotifications()
+        if delivered.contains(where: { $0.request.content.userInfo["job_id"] as? String == job.id }) { return true }
         let key = "score-ready-\(owner)-\(job.id)"
-        guard !UserDefaults.standard.bool(forKey: key) else { return }
-        UserDefaults.standard.set(true, forKey: key)
+        guard !UserDefaults.standard.bool(forKey: key) else { return true }
         let content = UNMutableNotificationContent()
         content.title = tr("악보가 완성됐어요", "Your score is ready")
         content.body = job.title
         content.sound = .default
-        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: key, content: content, trigger: nil))
+        do {
+            try await center.add(UNNotificationRequest(identifier: key, content: content, trigger: nil))
+            UserDefaults.standard.set(true, forKey: key)
+            return true
+        } catch { return false }
     }
 
     // iOS chooses the refresh time. Never infer completion from a predicted ETA.

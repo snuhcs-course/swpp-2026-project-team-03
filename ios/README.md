@@ -77,7 +77,31 @@ xcrun simctl launch booted com.team3.rocky
 * Allow notifications when starting the first upload. A foreground banner or
   a local notification follows confirmed completion. Background App Refresh
   runs at iOS discretion and can be delayed or disabled. Reopen the app to
-  check pending jobs. This build does not use APNs or schedule guesses from ETA.
+  check pending jobs. Completion is never predicted from ETA.
+
+## Remote score alerts (optional)
+
+The default `xcodegen generate` build keeps Personal Team signing and local
+notifications. A local alert cannot wake a suspended app to check job status.
+To get a system alert from the server while the phone is locked:
+
+1. Register the app's exact bundle ID with Push Notifications on an Apple Developer
+   Program team. In `ios/`, run `xcodegen generate --spec project-push.yml`, select
+   that team and verify the signed aps-environment entitlement in Xcode.
+2. On the API server mount the team's APNs signing key outside the code directory.
+   Set `ROCKY_APNS_KEY_FILE` to its path, `ROCKY_APNS_KEY_ID`, `ROCKY_APNS_TEAM_ID`,
+   `ROCKY_APNS_TOPIC` (the bundle ID), and `ROCKY_APNS_ENV` (`sandbox` for development
+   or `production` for TestFlight/App Store). Use separate deployments for the two
+   environments. The ws2 template mounts secret rocky-apns-key at /run/rocky-apns
+   and reads these settings from rocky-apns-config. Install both together.
+   Never include a .p8 file in the app, Git, CI artifacts or chat.
+3. Deploy the updated API and dependencies. Without the key file setting the
+   endpoint reports disabled. Sign in, allow alerts on first upload, then start
+   a second job and lock the phone. Confirm one notification after completion
+   and check the saved score on return. Check Settings → Notifications → ROCKY
+   if permission was previously denied. Signing, live APNs and lock-screen
+   delivery require a real device test. CI uses a temporary EC key and mock HTTP.
+
 
 ## Verification
 

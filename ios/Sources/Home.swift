@@ -50,6 +50,7 @@ struct Home: View {
     @State private var preset = [String]()
     @State private var search = ""
     @State private var removing: Song?
+    @State private var sharing: Song?
     @State private var rename: Song?
     @State private var newTitle = ""
     @State private var offline = false
@@ -93,7 +94,8 @@ struct Home: View {
             NavigationStack {
                 List {
                     ForEach(transfers) { item in sendingRow(item) }
-                    ForEach(jobs) { progress($0) }
+                    ForEach(jobs) { progress($0).padding(.vertical, 8) }
+                        .listRowBackground(Deck().padding(.vertical, 4)).listRowSeparator(.hidden)
                     ForEach(works.filter { finished.contains($0.job_id ?? "") }, id: \.work_id) { song in
                         NavigationLink { ScoreView(song: song, owner: user.id) } label: { SongLabel(song: song) }
                     }
@@ -103,6 +105,7 @@ struct Home: View {
                         ContentUnavailableView(tr("진행 중인 곡이 없어요", "No jobs in progress"), systemImage: "waveform")
                     }
                 }
+                .rockyBackdrop()
                 .navigationTitle(tr("진행 상태", "Progress"))
             }.tag(1).tabItem { Label(tr("진행 상태", "Progress"), systemImage: "waveform") }.badge(jobs.count + transfers.count)
             NavigationStack {
@@ -142,13 +145,14 @@ struct Home: View {
             await purgeExpiredScores(in: folder)
             await refresh()
         }
+        .task(id: s.english) { await JobAlerts.registerIfAllowed() }
         .onChange(of: jobs.map(\.id)) { _, _ in
             if !jobs.isEmpty { JobAlerts.schedule() }
             UserDefaults.standard.set(try? JSONEncoder().encode(jobs), forKey: jobKey)
         }
         .onChange(of: phase) { _, newPhase in
             if newPhase == .background && !jobs.isEmpty { JobAlerts.schedule() }
-            if newPhase == .active { Task { await purgeExpiredScores(in: folder); await refresh() } }
+            if newPhase == .active { Task { await JobAlerts.registerIfAllowed(); await purgeExpiredScores(in: folder); await refresh() } }
         }
         .task(id: jobs.map(\.id)) {
             while !jobs.isEmpty && !Task.isCancelled {
@@ -163,8 +167,8 @@ struct Home: View {
                             await refresh()
                             if !Task.isCancelled, works.contains(where: { $0.job_id == job.id }) {
                                 finished.insert(job.id)
-                                if phase == .active { ready = job }
-                                else { await JobAlerts.announce(job, owner: user.id) }
+                                let notified = await JobAlerts.announce(job, owner: user.id)
+                                if !notified && phase == .active { ready = job }
                                 forget(job)
                             }
                         } else if state.state == "cancelled" { forget(job) }
@@ -269,30 +273,42 @@ struct Home: View {
         }.buttonStyle(.borderless)
     }
 
+    @ViewBuilder private func actions(_ song: Song) -> some View {
+        Button(role: .destructive) { removing = song } label: { Label(tr("삭제", "Delete"), systemImage: "trash") }
+        Button { sharing = song } label: { Label(tr("공유", "Share"), systemImage: "person.3") }
+            .disabled(song.personal == true).tint(rockyOrange)
+        Button { rename = song; newTitle = song.title } label: { Label(tr("이름 변경", "Rename"), systemImage: "pencil") }
+            .tint(.gray)
+    }
+
     var library: some View {
         List {
             if offline { Text(tr("저장된 악보를 표시 중입니다", "Showing saved scores")) }
             Section(tr("내 악보", "My scores")) {
                 ForEach(works.filter { search.isEmpty || $0.title.localizedCaseInsensitiveContains(search) }, id: \.work_id) { song in
-                    NavigationLink { ScoreView(song: song, owner: user.id) } label: { SongLabel(song: song) }
-                        .swipeActions {
-                            Button(tr("삭제", "Delete"), role: .destructive) { removing = song }
-                            Button(tr("이름 변경", "Rename")) { rename = song; newTitle = song.title }
-                        }
-                        .contextMenu {
-                            if song.personal != true {
-                                ForEach(bands, id: \.band.id) { item in
-                                    Button(tr("공유", "Share") + " · " + item.band.name) {
-                                        s.perform {
-                                            _ = try await s.api.data("/bands/\(item.band.id)/scores", "POST", song.shareBody)
-                                            await refresh()
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                    HStack {
+                        NavigationLink { ScoreView(song: song, owner: user.id) } label: { SongLabel(song: song) }
+                        Menu { actions(song) } label: {
+                            Image(systemName: "ellipsis").frame(width: 40, height: 44)
+                        }.buttonStyle(.borderless).accessibilityLabel(tr("더보기", "More"))
+                    }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) { actions(song) }
+                    .listRowBackground(Deck().padding(.vertical, 5)).listRowSeparator(.hidden)
                 }
             }
+        }
+        .rockyBackdrop()
+        .confirmationDialog(bands.isEmpty ? tr("참여 중인 밴드가 없어요", "Join a band first") : tr("밴드에 공유", "Share with band"),
+                            isPresented: presented($sharing), titleVisibility: .visible, presenting: sharing) { song in
+            ForEach(bands, id: \.band.id) { item in
+                Button(item.band.name) {
+                    s.perform {
+                        _ = try await s.api.data("/bands/\(item.band.id)/scores", "POST", song.shareBody)
+                        await refresh()
+                    }
+                }
+            }
+            Button(tr("취소", "Cancel"), role: .cancel) {}
         }
         .overlay {
             if works.isEmpty && !offline {
@@ -369,7 +385,8 @@ struct CreateScore: View {
     @EnvironmentObject var s: Session
     @Binding var preset: [String]
     @State private var parts = [String]()
-    @State private var personal: Bool
+    @State private var choosingAudio = false
+    let personal: Bool
     let created: (Transfer) -> Void
     @State private var picker = false
     @State private var title = ""
@@ -378,43 +395,68 @@ struct CreateScore: View {
 
     init(preset: Binding<[String]>, personal: Bool, created: @escaping (Transfer) -> Void) {
         self._preset = preset
-        self._personal = State(initialValue: personal)
+        self.personal = personal
         self.created = created
     }
 
     var body: some View {
-        Form {
-            Section {
-                Text(tr("어떤 곡이든,\n우리 밴드 악보로.", "Any song,\narranged for your band.")).font(.title.bold())
-                Picker("", selection: $personal) {
-                    Text(tr("밴드 합주", "Band")).tag(false)
-                    Text(tr("개인 연습", "Practice")).tag(true)
-                }.pickerStyle(.segmented)
-                Button { picker = true } label: {
-                    Label(audio == nil ? tr("음원 선택", "Choose audio") : filename, systemImage: "waveform")
-                }
-                Text("MP3 · WAV · FLAC · OGG   /   > 30s   /   ≤ 200 MB").font(.caption).foregroundStyle(.secondary)
-                TextField(tr("악보 제목", "Title"), text: $title)
-                    .onChange(of: title) { _, value in
-                        if value.count > 60 { title = String(value.prefix(60)) }
+        VStack {
+            if choosingAudio {
+                Form {
+                    Section {
+                        Text(tr("곡을 골라주세요", "Choose a song")).font(.title.bold())
+                        Text(parts.map(partName).joined(separator: " · ")).foregroundStyle(.secondary)
+                        Button { picker = true } label: {
+                            Label(audio == nil ? tr("음원 선택", "Choose audio") : filename, systemImage: "waveform")
+                                .frame(maxWidth: .infinity, minHeight: 110)
+                                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(rockyOrange, style: StrokeStyle(dash: [5])))
+                        }
+                        Text("MP3 · WAV · FLAC · OGG   /   > 30s   /   ≤ 200 MB").font(.caption).foregroundStyle(.secondary)
+                        TextField(tr("악보 제목", "Title"), text: $title)
+                            .onChange(of: title) { _, value in title = String(value.prefix(60)) }
+                        Text(tr("밴드 악기가 없는 곡은 정확도가 낮을 수 있어요.", "Songs without band instruments may give poor results.")).font(.footnote)
                     }
+                }.rockyBackdrop()
+                Button(tr("악보 만들기", "Create score")) { upload() }
+                    .buttonStyle(ActionKey()).padding(.horizontal)
+                    .disabled(audio == nil || parts.isEmpty || title.trimmingCharacters(in: .whitespaces).isEmpty)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        if personal { PracticeGrid(parts: $parts) }
+                        else {
+                            Text(tr("우리 밴드에 어떤 악기가 있나요?", "What instruments are in your band?")).font(.title2.bold())
+                            BandStage(parts: $parts)
+                        }
+                        if let note = Demo.shared.guitarNote(guitars: Int32(parts.filter { $0.hasPrefix("guitar") }.count)) {
+                            Text(note).font(.footnote).padding(12)
+                                .background(rockyOrange.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
+                        }
+                    }.padding(20)
+                }
+                Button(parts.isEmpty ? tr("악기를 골라 주세요", "Pick an instrument") : tr("다음", "Next")) { choosingAudio = true }
+                    .buttonStyle(ActionKey()).disabled(parts.isEmpty).padding(.horizontal)
             }
-            Section(tr("악기 선택", "Choose instruments")) {
-                if personal { PartsPicker(parts: $parts, solo: true) }
-                else { BandStage(parts: $parts).listRowInsets(EdgeInsets(top: 12, leading: 10, bottom: 12, trailing: 10)) }
-                if let note = Demo.shared.guitarNote(guitars: Int32(parts.filter { $0.hasPrefix("guitar") }.count)) {
-                    Text(note).font(.footnote).foregroundStyle(.secondary)
+        }
+        .padding(.bottom, 12).rockyBackdrop()
+        .navigationTitle(choosingAudio ? tr("2 / 2단계", "Step 2 of 2") : tr("1 / 2단계", "Step 1 of 2"))
+        .navigationBarTitleDisplayMode(.inline).navigationBarBackButtonHidden(choosingAudio)
+        .toolbar {
+            if choosingAudio {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { choosingAudio = false } label: { Label(tr("뒤로", "Back"), systemImage: "chevron.left") }
                 }
             }
-            Button(tr("악보 만들기", "Create score")) { upload() }
-                .disabled(audio == nil || parts.isEmpty || title.trimmingCharacters(in: .whitespaces).isEmpty)
         }
-        .navigationTitle(personal ? tr("개인 연습용", "Solo practice") : tr("밴드 합주용", "Band rehearsal"))
         .onDisappear {
             if let audio { try? FileManager.default.removeItem(at: audio) }
             audio = nil
         }
-        .onChange(of: personal) { _, solo in if solo { parts = [] } }
+        .onAppear {
+            if personal && parts.isEmpty, let first = instruments.first(where: { s.user?.instruments.contains($0) == true }) {
+                parts = [first == "guitar2" ? "guitar" : first]
+            }
+        }
         .onChange(of: preset, initial: true) { _, next in
             if !next.isEmpty { parts = next; preset = [] }
         }
