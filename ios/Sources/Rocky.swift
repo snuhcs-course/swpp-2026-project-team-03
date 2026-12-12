@@ -97,6 +97,7 @@ final class Session: ObservableObject {
 
 @main
 struct RockyApp: App {
+    @UIApplicationDelegateAdaptor(PushDelegate.self) private var pushDelegate
     @StateObject private var session = Session()
     var body: some Scene {
         WindowGroup {
@@ -133,27 +134,26 @@ struct PartsPicker: View {
     @AppStorage("english") private var english = false
     @Binding var parts: [String]
     var choices = instruments
-    var solo = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        ForEach(choices, id: \.self) { part in
-            Button {
-                if parts.contains(part) {
-                    parts.removeAll { $0 == part || (part == "guitar" && $0 == "guitar2") }
-                } else {
-                    if solo { parts = [] }
-                    if part == "guitar2" && !parts.contains("guitar") { parts.append("guitar") }
-                    parts.append(part)
-                }
-                parts = choices.filter(parts.contains)
-            } label: {
-                HStack {
-                    Text(partName(part)).id(english).foregroundStyle(.primary)
-                    Spacer()
-                    Image(systemName: parts.contains(part) ? "checkmark.circle.fill" : "circle")
-                }
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: typeSize.isAccessibilitySize ? 2 : 5)) {
+            ForEach(choices, id: \.self) { part in
+                let selected = parts.contains(part)
+                Button {
+                    if selected { parts.removeAll { $0 == part } }
+                    else { parts = choices.filter { parts.contains($0) || $0 == part } }
+                } label: {
+                    VStack(spacing: 8) {
+                        InstrumentMark(part: part)
+                        Text(partName(part)).id(english).font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.67)
+                    }.frame(maxWidth: .infinity, minHeight: 76)
+                        .foregroundStyle(selected ? Color.black : .primary)
+                        .background(Deck(lit: selected, radius: 14))
+                }.buttonStyle(KeyPress()).accessibilityAddTraits(selected ? .isSelected : [])
             }
-        }
+        }.padding(.vertical, 6).listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 8, leading: 2, bottom: 8, trailing: 2))
     }
 }
 
@@ -223,10 +223,11 @@ struct Login: View {
                         PartsPicker(parts: $parts, choices: ["piano", "drums", "bass", "guitar", "vocal"])
                     }
                 }
-                Button(tr("계속", "Continue")) { submit() }
+                Button(tr("계속", "Continue")) { submit() }.buttonStyle(ActionKey()).listRowBackground(Color.clear)
                     .disabled(email.isEmpty || password.isEmpty)
                 Toggle("English", isOn: $s.english)
             }
+            .rockyBackdrop()
             .task {
                 struct Options: Decodable { let email_verification, password_reset: Bool }
                 if let config: Options = try? await API(token: "").get("/auth/options") {

@@ -211,7 +211,10 @@ struct ScoreView: View {
     @AppStorage("english") private var english = false
     @State private var part = "band"
     @State private var shift = 0
-    @State private var stars = 5
+    @State private var stars = 0
+    @State private var submitted = false
+    private var ratingKey: String { "rated-\(owner)-\(song.job_id ?? "")" }
+    private var canRate: Bool { song.job_id != nil && !submitted && !UserDefaults.standard.bool(forKey: ratingKey) }
     @State private var comment = ""
     @State private var rating = false
     @State private var failure: String?
@@ -232,22 +235,47 @@ struct ScoreView: View {
         return name + (generated ? " ✨" : "") + (faint ? " ⚠️" : "")
     }
 
-    var body: some View {
-        VStack(spacing: 10) {
-            if !full { HStack {
-                Picker(tr("파트", "Part"), selection: $part) {
-                    ForEach(choices, id: \.self) { Text(label($0)).tag($0) }
+    private func partKey(_ key: String) -> some View {
+        let on = part == key
+        return Button { part = key } label: {
+            HStack(spacing: 4) {
+                if key != "band" {
+                    InstrumentMark(part: key.hasPrefix("guitar") ? "guitar" : key, size: 16)
                 }
+                Text(label(key)).font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.7)
+            }.foregroundStyle(on ? Color.black : .primary)
+                .frame(maxWidth: .infinity, minHeight: 34)
+                .background(Deck(lit: on, radius: 9, inset: !on))
+        }.buttonStyle(KeyPress()).accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private var partGrid: some View {
+        let keys = choices.filter { $0 != "band" }
+        return VStack(spacing: 5) {
+            if song.personal != true || part == "band" { partKey("band") }
+            ForEach(Array(stride(from: 0, to: keys.count, by: 3)), id: \.self) { start in
+                HStack(spacing: 5) {
+                    ForEach(keys.dropFirst(start).prefix(3), id: \.self) { partKey($0) }
+                }
+            }
+        }.padding(.horizontal)
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            if !full { HStack {
                 Spacer()
                 Picker(tr("키", "Key"), selection: $shift) {
                     ForEach(-12...12, id: \.self) { Text($0 == 0 ? tr("원키", "Original") : String(format: "%+d", $0)).tag($0) }
                 }
                 Menu {
                     Button(tr("사용법 보기", "How to use")) { guide = true }
-                    Button(tr("평가하기", "Rate")) { rating = true }
+                    if canRate { Button(tr("평가하기", "Rate")) { rating = true } }
                     Toggle(tr("악보 따라가기", "Follow score"), isOn: $follow)
                 } label: { Image(systemName: "ellipsis.circle").font(.title2) }
-            }.padding(.horizontal) }
+            }.padding(.horizontal)
+                partGrid
+            }
             if let document {
                 pages(document)
             } else if let failure {
@@ -261,11 +289,13 @@ struct ScoreView: View {
                 HStack {
                     Button {
                         do { try playback.toggle() } catch { s.handle(error) }
-                    } label: { Image(systemName: playback.playing ? "pause.fill" : "play.fill") }
+                    } label: { Image(systemName: playback.playing ? "pause.fill" : "play.fill")
+                        .foregroundStyle(.black).frame(width: 44, height: 44).background(Deck(lit: true, radius: 24))
+                    }.buttonStyle(KeyPress())
                     Slider(value: Binding(get: { playback.time }, set: playback.seek), in: 0...playback.duration)
                     Text(String(format: "%d:%02d", Int(playback.time) / 60, Int(playback.time) % 60))
                         .monospacedDigit()
-                }.padding()
+                }.padding(10).background(Deck()).padding(.horizontal)
             } else if document != nil && expires <= Date() {
                 Text(tr("음원 재생 기간이 끝났어요", "Audio has expired")).font(.footnote)
             }
@@ -301,24 +331,43 @@ struct ScoreView: View {
             }
         }
         .onDisappear { playback.reset() }
-        .sheet(isPresented: $rating) {
-            Form {
-                Stepper("★ \(stars) / 5", value: $stars, in: 1...5)
-                TextField(tr("한 줄 의견", "Feedback"), text: $comment)
-                Button(tr("보내기", "Submit")) {
+        .sheet(isPresented: $rating) { ratingCard.presentationDetents([.medium, .large]) }
+    }
+
+    private var ratingCard: some View {
+        ScrollView {
+            VStack(spacing: 20) {
+                Text(tr("이 악보는 어땠나요?", "How was this score?")).font(.title3.bold())
+                Text(tr("별점은 더 좋은 악보를 만드는 데 도움이 돼요.", "Your rating helps improve future scores."))
+                    .font(.footnote).foregroundStyle(.secondary)
+                HStack(spacing: 0) {
+                    ForEach(1...5, id: \.self) { n in
+                        Button { stars = n } label: {
+                            Image(systemName: "star.fill").font(.title)
+                                .foregroundStyle(n <= stars ? rockyOrange : Color.gray.opacity(0.4))
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }.accessibilityLabel(tr("\(n)점", "\(n) out of 5"))
+                            .accessibilityAddTraits(stars == n ? .isSelected : [])
+                    }
+                }
+                TextField(tr("한 줄 의견 (선택)", "Feedback (optional)"), text: $comment).textFieldStyle(.roundedBorder)
+                Button(tr("제출", "Submit")) {
                     guard let id = song.job_id else { return }
-                    rating = false
                     s.perform {
                         _ = try await s.api.data("/jobs/\(id)/rating", "PUT",
                             ["stars": stars, "comment": comment, "title": song.title, "instruments": song.instruments])
+                        page = min(page, max(0, (document?.pageCount ?? 1) - 1))
+                        UserDefaults.standard.set(true, forKey: ratingKey)
+                        submitted = true
+                        rating = false
                     }
-                }
-            }.presentationDetents([.medium])
+                }.buttonStyle(ActionKey()).disabled(stars == 0 || s.busy)
+            }.multilineTextAlignment(.center).padding(20).background(Deck()).padding()
         }
     }
 
     private func followMeasure() {
-        guard follow, let document, let (target, _) = positions?.box(playback.index, in: document) else { return }
+        guard follow, let document, page < document.pageCount, let (target, _) = positions?.box(playback.index, in: document) else { return }
         let next = document.index(for: target)
         if next != page && next < document.pageCount { page = next }
     }
@@ -333,13 +382,14 @@ struct ScoreView: View {
                         }
                     }.tag(i)
                 }
+                if canRate { ratingCard.tag(score.pageCount) }
             }.tabViewStyle(.page(indexDisplayMode: .never))
             HStack {
                 Button { guide = true } label: { Image(systemName: "questionmark.circle").frame(width: 44, height: 44) }
                     .accessibilityLabel(tr("사용법 보기", "How to use"))
                 Spacer()
-                Text("\(page + 1) / \(score.pageCount)").monospacedDigit().font(.headline)
-                    .frame(minWidth: 100, minHeight: 44).contentShape(Rectangle())
+                Text(page == score.pageCount ? tr("★ 별점", "★ Rate") : "\(page + 1) / \(score.pageCount)").monospacedDigit().font(.headline)
+                    .frame(minWidth: 92, minHeight: 36).background(Deck(radius: 22)).contentShape(Rectangle())
                     .onTapGesture { pageEntry = ""; picking = true }
                     .gesture(DragGesture(minimumDistance: 8).onChanged { value in
                         if dragStart == nil { dragStart = page }

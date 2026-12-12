@@ -75,6 +75,7 @@ from .jobs import JobStore, RetryRefused, Worker, audio_expired, audio_expires_a
 from .mailer import MailError, Mailer, code_mail, email_verification_from_env, mailer_from_env
 from .lineup import APP_PARTS, LineupError, pipeline_args
 from .progress import allowed_paths, result_files, run_progress
+from .push import ApplePush
 from .rating_model import model_assignment, rating_model
 from .runners import guitar_count_option, make_runner
 from .telemetry import MAX_EVENTS, RequestLog, clean_event, route_of, text
@@ -148,13 +149,21 @@ def create_app(store: JobStore | None = None, runner=None, start_worker: bool = 
     accounts = accounts or Accounts(store.root / "rocky.db")
     if mailer is not None:  # passed in by app_from_env (SMTP settings) or a test
         accounts.email_verification = email_verification_from_env(mailer)
+    push = ApplePush(accounts)
+
     def saved(job) -> None:
         accounts.record_experiment_job(
             job, model_assignment(store.run_dir(job.id)), job_stage_times(job, store.run_dir(job.id)))
         if job.state == "complete" and job.user_id is not None and job.work_id is not None:
             accounts.auto_save_work(job.user_id, job.work_id, library_entry(job, store.run_dir(job.id)))
+            try:
+                push.queue(job)
+            except Exception:
+                logging.warning("Could not queue score notification")
     store.on_save = saved
     def purged(job_id: str) -> None:
+        if push.enabled:
+            accounts.db.execute("DELETE FROM apple_alerts WHERE job=?", (job_id,))
         accounts.delete_experiment_job(job_id)
         accounts.forget_job(job_id)  # no phone can open it any more
     store.on_purge = purged
@@ -178,6 +187,8 @@ def create_app(store: JobStore | None = None, runner=None, start_worker: bool = 
 
     @asynccontextmanager
     async def lifespan(_app):
+        if push.enabled:
+            threading.Thread(target=push.run, daemon=True, name="rocky-apns").start()
         if start_worker:
             worker.start()
         if request_log is not None:
@@ -185,6 +196,7 @@ def create_app(store: JobStore | None = None, runner=None, start_worker: bool = 
         try:
             yield
         finally:
+            push.stop.set()
             if request_log is not None:
                 request_log.stop()  # write what is still waiting
 
@@ -656,6 +668,22 @@ def create_app(store: JobStore | None = None, runner=None, start_worker: bool = 
         if accounts.photo_at(user_id) is None or not f.is_file():
             raise HTTPException(404, "no photo")
         return FileResponse(f, media_type="image/jpeg")
+
+    @app.put("/me/push", dependencies=keyed)
+    def register_push(body: dict = Body(...), authorization: str = Header(default=""),
+                      user: User = Depends(current_user)) -> dict:
+        if not push.enabled or body.get("topic") != push.topic:
+            return {"enabled": False}
+        token = body.get("token")
+        if (not isinstance(token, str) or not 32 <= len(token) <= 512 or len(token) % 2
+                or any(c not in "0123456789abcdef" for c in token)):
+            raise HTTPException(400, "invalid device token")
+        session = authorization.removeprefix("Bearer ").strip()
+        with accounts.lock:
+            if accounts.user_for_token(session) != user:
+                raise HTTPException(401, "login required")
+            push.register(session, token, "en" if body.get("lang") == "en" else "ko")
+        return {"enabled": True}
 
     @app.get("/me/works", dependencies=keyed)
     def my_works(user: User = Depends(current_user)) -> list:

@@ -1,9 +1,34 @@
 import XCTest
+import SwiftUI
 import PDFKit
 import AVFoundation
 @testable import ROCKY
 
 final class FlowTests: XCTestCase {
+    @MainActor
+    func testInstrumentSurfaces() throws {
+        for name in ["piano", "bass", "drums", "guitar", "vocal"] {
+            XCTAssertNotNil(UIImage(named: "stage-" + name))
+        }
+        let selections = Binding.constant(["guitar", "guitar2"])
+        for dark in [true, false] {
+            for width: CGFloat in [320, 390] {
+                let content = VStack(spacing: 24) {
+                    PracticeGrid(parts: selections)
+                    PartsPicker(parts: .constant(["piano", "bass"]), choices: ["piano", "drums", "bass", "guitar", "vocal"])
+                    BandStage(parts: .constant(["piano", "bass", "drums"]))
+                    Button("Next") {}.buttonStyle(ActionKey())
+                }.padding(16).frame(width: width).background(dark ? Color(white: 0.055) : Color(white: 0.95))
+                    .environment(\.colorScheme, dark ? .dark : .light)
+                let renderer = ImageRenderer(content: content)
+                let image = try XCTUnwrap(renderer.uiImage)
+                XCTAssertEqual(image.size.width, width)
+                let file = URL.temporaryDirectory.appendingPathComponent("rocky-preview-\(Int(width))-\(dark).png")
+                try XCTUnwrap(image.pngData()).write(to: file)
+            }
+        }
+    }
+
     @MainActor
     func testStageAndParts() {
         XCTAssertEqual(BandStage.toggle("guitar2", in: []), [])

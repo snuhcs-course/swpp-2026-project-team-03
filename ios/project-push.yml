@@ -1,0 +1,9 @@
+include: [project.yml]
+targets:
+  ROCKY:
+    info:
+      properties:
+        RockyPushEnabled: true
+    settings:
+      base:
+        CODE_SIGN_ENTITLEMENTS: ROCKY.entitlements

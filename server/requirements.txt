@@ -2,3 +2,5 @@ fastapi>=0.115
 uvicorn[standard]>=0.32
 python-multipart>=0.0.9
 kubernetes>=31
+httpx[http2]>=0.27
+PyJWT[crypto]>=2.8

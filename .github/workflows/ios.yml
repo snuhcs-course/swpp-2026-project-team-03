@@ -32,9 +32,20 @@ jobs:
         run: |
           brew install xcodegen
           cd ios
+          xcodegen generate --spec project-push.yml
+          grep -q 'ROCKY.entitlements' ROCKY.xcodeproj/project.pbxproj
+          test "$(plutil -extract RockyPushEnabled raw Generated/Info.plist)" = true
           xcodegen generate
+          ! grep -q 'ROCKY.entitlements' ROCKY.xcodeproj/project.pbxproj
           xcodebuild -project ROCKY.xcodeproj -scheme ROCKY -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/DerivedData" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO ROCKY_PUBLIC_BUILD=YES build
           test ! -s "$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphonesimulator/ROCKY.app/RockyAPIKey.txt"
+          python - "$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphonesimulator/ROCKY.app/Info.plist" <<'PY'
+          import plistlib, sys
+          with open(sys.argv[1], 'rb') as f:
+              info = plistlib.load(f)
+          assert not info.get("RockyPushEnabled")
+          assert len(set(info["UISupportedInterfaceOrientations~ipad"])) == 4
+          PY
           ditto -c -k --keepParent "$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphonesimulator/ROCKY.app" "$RUNNER_TEMP/ROCKY-simulator.zip"
       - uses: actions/upload-artifact@v4
         with:
@@ -62,3 +73,10 @@ jobs:
           cd ../ios
           device=$(xcrun simctl list devices available -j | python -c 'import json,sys; print(next(d["udid"] for r,ds in json.load(sys.stdin)["devices"].items() if "iOS-" in r for d in ds if d["name"].startswith("iPhone")))')
           xcodebuild -project ROCKY.xcodeproj -scheme ROCKY -configuration Debug -destination "id=$device" -derivedDataPath "$RUNNER_TEMP/DerivedData" -parallel-testing-enabled NO test
+          mkdir -p "$RUNNER_TEMP/rocky-previews"
+          find "$HOME/Library/Developer/CoreSimulator/Devices/$device/data/Containers/Data/Application" -name 'rocky-preview-*.png' -exec cp {} "$RUNNER_TEMP/rocky-previews/" \;
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rocky-instrument-previews
+          path: ${{ runner.temp }}/rocky-previews/
+          retention-days: 7

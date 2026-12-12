@@ -60,9 +60,9 @@ struct Bands: View {
                         parts = []
                         await refresh()
                     }
-                }.disabled(input.isEmpty || parts.isEmpty)
+                }.buttonStyle(ActionKey()).listRowBackground(Color.clear).disabled(input.isEmpty || parts.isEmpty)
             }
-        }.navigationTitle(tr("내 밴드", "My bands")).refreshable { await refresh() }
+        }.rockyBackdrop().navigationTitle(tr("내 밴드", "My bands")).refreshable { await refresh() }
     }
 }
 
@@ -116,7 +116,7 @@ struct BandPage: View {
                         var lineup = instruments.filter { all.contains($0) }
                         if all.filter({ $0 == "guitar" }).count > 1 { lineup.append("guitar2") }
                         create(lineup)
-                    }
+                    }.buttonStyle(ActionKey()).listRowBackground(Color.clear)
                 }
                 Section(tr("공유 악보", "Shared scores")) {
                     ForEach(d.scores) { song in
@@ -140,7 +140,7 @@ struct BandPage: View {
                 Button(tr("밴드 나가기", "Leave band"), role: .destructive) { leaving = true }
             } else { ProgressView() }
         }
-        .navigationTitle(detail?.band.name ?? "ROCKY")
+        .rockyBackdrop().navigationTitle(detail?.band.name ?? "ROCKY")
         .task { await load() }
         .refreshable { await load() }
         .alert(tr("제목 수정", "Rename score"), isPresented: presented($renamed), presenting: renamed) { song in
@@ -230,7 +230,7 @@ struct Profile: View {
                 s.perform { _ = try? await s.api.data("/auth/logout", "POST", [:]); s.clear() }
             }
             Button(tr("회원 탈퇴", "Delete account"), role: .destructive) { deleting = true }
-        }.navigationTitle(tr("내 정보", "Profile"))
+        }.rockyBackdrop().navigationTitle(tr("내 정보", "Profile"))
         .task {
             nickname = user.nickname
             parts = user.instruments
