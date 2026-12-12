@@ -53,7 +53,21 @@ extension FlowTests {
         window.overrideUserInterfaceStyle = .dark
         window.makeKeyAndVisible()
         defer { window.isHidden = true; previous?.makeKeyAndVisible() }
-        try await Task.sleep(for: .seconds(2))
+        // Mount the SwiftUI tree before waiting for Home.refresh to save the fixture.
+        window.layoutIfNeeded()
+        let file = libraryFolder(user.id).appendingPathComponent("library.json")
+        var count = 0
+        for _ in 0..<100 {
+            if let data = try? Data(contentsOf: file),
+               let scores = try? JSONDecoder().decode([Song].self, from: data) {
+                count = scores.count
+                if count == 4 { break }
+            }
+            try await Task.sleep(for: .milliseconds(100))
+            window.layoutIfNeeded()
+        }
+        XCTAssertEqual(count, 4)
+        try await Task.sleep(for: .milliseconds(750))
         window.layoutIfNeeded()
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)

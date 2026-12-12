@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import com.team3.rocky.LibraryFolders
 import com.team3.rocky.RockyTheme
 import com.team3.rocky.StorageTab
 import com.team3.rocky.tr
@@ -96,9 +97,14 @@ class LibrarySyncServerTest {
             put("folder_id", folder)
             put("work_ids", buildJsonArray { add(1); add(2) })
         })
-        runBlocking { LibrarySync.sync(ctx) }
+        // Verify the server read separately, then reopen Library from its account cache.
+        val initial = runBlocking {
+            LibrarySync.sync(ctx)
+            LibraryFolders(ctx, this).also { it.request() }
+        }
+        assertEquals(setOf(1L, 2L), initial.folders.single().ids)
         compose.setContent { RockyTheme(dark = true) { StorageTab(Modifier, {}, {}) } }
-        compose.waitUntil(30_000) { compose.onAllNodesWithTag("library_folders_1").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(30_000) { compose.onAllNodes(hasTestTag("library_new_folder") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("library_new_folder").assertIsDisplayed()
         compose.onNodeWithText("Orange Sky").assertExists()
         if (android.os.Build.VERSION.SDK_INT >= 29 &&
