@@ -6,7 +6,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from chord_symbols import estimate_chords
+from chord_symbols import estimate_chords, printed_symbol
 from publish_scores import gp5_score
 
 
@@ -35,7 +35,15 @@ def names(chords):
 def test_common_chords_are_named():
     midi = song([whole(48, 60, 64, 67), whole(45, 60, 64, 69), whole(43, 59, 62, 65, 67),
                  whole(40, 47, 52)])
-    assert names(estimate_chords(midi)) == {0: ["C"], 1: ["Am"], 2: ["G7"], 3: ["E5"]}
+    assert names(estimate_chords(midi)) == {0: ["C"], 1: ["Am"], 2: ["G7"], 3: ["E"]}
+
+
+@pytest.mark.parametrize("root,suffix,expected", [
+    ("F", "5", "F"), ("Gb", "5", "Gb"), ("Db", "5", "Db"), ("F#", "5", "F#"),
+    ("B", "m7b5", "Bm7b5"), ("F", "7", "F7"), ("Bb", "m7", "Bbm7"),
+])
+def test_only_bare_fifths_are_shortened(root, suffix, expected):
+    assert printed_symbol(root, suffix) == expected
 
 
 def test_two_chords_in_one_bar_are_placed_on_each_half():
