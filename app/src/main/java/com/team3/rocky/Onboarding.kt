@@ -96,63 +96,6 @@ object FirstRun {
     fun setGuideOff(ctx: Context) = prefs(ctx).edit().putBoolean(KEY_GUIDE_OFF, true).apply()
 }
 
-/** 약관 한 조항. */
-internal class TermsItem(val title: String, val body: String)
-
-/** ROCKY 이용 약관 (회원가입의 '(필수) 서비스 이용약관' 보기에서 쓴다). */
-internal fun termsItems() = listOf(
-    TermsItem(
-        tr("1. 개인 연습용으로만 써 주세요", "1. Personal practice only"),
-        tr(
-            "ROCKY로 만든 악보와 음원은 개인이나 동아리의 연습에만 쓸 수 있어요. 판매, 유료 배포, 광고, 공연·영상 수익 같은 상업적인 용도로는 쓸 수 없어요.",
-            "Scores and audio made with ROCKY are for personal or club practice only. Don't sell them, distribute them for money, or use them in ads or paid performances and videos.",
-        ),
-    ),
-    TermsItem(
-        tr("2. 올리는 곡과 결과물의 책임은 사용자에게 있어요", "2. You are responsible for what you upload and how you use it"),
-        tr(
-            "직접 가지고 있거나 쓸 권리가 있는 음원만 올려 주세요. 곡을 올리고 만든 악보를 쓰고 나누는 데서 생기는 저작권 등 모든 책임은 사용자에게 있어요.",
-            "Upload only audio you own or have the right to use. You are responsible for any copyright or other issues from uploading songs and using or sharing the scores.",
-        ),
-    ),
-    TermsItem(
-        tr("3. ROCKY는 채보를 돕는 도구예요", "3. ROCKY is a transcription aid"),
-        tr(
-            "악보는 올린 곡을 바탕으로 자동으로 옮겨 적은 것이고, 곡의 저작권은 원래 권리자에게 있어요. ROCKY는 새 작품을 창작하거나 곡에 대한 권리를 주장하지 않아요. 원곡에 없는 악기를 AI로 만든 파트(✨)도 원곡을 바탕으로 연습을 돕기 위한 것이에요.",
-            "Scores are automatic transcriptions of the song you upload, and the song's copyright stays with its owners. ROCKY doesn't create new works or claim any rights in the song. AI-made parts (✨) are also based on the song and only meant to help you practice.",
-        ),
-    ),
-    TermsItem(
-        tr("4. 악보가 정확하지 않을 수 있어요", "4. Scores may contain mistakes"),
-        tr(
-            "자동으로 만든 악보라 틀린 음이나 박자가 있을 수 있어요. 연습하기 전에 원곡과 함께 확인해 주세요.",
-            "Automatic scores can have wrong notes or rhythms. Please check them against the song.",
-        ),
-    ),
-    TermsItem(
-        tr("5. 파일은 이렇게 다뤄요", "5. How files are handled"),
-        tr(
-            "올린 곡 파일은 악보를 다 만들면 서버에서 지워요. 듣기용 음원(MP3)은 완성 후 24시간 동안만 두고 지워요. 만든 악보는 보관함과 밴드 공유를 위해 서버에 남고, 보관함에서 지우면 함께 지워져요 (밴드에 공유한 악보는 밴드에 남아요). 악보 파일은 휴대폰 밖으로 내보낼 수 없고 ROCKY 안에서만 볼 수 있어요.",
-            "Uploaded song files are deleted from the server once the scores are made. Listening audio (MP3) is kept for 24 hours after a song is made, then deleted. Scores stay on the server for your library and band sharing, and go when you delete them from the library (scores shared with a band stay with the band). Scores can't be exported; you view them only in ROCKY.",
-        ),
-    ),
-    TermsItem(
-        tr("6. 이런 정보를 이런 목적으로 써요", "6. What we collect and why"),
-        tr(
-            "계정 정보(이메일·닉네임·프로필 사진)는 로그인과 밴드 기능에, 올린 곡과 만든 악보는 악보 만들기·보관함·밴드 공유에 써요. " +
-                "서비스 품질 개선을 위해 곡마다 만든 시간·결과·실패 이유 같은 작업 기록, 별점·의견, 앱 사용 기록(어떤 화면과 기능을 언제 썼는지), " +
-                "기기 모델·OS 버전·앱 버전, 앱 오류(갑자기 꺼짐·응답 없음) 기록을 계정과 함께 모아 분석해요. " +
-                "앱 오류 기록과 기기 정보는 분석을 위해 Google(Firebase Crashlytics)로 보내져요. " +
-                "분석 결과를 밖에 알릴 때는 개인을 알아볼 수 없는 통계로만 알려요. 자세한 항목은 회원가입의 '개인정보 수집·이용'에 있어요.",
-            "Account details (email, nickname, profile photo) are used for sign-in and bands, and your uploads and scores for making scores, your library and band sharing. " +
-                "To improve the service we collect, linked to your account, each song's job record (processing time, result, failure reason), your ratings and comments, " +
-                "app usage records (which screens and features you used, and when), device model, OS version and app version, and app error reports (crashes and freezes). " +
-                "App error reports and device details are sent to Google (Firebase Crashlytics) for analysis. " +
-                "Anything reported outside ROCKY is only statistics that do not identify anyone. The full list is in 'Privacy policy' at sign-up.",
-        ),
-    ),
-)
-
 /** 안내 그림 칸 높이 (모든 장 같음). */
 private val GUIDE_ART = 190.dp
 

@@ -1,0 +1,101 @@
+CREATE TABLE bands (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT    NOT NULL,
+    invite_code TEXT    NOT NULL UNIQUE,
+    owner_id    INTEGER NOT NULL,
+    created_at  INTEGER NOT NULL
+);
+
+CREATE TABLE band_members (
+    band_id    INTEGER NOT NULL REFERENCES bands(id) ON DELETE CASCADE,
+    user_id    INTEGER NOT NULL,
+    nickname   TEXT    NOT NULL,
+    instrument TEXT    NOT NULL,
+    joined_at  INTEGER NOT NULL,
+    PRIMARY KEY (band_id, user_id)
+);
+
+CREATE TABLE shared_scores (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    band_id        INTEGER NOT NULL REFERENCES bands(id) ON DELETE CASCADE,
+    work_id        INTEGER NOT NULL,
+    title          TEXT    NOT NULL,
+    instruments    TEXT    NOT NULL,
+    work_date      TEXT    NOT NULL,
+    original       TEXT    NOT NULL DEFAULT '',
+    shared_by      INTEGER NOT NULL,
+    shared_by_name TEXT    NOT NULL,
+    shared_at      INTEGER NOT NULL,
+    UNIQUE (band_id, work_id)
+);
+CREATE INDEX idx_members_user ON band_members(user_id);
+
+cleanDemo:
+DELETE FROM bands WHERE invite_code = 'BAND33' AND owner_id = -1;
+
+addBand:
+INSERT INTO bands(name, invite_code, owner_id, created_at) VALUES (?, ?, ?, ?);
+
+lastId:
+SELECT last_insert_rowid();
+
+findBand:
+SELECT * FROM bands WHERE id = ?;
+
+byCode:
+SELECT * FROM bands WHERE invite_code = ?;
+
+removeBand:
+DELETE FROM bands WHERE id = ?;
+
+renameBand:
+UPDATE bands SET name = ? WHERE id = ?;
+
+transfer:
+UPDATE bands SET owner_id = ? WHERE id = ?;
+
+listBands:
+SELECT b.*, m.instrument AS my_instrument,
+       (SELECT COUNT(*) FROM band_members x WHERE x.band_id = b.id) AS member_count,
+       (SELECT COUNT(*) FROM shared_scores s WHERE s.band_id = b.id) AS score_count
+FROM bands b JOIN band_members m ON m.band_id = b.id
+WHERE m.user_id = ? ORDER BY m.joined_at DESC;
+
+joinBand:
+INSERT INTO band_members VALUES (?, ?, ?, ?, ?);
+
+membership:
+SELECT user_id FROM band_members WHERE band_id = ? AND user_id = ?;
+
+renameMember:
+UPDATE band_members SET nickname = ? WHERE user_id = ?;
+
+renameAuthor:
+UPDATE shared_scores SET shared_by_name = ? WHERE shared_by = ?;
+
+leaveBand:
+DELETE FROM band_members WHERE band_id = ? AND user_id = ?;
+
+members:
+SELECT user_id, nickname, instrument FROM band_members WHERE band_id = ? ORDER BY joined_at, user_id;
+
+share:
+INSERT OR IGNORE INTO shared_scores
+(band_id, work_id, title, instruments, work_date, original, shared_by, shared_by_name, shared_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+changedRows:
+SELECT changes();
+
+renameScore:
+UPDATE shared_scores SET title = ? WHERE id = ?;
+
+shared:
+SELECT work_id FROM shared_scores WHERE work_id = ? LIMIT 1;
+
+renameWork:
+UPDATE shared_scores SET title = ? WHERE shared_by = ? AND work_id = ?;
+
+scores:
+SELECT id, work_id, title, instruments, work_date, original, shared_by, shared_by_name, shared_at
+FROM shared_scores WHERE band_id = ? ORDER BY shared_at DESC, id DESC;

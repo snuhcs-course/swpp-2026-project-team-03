@@ -1,7 +1,7 @@
 package com.team3.rocky.telemetry
 
-import org.json.JSONArray
-import org.json.JSONObject
+import com.team3.rocky.server.*
+import kotlinx.serialization.json.*
 import java.io.File
 
 /**
@@ -38,27 +38,23 @@ object EventNames {
     fun jobId(id: String?): String? = id?.takeIf { JOB_ID.matches(it) }
 
     /** Properties as they may be sent: allowed names, scalar values or short lists, nothing personal. */
-    fun props(raw: Map<String, Any?>): JSONObject {
-        val out = JSONObject()
+    fun props(raw: Map<String, Any?>): JsonObject {
+        val out = mutableMapOf<String, JsonElement>()
         for ((key, value) in raw) {
-            if (out.length() >= MAX_PROPS) break
+            if (out.size >= MAX_PROPS) break
             if (!PROP_NAME.matches(key) || key in PERSONAL) continue
-            val clean = value(value) ?: continue
-            out.put(key, clean)
+            out[key] = clean(value) ?: continue
         }
-        return out
+        return JsonObject(out)
     }
 
-    private fun value(v: Any?): Any? = when (v) {
-        null -> null
-        is Boolean -> v
-        is Int, is Long -> v
-        is Float -> v.toDouble().takeIf { it.isFinite() }
-        is Double -> v.takeIf { it.isFinite() }
-        is Number -> v.toLong()
-        is String -> v.take(MAX_TEXT)
-        is Collection<*> -> JSONArray(v.take(MAX_LIST).mapNotNull { if (it is Collection<*>) null else value(it) })
-        is Enum<*> -> v.name.lowercase()
+    private fun clean(v: Any?): JsonElement? = when (v) {
+        is Boolean -> JsonPrimitive(v)
+        is Float, is Double -> (v as Number).toDouble().takeIf { it.isFinite() }?.let(::JsonPrimitive)
+        is Number -> JsonPrimitive(v.toLong())
+        is String -> JsonPrimitive(v.take(MAX_TEXT))
+        is Collection<*> -> JsonArray(v.take(MAX_LIST).mapNotNull { if (it is Collection<*>) null else clean(it) })
+        is Enum<*> -> JsonPrimitive(v.name.lowercase())
         else -> null
     }
 }
@@ -71,21 +67,29 @@ data class QueuedEvent(
     val props: String,
     val token: String?,
 ) {
-    fun toJson(): JSONObject = JSONObject().put("name", name).put("at", at)
-        .apply { if (jobId != null) put("job_id", jobId) }
-        .put("props", JSONObject(props))
+    fun toJson() = buildJsonObject {
+        put("name", name)
+        put("at", at)
+        jobId?.let { put("job_id", it) }
+        put("props", parseObject(props))
+    }
 
-    fun toLine(): String = JSONObject().put("n", name).put("a", at).put("j", jobId ?: JSONObject.NULL)
-        .put("p", props).put("t", token ?: JSONObject.NULL).toString()
+    fun toLine() = buildJsonObject {
+        put("n", name)
+        put("a", at)
+        put("j", jobId)
+        put("p", props)
+        put("t", token)
+    }.toString()
 
     companion object {
         fun fromLine(line: String): QueuedEvent? = runCatching {
-            val o = JSONObject(line)
+            val o = parseObject(line)
             QueuedEvent(
-                name = o.getString("n"), at = o.getLong("a"),
-                jobId = o.optString("j").takeIf { !o.isNull("j") && it.isNotEmpty() },
-                props = o.optString("p", "{}"),
-                token = o.optString("t").takeIf { !o.isNull("t") && it.isNotEmpty() },
+                name = o.text("n"), at = o.number("a"),
+                jobId = o.optional("j")?.takeIf(String::isNotEmpty),
+                props = o.optional("p") ?: "{}",
+                token = o.optional("t")?.takeIf(String::isNotEmpty),
             )
         }.getOrNull()
     }
@@ -162,9 +166,12 @@ class EventFile(private val file: File) {
 }
 
 /** The body of POST /events (see app.py): events plus the app version, device model and OS. */
-fun eventsBody(batch: EventBatch, appVersion: String, device: String, os: String): JSONObject =
-    JSONObject().put("events", JSONArray(batch.events.map { it.toJson() }))
-        .put("app_version", appVersion).put("device", device).put("os", os)
+fun eventsBody(batch: EventBatch, appVersion: String, device: String, os: String) = buildJsonObject {
+    put("events", JsonArray(batch.events.map { it.toJson() }))
+    put("app_version", appVersion)
+    put("device", device)
+    put("os", os)
+}
 
 /** What to do with a batch after the server answered with [code] (null: no answer, e.g. offline). */
 enum class SendOutcome { SENT, DROP, KEEP }

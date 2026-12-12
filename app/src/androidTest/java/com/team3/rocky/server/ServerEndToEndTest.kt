@@ -18,6 +18,12 @@ import com.team3.rocky.renderScorePages
 import com.team3.rocky.progress.AudioFile
 import com.team3.rocky.progress.ScoreJob
 import com.team3.rocky.progress.ScoreJobs
+import com.team3.rocky.telemetry.EventBatch
+import com.team3.rocky.telemetry.QueuedEvent
+import com.team3.rocky.telemetry.eventsBody
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -80,6 +86,9 @@ class ServerEndToEndTest {
         assertEquals(local.pdf("guitar"), local.pdf("guitar2"))  // 원곡 기타 2대 → 기타 악보 하나
         assertTrue(kotlinx.coroutines.runBlocking { renderScorePages(local.pdf(null)!!, 600) {} }.images.isNotEmpty())
 
+        // Never submit synthetic feedback to a configured deployment.
+        if (url == "http://10.0.2.2:8000") verifyFeedback(local.result.id)
+
         // 결과 화면: 서버 PDF가 그림으로 보인다
         val work = job.toWork()
         compose.setContent { RockyTheme { ResultScreen(work, onBack = {}, onSaved = {}, onShareToBand = {}) } }
@@ -93,6 +102,24 @@ class ServerEndToEndTest {
         }
         // 칩은 옆으로 넘겨 보는 줄이라 화면 밖에 있을 수 있어서 있는지만 본다.
         compose.onNodeWithText("✨ 피아노").assertExists()
+    }
+
+    private fun verifyFeedback(id: String) {
+        val api = RockyApi(url, "")
+        val reader = MemberApi(url, "", null)
+        api.rate(id, 4, "E2E 곡", listOf("piano"))
+        val ratings = parseObject(reader.get("/ratings")).getValue("ratings").jsonArray
+        assertTrue(ratings.any { it.jsonObject.text("job_id") == id && it.jsonObject.number("stars") == 4L })
+
+        api.reportBug(BugReport(what = "테스트 신고", jobId = id, screen = "result"))
+        val reports = parseObject(reader.get("/bug-reports")).getValue("items").jsonArray
+        assertTrue(reports.any { it.jsonObject.optional("job_id") == id && it.jsonObject.text("what") == "테스트 신고" })
+
+        val event = QueuedEvent("rating_sent", System.currentTimeMillis(), id, """{"stars":4}""", null)
+        val body = eventsBody(EventBatch(null, listOf(event)), "test", "emulator", "Android")
+        val response = runBlocking { RockyClient(url, "", null).json("POST", "/events", body.toString()) }
+        assertEquals(200, response.code)
+        assertEquals(1L, parseObject(response.text).number("saved"))
     }
 
     @Test fun unreachableServerFailsWithMessage() {

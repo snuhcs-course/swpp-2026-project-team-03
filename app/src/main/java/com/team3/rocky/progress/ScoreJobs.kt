@@ -4,7 +4,7 @@ import com.team3.rocky.UploadHistory
 import com.team3.rocky.WorkStore
 import android.content.Context
 import android.net.Uri
-import android.widget.Toast
+import com.team3.rocky.showMessage
 import android.net.ConnectivityManager
 import android.net.Network
 import androidx.compose.runtime.getValue
@@ -217,9 +217,8 @@ object ScoreJobs {
                 if (job in jobs) {
                     // 완성되면 바로 보관함에 저장한다 (팀 결정: 따로 '저장'을 누르지 않아도 남게).
                     if (!job.saved) { WorkStore.add(app, job.toWork()); job.saved = true }
-                    if (appVisible) Toast.makeText(
-                        app, tr("'${job.title}' 악보가 완성돼서 보관함에 저장했어요", "'${job.title}' is ready and saved to your library"), Toast.LENGTH_LONG,
-                    ).show() else JobNotifier.ready(app, job)
+                    if (appVisible) showMessage(
+                        app, tr("'${job.title}' 악보가 완성돼서 보관함에 저장했어요", "'${job.title}' is ready and saved to your library"), long = true) else JobNotifier.ready(app, job)
                 }
             } catch (e: CancellationException) {
                 throw e

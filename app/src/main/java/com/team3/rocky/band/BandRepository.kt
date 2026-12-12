@@ -58,7 +58,7 @@ class LocalBandRepository(
         val code = generateSequence { BandRules.newCode() }.take(20).firstOrNull { !db.codeExists(it) }
             ?: return@io BandResult.Failure(tr("초대 코드를 만들지 못했어요. 다시 시도해 주세요", "Couldn't make an invite code. Please try again"))
         val now = clock()
-        val id = db.writableDatabase.inTransaction {
+        val id = db.inTransaction {
             val id = db.insertBand(name.trim(), code, user.id, now)
             db.insertMember(id, user.id, user.nickname, instrument, now)
             id
@@ -78,7 +78,7 @@ class LocalBandRepository(
 
     override suspend fun leave(user: User, bandId: Long): Unit = io {
         val band = db.findBand(bandId) ?: return@io
-        db.writableDatabase.inTransaction {
+        db.inTransaction {
             db.deleteMember(bandId, user.id)
             val rest = db.members(bandId, band.ownerId)
             when {
@@ -118,15 +118,4 @@ class LocalBandRepository(
     override suspend fun isShared(userId: Long, workId: Long): Boolean = io { db.isWorkShared(workId) }
 
     private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
-
-    private inline fun <T> android.database.sqlite.SQLiteDatabase.inTransaction(block: () -> T): T {
-        beginTransaction()
-        try {
-            val r = block()
-            setTransactionSuccessful()
-            return r
-        } finally {
-            endTransaction()
-        }
-    }
 }

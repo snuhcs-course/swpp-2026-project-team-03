@@ -17,9 +17,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
+import com.team3.rocky.server.RockyClient
 
 /**
  * App events for the beta week (Beta Testing Plan 3.2, I5): funnel steps, feature use, progress the
@@ -191,56 +189,13 @@ object AppEvents {
      * requests (server/FrontGate.kt), a bounce from the old http entrance is passed and the request
      * sent again: GET /health through the redirect, then the same POST.
      */
-    private fun post(base: String, key: String, batch: EventBatch): Int? {
+    private suspend fun post(base: String, key: String, batch: EventBatch): Int? {
         val body = eventsBody(batch, BuildConfig.VERSION_NAME, device(), os()).toString().toByteArray(Charsets.UTF_8)
-        return try {
-            var attempt = 1
-            var code = send(base, key, batch.token, body)
-            while (isBounce(code) && attempt < ATTEMPTS) {
-                warm(base, key)
-                attempt++
-                code = send(base, key, batch.token, body)
-            }
-            code
-        } catch (e: IOException) {
+        return runCatching {
+            RockyClient(base, key, batch.token).request("POST", "/events", body).status.value
+        }.getOrElse {
+            currentCoroutineContext().ensureActive()
             null
-        }
-    }
-
-    private fun send(base: String, key: String, token: String?, body: ByteArray): Int {
-        val c = (URL("$base/events").openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            connectTimeout = 10_000
-            readTimeout = 20_000
-            instanceFollowRedirects = false
-            doOutput = true
-            setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            if (key.isNotBlank()) setRequestProperty("X-Rocky-Key", key)
-            if (!token.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $token")
-        }
-        c.outputStream.use { it.write(body) }
-        val code = c.responseCode
-        if (isBounce(code)) {
-            runCatching { (c.errorStream ?: c.inputStream)?.use { it.readBytes() } }  // kept in the pool for the retry
-            return code
-        }
-        runCatching { (if (code in 200..299) c.inputStream else c.errorStream)?.use { it.readBytes() } }
-        c.disconnect()
-        return code
-    }
-
-    private const val ATTEMPTS = 3
-    private fun isBounce(code: Int) = code == 301 || code == 302 || code == 303 || code == 307 || code == 308
-
-    private fun warm(base: String, key: String) {
-        runCatching {
-            val c = (URL("$base/health").openConnection() as HttpURLConnection).apply {
-                connectTimeout = 5_000
-                readTimeout = 5_000
-                instanceFollowRedirects = true
-                if (key.isNotBlank()) setRequestProperty("X-Rocky-Key", key)
-            }
-            (if (c.responseCode in 200..299) c.inputStream else c.errorStream)?.use { it.readBytes() }
         }
     }
 
