@@ -5,6 +5,28 @@ import AVFoundation
 
 final class FlowTests: XCTestCase {
     @MainActor
+    func testStageAndParts() {
+        XCTAssertEqual(BandStage.toggle("guitar2", in: []), [])
+        XCTAssertEqual(BandStage.toggle("guitar2", in: ["guitar"]), ["guitar", "guitar2"])
+        XCTAssertEqual(BandStage.toggle("guitar", in: ["bass", "guitar", "guitar2"]), ["bass"])
+        XCTAssertEqual(scoreKeys(["guitar", "guitar_1", "guitar_2"], delivered: nil), ["guitar_1", "guitar_2"])
+        XCTAssertEqual(scoreKeys(["guitar", "guitar_1", "guitar_2"], delivered: 1), ["guitar"])
+        XCTAssertEqual(scoreKeys(["guitar", "drums"], delivered: nil), ["drums", "guitar"])
+    }
+
+    func testSafeErrorsAndLanguage() {
+        let defaults = UserDefaults.standard
+        let old = defaults.object(forKey: "english")
+        defer { defaults.set(old, forKey: "english") }
+        defaults.set(true, forKey: "english")
+        XCTAssertEqual(partName("piano"), "Piano")
+        XCTAssertEqual(partName("vocal"), "Vocals")
+        XCTAssertFalse(displayError(URLError(.secureConnectionFailed)).contains("Domain"))
+        defaults.set(false, forKey: "english")
+        XCTAssertEqual(partName("bass"), "베이스")
+    }
+
+    @MainActor
     func testBandScoreRoundTrip() async throws {
         guard API.host == "http://localhost:8000" else {
             XCTFail("This test requires the isolated local fixture")

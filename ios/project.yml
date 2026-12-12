@@ -13,6 +13,13 @@ targets:
     platform: iOS
     sources:
       - Sources
+    info:
+      path: Generated/Info.plist
+      properties:
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [com.team3.rocky.checkscores]
+        UILaunchScreen: {}
+        CFBundleDisplayName: ROCKY
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.team3.rocky

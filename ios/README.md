@@ -46,15 +46,20 @@ xcrun simctl launch booted com.team3.rocky
   The shared module also holds lineup rules, validation, Korean/English messages,
   Ktor (OkHttp/Darwin), JSON codecs, progress rules and MIDI timing.
 * SwiftUI drives the four tabs. Swift uses Ktor for API requests and URLSession for
-  disk-backed uploads, downloads and photos. PDF, MIDI and MP3 are cached per
+  email codes, a fallback for failed GETs, disk-backed uploads, downloads and photos. PDF, MIDI and MP3 are cached per
   signed-in user and job when opened. The server records the work ID, so completed
   jobs reach the library even after the app is suspended. Reopen the app to
   refresh progress. Server timestamps limit playback to 24 hours. PDFs and MIDI
   remain available. Measure seeking requires timing and printed positions.
 * MP3, WAV and FLAC get a local duration check. OGG validation is delegated to the
   server. Sharing personal scores is disabled. The iOS build does not include the
-  Android Crashlytics or usage-event SDK integration, Android background
-  notifications or image-based measure inference for legacy PDFs.
+  Android Crashlytics or usage-event SDK integration or image-based measure inference for legacy PDFs.
+* Score files remain inside the app. Only in-app band sharing is exposed.
+  Tap the page number to jump, drag it to scrub or swipe between whole pages.
+* Allow notifications when starting the first upload. A foreground banner or
+  a local notification follows confirmed completion. Background App Refresh
+  runs at iOS discretion and can be delayed or disabled. Reopen the app to
+  check pending jobs. This build does not use APNs or schedule guesses from ETA.
 
 ## Verification
 

@@ -25,7 +25,7 @@ struct Pending: Codable, Identifiable {
     let title: String
 }
 
-struct JobState: Decodable {
+struct JobState: Decodable, Equatable {
     let state: String
     let stage, error, message, note: String?
     let completed, total, eta_sec, queue_position: Int?
@@ -37,6 +37,11 @@ struct Home: View {
     let user: Account
     @State private var works = [Song]()
     @State private var bands = [Summary]()
+    @State private var transfers = [Transfer]()
+    @State private var sending = [UUID: Task<Void, Never>]()
+    @State private var libraryGuide = false
+    @AppStorage("library-guide-seen") private var seenLibraryGuide = false
+    @State private var ready: Pending?
     @State private var jobs = [Pending]()
     @State private var tab = 0
     @State private var creating = false
@@ -62,8 +67,9 @@ struct Home: View {
             offline = false
             bands = try await s.api.get("/bands")
         } catch {
+            guard !Task.isCancelled else { return }
             offline = true
-            s.handle(error)
+            if error is SessionExpired { s.handle(error) }
         }
     }
 
@@ -76,27 +82,29 @@ struct Home: View {
                     creating = true
                 }
                 .navigationDestination(isPresented: $creating) {
-                    CreateScore(preset: $preset, personal: solo) { job in
-                        jobs.insert(job, at: 0)
-                        creating = false
+                    CreateScore(preset: $preset, personal: solo) { transfer in
+                        transfers.insert(transfer, at: 0)
                         tab = 1
+                        creating = false
+                        send(transfer)
                     }
                 }
             }.tag(0).tabItem { Label(tr("홈", "Home"), systemImage: "house") }
             NavigationStack {
                 List {
+                    ForEach(transfers) { item in sendingRow(item) }
                     ForEach(jobs) { progress($0) }
                     ForEach(works.filter { finished.contains($0.job_id ?? "") }, id: \.work_id) { song in
                         NavigationLink { ScoreView(song: song, owner: user.id) } label: { SongLabel(song: song) }
                     }
                 }
                 .overlay {
-                    if jobs.isEmpty && finished.isEmpty {
+                    if jobs.isEmpty && transfers.isEmpty && finished.isEmpty {
                         ContentUnavailableView(tr("진행 중인 곡이 없어요", "No jobs in progress"), systemImage: "waveform")
                     }
                 }
                 .navigationTitle(tr("진행 상태", "Progress"))
-            }.tag(1).tabItem { Label(tr("진행 상태", "Progress"), systemImage: "waveform") }.badge(jobs.count)
+            }.tag(1).tabItem { Label(tr("진행 상태", "Progress"), systemImage: "waveform") }.badge(jobs.count + transfers.count)
             NavigationStack {
                 library
             }.tag(2).tabItem { Label(tr("보관함", "Library"), systemImage: "books.vertical") }
@@ -109,20 +117,37 @@ struct Home: View {
                 }
             }.tag(3).tabItem { Label(tr("내 밴드", "Bands"), systemImage: "person.3") }
         }
+        .overlay(alignment: .top) {
+            if let ready {
+                Button { tab = 2; self.ready = nil } label: {
+                    Label(tr("악보 완성 · ", "Score ready · ") + ready.title, systemImage: "checkmark.circle.fill")
+                        .lineLimit(2).padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                }.padding().task(id: ready.id) {
+                    try? await Task.sleep(for: .seconds(4))
+                    if !Task.isCancelled { self.ready = nil }
+                }
+            }
+        }
+        .onDisappear {
+            for task in sending.values { task.cancel() }
+            for item in transfers { try? FileManager.default.removeItem(at: item.source) }
+        }
         .task {
-            await purgeExpiredScores(in: folder)
             if let data = UserDefaults.standard.data(forKey: jobKey) {
                 jobs = (try? JSONDecoder().decode([Pending].self, from: data)) ?? []
             }
             if let data = try? Data(contentsOf: folder.appendingPathComponent("library.json")) {
                 works = (try? JSONDecoder().decode([Song].self, from: data)) ?? []
             }
+            await purgeExpiredScores(in: folder)
             await refresh()
         }
         .onChange(of: jobs.map(\.id)) { _, _ in
+            if !jobs.isEmpty { JobAlerts.schedule() }
             UserDefaults.standard.set(try? JSONEncoder().encode(jobs), forKey: jobKey)
         }
         .onChange(of: phase) { _, newPhase in
+            if newPhase == .background && !jobs.isEmpty { JobAlerts.schedule() }
             if newPhase == .active { Task { await purgeExpiredScores(in: folder); await refresh() } }
         }
         .task(id: jobs.map(\.id)) {
@@ -131,18 +156,75 @@ struct Home: View {
                     if statuses[job.id]?.state == "failed" { continue }
                     do {
                         let state: JobState = try await s.api.get("/jobs/" + job.id)
+                        try Task.checkCancellation()
+                        errors[job.id] = nil
                         statuses[job.id] = state
                         if state.state == "complete" {
                             await refresh()
-                            if works.contains(where: { $0.job_id == job.id }) { finished.insert(job.id); forget(job) }
+                            if !Task.isCancelled, works.contains(where: { $0.job_id == job.id }) {
+                                finished.insert(job.id)
+                                if phase == .active { ready = job }
+                                else { await JobAlerts.announce(job, owner: user.id) }
+                                forget(job)
+                            }
                         } else if state.state == "cancelled" { forget(job) }
                     } catch is CancellationError { return }
                     catch let expired as SessionExpired { s.handle(expired); return }
-                    catch { errors[job.id] = error.localizedDescription }
+                    catch { errors[job.id] = displayError(error) }
                 }
                 try? await Task.sleep(for: .seconds(3))
             }
         }
+    }
+
+    @MainActor
+    private func send(_ item: Transfer) {
+        guard sending[item.id] == nil else { return }
+        let api = s.api
+        if let i = transfers.firstIndex(where: { $0.id == item.id }) { transfers[i].failure = nil }
+        Task { await JobAlerts.authorize() }
+        sending[item.id] = Task {
+            defer { sending[item.id] = nil }
+            do {
+                let id = try await api.upload(item.source, fields: item.fields)
+                guard !Task.isCancelled, api.token == s.api.token else {
+                    _ = try? await api.data("/jobs/" + id + "/cancel", "POST")
+                    return
+                }
+                jobs.insert(Pending(id: id, title: item.title), at: 0)
+                removeTransfer(item)
+            } catch {
+                guard !Task.isCancelled else { return }
+                if error is SessionExpired { s.handle(error); return }
+                if let i = transfers.firstIndex(where: { $0.id == item.id }) {
+                    transfers[i].failure = displayError(error)
+                }
+            }
+        }
+    }
+
+    private func removeTransfer(_ item: Transfer) {
+        transfers.removeAll { $0.id == item.id }
+        try? FileManager.default.removeItem(at: item.source)
+    }
+
+    private func sendingRow(_ item: Transfer) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(item.title).bold()
+            if let failure = item.failure {
+                Text(failure)
+                Button(tr("다시 시도", "Retry")) { send(item) }
+            } else {
+                HStack {
+                    ProgressView()
+                    Text(tr("음원 올리는 중", "Uploading audio"))
+                }
+            }
+            Button(tr("취소", "Cancel"), role: .destructive) {
+                sending[item.id]?.cancel()
+                removeTransfer(item)
+            }
+        }.buttonStyle(.borderless)
     }
 
     @State private var statuses = [String: JobState]()
@@ -172,10 +254,7 @@ struct Home: View {
                 Button(tr("목록에서 제거", "Dismiss")) { forget(job) }
             } else {
                 if let status {
-                    Text(status.note ?? ProgressLabels.shared.title(stage: status.stage ?? "", state: status.state))
-                    if let n = status.queue_position { Text(tr("대기 순서", "Queue position") + " \(n)") }
-                    if let eta = status.eta_sec { Text(ProgressLabels.shared.eta(seconds: Int32(clamping: eta))).font(.caption) }
-                    ProgressView(value: Double(status.completed ?? 0), total: Double(max(1, status.total ?? 1)))
+                    JobMeter(status: status)
                 } else if let problem = errors[job.id] {
                     Text(problem)
                     Button(tr("목록에서 제거", "Dismiss")) { forget(job) }
@@ -221,6 +300,16 @@ struct Home: View {
             }
         }
         .navigationTitle(tr("보관함", "Library"))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { libraryGuide = true } label: { Image(systemName: "questionmark.circle") }
+                    .accessibilityLabel(tr("사용법 보기", "How to use"))
+            }
+        }
+        .onAppear {
+            if !seenLibraryGuide { seenLibraryGuide = true; libraryGuide = true }
+        }
+        .sheet(isPresented: $libraryGuide) { UsageGuide(library: true) }
         .refreshable { await refresh() }
         .searchable(text: $search)
         .confirmationDialog(tr("보관함에서 삭제할까요?", "Remove from library?"), isPresented: presented($removing), presenting: removing) { song in
@@ -281,13 +370,13 @@ struct CreateScore: View {
     @Binding var preset: [String]
     @State private var parts = [String]()
     @State private var personal: Bool
-    let created: (Pending) -> Void
+    let created: (Transfer) -> Void
     @State private var picker = false
     @State private var title = ""
     @State private var audio: URL?
     @State private var filename = ""
 
-    init(preset: Binding<[String]>, personal: Bool, created: @escaping (Pending) -> Void) {
+    init(preset: Binding<[String]>, personal: Bool, created: @escaping (Transfer) -> Void) {
         self._preset = preset
         self._personal = State(initialValue: personal)
         self.created = created
@@ -311,7 +400,8 @@ struct CreateScore: View {
                     }
             }
             Section(tr("악기 선택", "Choose instruments")) {
-                PartsPicker(parts: $parts, solo: personal)
+                if personal { PartsPicker(parts: $parts, solo: true) }
+                else { BandStage(parts: $parts).listRowInsets(EdgeInsets(top: 12, leading: 10, bottom: 12, trailing: 10)) }
                 if let note = Demo.shared.guitarNote(guitars: Int32(parts.filter { $0.hasPrefix("guitar") }.count)) {
                     Text(note).font(.footnote).foregroundStyle(.secondary)
                 }
@@ -342,18 +432,13 @@ struct CreateScore: View {
 
     func upload() {
         guard let audio else { return }
-        s.perform {
-            let title = personal ? Demo.shared.practiceTitle(lineup: parts, title: self.title) : self.title
-            let fields = ["title": title, "mode": personal ? "personal" : "band",
-                          "requested": parts.filter { $0 != "guitar2" }.joined(separator: ","),
-                          "lineup": parts.joined(separator: ","), "original": "",
-                          "work_id": String(Int64(Date().timeIntervalSince1970 * 1000))]
-            let id = try await s.api.upload(audio, fields: fields)
-            created(Pending(id: id, title: title))
-            try? FileManager.default.removeItem(at: audio)
-            self.audio = nil
-            self.title = ""
-        }
+        self.audio = nil
+        let title = personal ? Demo.shared.practiceTitle(lineup: parts, title: self.title) : self.title
+        let fields = ["title": title, "mode": personal ? "personal" : "band",
+                      "requested": parts.filter { $0 != "guitar2" }.joined(separator: ","),
+                      "lineup": parts.joined(separator: ","), "original": "",
+                      "work_id": String(Int64(Date().timeIntervalSince1970 * 1000))]
+        created(Transfer(source: audio, fields: fields))
     }
 }
 

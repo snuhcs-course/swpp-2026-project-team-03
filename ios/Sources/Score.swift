@@ -11,6 +11,7 @@ struct Part: Decodable {
 struct Manifest: Decodable {
     let full_band: Part
     let instruments: [String: Part]
+    let guitars_delivered: Int?
     let audio_expires_at: Double?
     let generated_parts, faint_parts: [String]?
 }
@@ -93,24 +94,48 @@ private final class Playback: ObservableObject {
     }
 }
 
+// Draw one page at a time. The app owns gestures, so PDF text selection,
+// copy, drag and the system PDF share menu are never exposed.
+private final class PageCanvas: UIView {
+    var page: PDFPage?
+    var mark: CGRect?
+    var transformToView: CGAffineTransform {
+        guard let box = page?.bounds(for: .mediaBox), box.width > 0, box.height > 0 else { return .identity }
+        let scale = min(bounds.width / box.width, bounds.height / box.height)
+        return CGAffineTransform(translationX: bounds.midX, y: bounds.midY)
+            .scaledBy(x: scale, y: -scale).translatedBy(x: -box.midX, y: -box.midY)
+    }
+    override func draw(_ rect: CGRect) {
+        guard let page, let ctx = UIGraphicsGetCurrentContext() else { return }
+        ctx.saveGState()
+        ctx.concatenate(transformToView)
+        ctx.setFillColor(UIColor.white.cgColor)
+        ctx.fill(page.bounds(for: .mediaBox))
+        page.draw(with: .mediaBox, to: ctx)
+        if let mark {
+            ctx.setFillColor(UIColor.systemOrange.withAlphaComponent(0.22).cgColor)
+            ctx.fill(mark)
+        }
+        ctx.restoreGState()
+    }
+}
+
 private struct SheetMusic: UIViewRepresentable {
     let document: PDFDocument
+    let pageNumber: Int
     let positions: Positions?
     let measure: Int
-    let follow: Bool
     let seek: (Int) -> Void
 
-    final class Coordinator: NSObject {
+    final class Coordinator: NSObject, UIScrollViewDelegate {
         var parent: SheetMusic
-        var highlight: PDFAnnotation?
-        var last = -1
+        let canvas = PageCanvas()
         init(_ parent: SheetMusic) { self.parent = parent }
+        func viewForZooming(in scrollView: UIScrollView) -> UIView? { canvas }
 
         @objc func tapped(_ gesture: UITapGestureRecognizer) {
-            guard let pdf = gesture.view as? PDFView, let positions = parent.positions else { return }
-            let point = gesture.location(in: pdf)
-            guard let page = pdf.page(for: point, nearest: false) else { return }
-            let p = pdf.convert(point, to: page)
+            guard let positions = parent.positions, let page = canvas.page else { return }
+            let p = gesture.location(in: canvas).applying(canvas.transformToView.inverted())
             for index in positions.measures.indices {
                 if let (candidate, rect) = positions.box(index, in: parent.document),
                    candidate === page, rect.contains(p) {
@@ -122,31 +147,51 @@ private struct SheetMusic: UIViewRepresentable {
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
-    func makeUIView(context: Context) -> PDFView {
-        let view = PDFView()
-        view.autoScales = true
-        view.displayMode = .singlePageContinuous
-        view.displayDirection = .vertical
-        view.addGestureRecognizer(UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped(_:))))
+    func makeUIView(context: Context) -> UIScrollView {
+        let view = UIScrollView()
+        let c = context.coordinator
+        view.delegate = c
+        view.maximumZoomScale = 4
+        view.contentInsetAdjustmentBehavior = .never
+        c.canvas.contentMode = .redraw
+        c.canvas.backgroundColor = .clear
+        view.addSubview(c.canvas)
+        let layout = view.contentLayoutGuide
+        let canvas = c.canvas
+        canvas.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            canvas.leadingAnchor.constraint(equalTo: layout.leadingAnchor),
+            canvas.trailingAnchor.constraint(equalTo: layout.trailingAnchor),
+            canvas.topAnchor.constraint(equalTo: layout.topAnchor),
+            canvas.bottomAnchor.constraint(equalTo: layout.bottomAnchor),
+            canvas.widthAnchor.constraint(equalTo: view.frameLayoutGuide.widthAnchor),
+            canvas.heightAnchor.constraint(equalTo: view.frameLayoutGuide.heightAnchor)
+        ])
+        canvas.addGestureRecognizer(UITapGestureRecognizer(target: c, action: #selector(Coordinator.tapped(_:))))
         return view
     }
-    func updateUIView(_ view: PDFView, context: Context) {
+    func updateUIView(_ view: UIScrollView, context: Context) {
         let c = context.coordinator
         c.parent = self
-        if view.document !== document {
-            view.document = document
-            c.last = -1
-        }
-        guard c.last != measure, let (page, rect) = positions?.box(measure, in: document) else { return }
-        c.last = measure
-        if let old = c.highlight { old.page?.removeAnnotation(old) }
-        let marker = PDFAnnotation(bounds: rect, forType: .square, withProperties: nil)
-        marker.color = .clear
-        marker.interiorColor = .systemOrange.withAlphaComponent(0.22)
-        page.addAnnotation(marker)
-        c.highlight = marker
-        if follow && !view.bounds.contains(view.convert(rect, from: page)) { view.go(to: rect, on: page) }
+        let page = document.page(at: pageNumber)
+        let box = positions?.box(measure, in: document)
+        let mark = box?.0 === page ? box?.1 : nil
+        guard c.canvas.page !== page || c.canvas.mark != mark else { return }
+        if c.canvas.page !== page { view.zoomScale = 1 }
+        c.canvas.page = page
+        c.canvas.mark = mark
+        c.canvas.setNeedsDisplay()
     }
+}
+
+func scoreKeys(_ keys: [String], delivered: Int?) -> [String] {
+    let pair = keys.contains("guitar_1") && keys.contains("guitar_2") && delivered != 1
+    let single = keys.contains("guitar") ? "guitar" : "guitar_1"
+    return keys.filter { key in
+        if !["guitar", "guitar_1", "guitar_2"].contains(key) { return true }
+        if pair { return key != "guitar" }
+        return key == single || (key == "guitar_2" && !keys.contains(single))
+    }.sorted()
 }
 
 struct ScoreView: View {
@@ -156,8 +201,14 @@ struct ScoreView: View {
     @State private var manifest: Manifest?
     @State private var document: PDFDocument?
     @State private var positions: Positions?
-    @State private var pdf: URL?
-    @State private var midi: URL?
+    @State private var page = 0
+    @State private var full = false
+    @State private var pageEntry = ""
+    @State private var picking = false
+    @State private var dragStart: Int?
+    @State private var guide = false
+    @AppStorage("score-guide-seen") private var seenGuide = false
+    @AppStorage("english") private var english = false
     @State private var part = "band"
     @State private var shift = 0
     @State private var stars = 5
@@ -171,11 +222,11 @@ struct ScoreView: View {
 
     private var choices: [String] {
         let keys = manifest?.instruments.keys.sorted() ?? []
-        return ["band"] + keys
+        return ["band"] + scoreKeys(keys, delivered: manifest?.guitars_delivered)
     }
 
     private func label(_ key: String) -> String {
-        let name = key == "guitar_1" ? tr("기타 1", "Guitar 1") : partName(key == "guitar_2" ? "guitar2" : key)
+        let name = key == "guitar_1" && !choices.contains("guitar_2") ? partName("guitar") : partName(key)
         let generated = manifest?.generated_parts?.contains(key) == true
         let faint = manifest?.faint_parts?.contains(key) == true
         return name + (generated ? " ✨" : "") + (faint ? " ⚠️" : "")
@@ -183,7 +234,7 @@ struct ScoreView: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            HStack {
+            if !full { HStack {
                 Picker(tr("파트", "Part"), selection: $part) {
                     ForEach(choices, id: \.self) { Text(label($0)).tag($0) }
                 }
@@ -192,18 +243,13 @@ struct ScoreView: View {
                     ForEach(-12...12, id: \.self) { Text($0 == 0 ? tr("원키", "Original") : String(format: "%+d", $0)).tag($0) }
                 }
                 Menu {
-                    if let pdf { ShareLink(item: pdf) { Text("PDF") } }
-                    if let midi { ShareLink(item: midi) { Text("MIDI") } }
+                    Button(tr("사용법 보기", "How to use")) { guide = true }
                     Button(tr("평가하기", "Rate")) { rating = true }
                     Toggle(tr("악보 따라가기", "Follow score"), isOn: $follow)
                 } label: { Image(systemName: "ellipsis.circle").font(.title2) }
-            }.padding(.horizontal)
+            }.padding(.horizontal) }
             if let document {
-                SheetMusic(document: document, positions: positions, measure: playback.index, follow: follow) { index in
-                    if let ms = playback.clock?.seekPositionMs(measure: Int32(index)) {
-                        playback.seek(ms.doubleValue / 1000)
-                    }
-                }
+                pages(document)
             } else if let failure {
                 ContentUnavailableView {
                     Label(tr("악보를 열지 못했어요", "Cannot open score"), systemImage: "music.note")
@@ -225,11 +271,24 @@ struct ScoreView: View {
             }
         }
         .navigationTitle(song.title).navigationBarTitleDisplayMode(.inline)
+        .toolbar(full ? .hidden : .visible, for: .navigationBar, .tabBar)
+        .statusBarHidden(full)
+        .sheet(isPresented: $guide) { UsageGuide(library: false) }
+        .onAppear { if !seenGuide { seenGuide = true; guide = true } }
+        .onChange(of: playback.index) { _, _ in followMeasure() }
+        .onChange(of: playback.playing) { _, playing in if playing { followMeasure() } }
+        .onChange(of: follow) { _, enabled in if enabled { followMeasure() } }
+        .alert(tr("페이지 이동", "Go to page"), isPresented: $picking) {
+            TextField("1–\(document?.pageCount ?? 1)", text: $pageEntry).keyboardType(.numberPad)
+            Button(tr("이동", "Go")) { if let n = Int(pageEntry) { page = n - 1 } }
+                .disabled(!(1...max(1, document?.pageCount ?? 1)).contains(Int(pageEntry) ?? 0))
+            Button(tr("취소", "Cancel"), role: .cancel) {}
+        }
         .task(id: "\(part)-\(shift)-\(attempt)") {
             do { try await load() }
             catch {
                 if !Task.isCancelled {
-                    failure = error.localizedDescription
+                    failure = displayError(error)
                     if error is SessionExpired { s.handle(error) }
                 }
             }
@@ -258,13 +317,51 @@ struct ScoreView: View {
         }
     }
 
+    private func followMeasure() {
+        guard follow, let document, let (target, _) = positions?.box(playback.index, in: document) else { return }
+        let next = document.index(for: target)
+        if next != page && next < document.pageCount { page = next }
+    }
+
+    private func pages(_ score: PDFDocument) -> some View {
+        VStack(spacing: 0) {
+            TabView(selection: $page) {
+                ForEach(0..<score.pageCount, id: \.self) { i in
+                    SheetMusic(document: score, pageNumber: i, positions: positions, measure: playback.index) { index in
+                        if let ms = playback.clock?.seekPositionMs(measure: Int32(index)) {
+                            playback.seek(ms.doubleValue / 1000)
+                        }
+                    }.tag(i)
+                }
+            }.tabViewStyle(.page(indexDisplayMode: .never))
+            HStack {
+                Button { guide = true } label: { Image(systemName: "questionmark.circle").frame(width: 44, height: 44) }
+                    .accessibilityLabel(tr("사용법 보기", "How to use"))
+                Spacer()
+                Text("\(page + 1) / \(score.pageCount)").monospacedDigit().font(.headline)
+                    .frame(minWidth: 100, minHeight: 44).contentShape(Rectangle())
+                    .onTapGesture { pageEntry = ""; picking = true }
+                    .gesture(DragGesture(minimumDistance: 8).onChanged { value in
+                        if dragStart == nil { dragStart = page }
+                        page = min(score.pageCount - 1, max(0, (dragStart ?? page) + Int(value.translation.width / 15)))
+                    }.onEnded { _ in dragStart = nil })
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityHint(tr("눌러서 페이지 이동", "Tap to enter a page number"))
+                Spacer()
+                Button { full.toggle() } label: {
+                    Image(systemName: full ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                        .frame(width: 44, height: 44)
+                }.accessibilityLabel(full ? tr("전체 화면 종료", "Exit full screen") : tr("전체 화면", "Full screen"))
+            }.padding(.horizontal)
+        }
+    }
+
     private func load() async throws {
         playback.reset()
         failure = nil
         document = nil
         positions = nil
-        pdf = nil
-        midi = nil
+        page = 0
         guard let job = song.job_id, validJob(job) else { throw RockyError(tr("작업 번호가 없어요", "No job ID")) }
         let route = "/jobs/" + job + (shift == 0 ? "" : "/transpositions/\(shift)")
         let folder = libraryFolder(owner).appendingPathComponent(job).appendingPathComponent(String(shift))
@@ -280,8 +377,9 @@ struct ScoreView: View {
         let result = try JSONDecoder().decode(Manifest.self, from: data)
         try Task.checkCancellation()
         manifest = result
+        if part != "band" && !choices.contains(part) { part = "band"; return }
         if song.personal == true && part == "band" && attempt == 0, let first = song.instruments.first {
-            let key = first == "guitar" && result.instruments["guitar_1"] != nil ? "guitar_1" : first
+            let key = first == "guitar" && choices.contains("guitar_1") ? "guitar_1" : first
             if result.instruments[key] != nil { attempt = 1; part = key; return }
         }
         guard let entry = part == "band" ? result.full_band : result.instruments[part] else { part = "band"; return }
@@ -300,20 +398,17 @@ struct ScoreView: View {
             return local
         }
 
-        guard let url = try await file(entry.pdf), let score = PDFDocument(url: url) else { throw RockyError("PDF") }
+        guard let url = try await file(entry.pdf), let score = PDFDocument(url: url), score.pageCount > 0 else { throw RockyError("PDF") }
         try Task.checkCancellation()
-        pdf = url
         document = score
         let notes = try? await file(entry.midi ?? result.full_band.midi)
         let boxes = try? await file(entry.measures)
         let mp3 = expires > Date() ? try? await file(entry.mp3) : nil
         try Task.checkCancellation()
         if let boxes { positions = try? JSONDecoder().decode(Positions.self, from: Data(contentsOf: boxes)) }
-        midi = notes
         playback.prepare(mp3, entry.midi == nil ? nil : notes, allowed: expires > Date())
         if entry.midi == nil, let notes, let bytes = try? Data(contentsOf: notes) {
             playback.clock = MeasureClock.companion.fromBase64(data: bytes.base64EncodedString())
-            midi = nil
         }
     }
 

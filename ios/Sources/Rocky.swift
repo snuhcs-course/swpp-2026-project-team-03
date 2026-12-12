@@ -8,7 +8,16 @@ func tr(_ ko: String, _ en: String) -> String {
 let instruments = ["piano", "drums", "bass", "guitar", "guitar2"]
 func partName(_ key: String) -> String {
     if key == "band" { return tr("밴드 전체", "Full band") }
-    return Demo.shared.kor(i: key)
+    switch key {
+    case "guitar_1": return tr("기타 1", "Guitar 1")
+    case "guitar_2", "guitar2": return tr("기타 2", "Guitar 2")
+    case "guitar": return tr("기타", "Guitar")
+    case "piano": return tr("피아노", "Piano")
+    case "drums": return tr("드럼", "Drums")
+    case "bass": return tr("베이스", "Bass")
+    case "vocal": return tr("보컬", "Vocals")
+    default: return key
+    }
 }
 
 struct Account: Codable {
@@ -52,11 +61,11 @@ final class Session: ObservableObject {
             guard expired.token == api.token else { return }
             clear()
             error = tr("다시 로그인해 주세요", "Sign in again")
-        } else { error = problem.localizedDescription }
+        } else { error = displayError(problem) }
     }
 
     func clear() {
-        do { try Vault.save("token", ""); try Vault.save("cachedUser", "") } catch { self.error = error.localizedDescription }
+        do { try Vault.save("token", ""); try Vault.save("cachedUser", "") } catch { self.error = displayError(error) }
         api = API(key: api.key, token: "")
         user = nil
     }
@@ -109,10 +118,14 @@ struct RockyApp: App {
                 do { try await session.restore() } catch { session.handle(error) }
             }
         }
+        .backgroundTask(.appRefresh("com.team3.rocky.checkscores")) {
+            await JobAlerts.checkSavedJobs()
+        }
     }
 }
 
 struct PartsPicker: View {
+    @AppStorage("english") private var english = false
     @Binding var parts: [String]
     var choices = instruments
     var solo = false
@@ -130,7 +143,7 @@ struct PartsPicker: View {
                 parts = choices.filter(parts.contains)
             } label: {
                 HStack {
-                    Text(partName(part)).foregroundStyle(.primary)
+                    Text(partName(part)).id(english).foregroundStyle(.primary)
                     Spacer()
                     Image(systemName: parts.contains(part) ? "checkmark.circle.fill" : "circle")
                 }
@@ -181,10 +194,11 @@ struct Login: View {
                         Button(sent ? tr("코드 다시 받기", "Resend code") : tr("인증 코드 받기", "Send code")) {
                             s.perform {
                                 _ = try await configured().data("/auth/email-code", "POST",
-                                    ["email": email, "purpose": mode == 2 ? "reset" : "signup"])
+                                    ["email": email.trimmingCharacters(in: .whitespacesAndNewlines), "purpose": mode == 2 ? "reset" : "signup"])
                                 sent = true
                             }
                         }
+                        if sent { Text(tr("메일에서 인증 코드를 확인해 주세요.", "Check your email for the code.")).font(.footnote) }
                         TextField(tr("인증 코드", "Verification code"), text: $code).keyboardType(.numberPad)
                         }
                     }
@@ -229,6 +243,7 @@ struct Login: View {
                     resetEnabled = config.password_reset
                 }
             }
+            .onChange(of: email) { _, _ in sent = false; code = "" }
             .onChange(of: mode) { _, _ in sent = false; code = ""; force = false }
         }
     }

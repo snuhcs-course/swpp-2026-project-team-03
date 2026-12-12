@@ -48,6 +48,13 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     }
 }
 
+func displayError(_ error: Error) -> String {
+    if let known = error as? RockyError, known.message.count < 180,
+       !known.message.contains("Domain="), !known.message.contains("Exception") { return known.message }
+    if error is DecodingError { return tr("서버 응답을 읽을 수 없어요.", "Could not read the server response.") }
+    return tr("연결을 확인한 뒤 다시 시도해 주세요.", "Check your connection and try again.")
+}
+
 struct API {
     static var host: String {
         #if DEBUG && targetEnvironment(simulator)
@@ -62,7 +69,34 @@ struct API {
     func data(_ path: String, _ method: String = "GET", _ body: [String: Any]? = nil) async throws -> Data {
         let client = RockyClient(baseUrl: Self.host, key: key, token: token.isEmpty ? nil : token)
         let payload = try body.map { String(decoding: try JSONSerialization.data(withJSONObject: $0), as: UTF8.self) }
-        let response = try await client.json(verb: method, path: path, body: payload)
+        // Use a fresh connection for verification codes. Never replay a POST with an unknown outcome.
+        if path == "/auth/email-code" {
+            var req = try request(path, method)
+            req.httpBody = payload.map { Data($0.utf8) }
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.timeoutInterval = 30
+            let session = URLSession(configuration: .ephemeral, delegate: NoRedirect(), delegateQueue: nil)
+            defer { session.finishTasksAndInvalidate() }
+            do {
+                let (bytes, result) = try await session.data(for: req)
+                try check((result as? HTTPURLResponse)?.statusCode ?? 0, bytes)
+                return bytes
+            } catch is URLError {
+                throw RockyError(tr("발송 여부를 확인하지 못했어요. 메일을 확인한 뒤 받지 못했다면 다시 요청해 주세요.",
+                                    "Delivery could not be confirmed. Check your email before requesting another code."))
+            }
+        }
+        let response: Response
+        do {
+            response = try await client.json(verb: method, path: path, body: payload)
+        } catch {
+            try Task.checkCancellation()
+            guard method == "GET" else { throw error }
+            try await Task.sleep(for: .milliseconds(600))
+            let (data, result) = try await Self.session.data(for: request(path, method))
+            try check((result as? HTTPURLResponse)?.statusCode ?? 0, data)
+            return data
+        }
         try Task.checkCancellation()
         let bytes = Data(response.text.utf8)
         try check(Int(response.code), bytes)

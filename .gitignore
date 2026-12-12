@@ -28,3 +28,4 @@ google-services.json
 /ios/build/
 /ios/*.xcodeproj/
 .kotlin/
+/ios/Generated/Info.plist
