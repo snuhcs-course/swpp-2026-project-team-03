@@ -62,3 +62,10 @@ jobs:
           cd ../ios
           device=$(xcrun simctl list devices available -j | python -c 'import json,sys; print(next(d["udid"] for r,ds in json.load(sys.stdin)["devices"].items() if "iOS-" in r for d in ds if d["name"].startswith("iPhone")))')
           xcodebuild -project ROCKY.xcodeproj -scheme ROCKY -configuration Debug -destination "id=$device" -derivedDataPath "$RUNNER_TEMP/DerivedData" -parallel-testing-enabled NO test
+          find "$HOME/Library/Developer/CoreSimulator/Devices/$device/data/Containers/Data/Application" -name ios-library.png -exec cp {} "$RUNNER_TEMP/ios-library.png" \;
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-library
+          path: ${{ runner.temp }}/ios-library.png
+          if-no-files-found: error
+          retention-days: 7

@@ -2,6 +2,18 @@
 package com.team3.rocky.server
 
 import android.content.Context
+import android.graphics.Bitmap
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import com.team3.rocky.RockyTheme
+import com.team3.rocky.StorageTab
+import com.team3.rocky.tr
+import android.content.ContentValues
+import android.provider.MediaStore
+import kotlinx.serialization.json.*
+import org.junit.Rule
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -26,6 +38,7 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class LibrarySyncServerTest {
+    @get:Rule val compose = createComposeRule()
     private val ctx: Context = ApplicationProvider.getApplicationContext()
     private val url = InstrumentationRegistry.getArguments().getString("rockyServer") ?: "http://10.0.2.2:8000"
     private val phoneA = ServerAccounts({ "test-phone-A" }) { t -> MemberApi(url, "", t) }
@@ -60,6 +73,54 @@ class LibrarySyncServerTest {
 
     private fun aJob(): String =
         RockyApi(url, "").upload(ByteArray(4096) { (it % 251).toByte() }.inputStream(), "sync.wav", "동기화 곡", listOf("piano"))
+
+    @Test fun libraryFolders() {
+        assumeTrue(url == "http://10.0.2.2:8000")
+        val tag = System.nanoTime() % 1_000_000_000
+        val session = runBlocking { phoneA.signUp("folders$tag@test.com", "12345678a", "f$tag", emptyList(), 0) }
+        useSession(session)
+        val api = MemberApi(url, "", session.token)
+        val id = aJob()
+        val titles = listOf("여름밤의 합주", "Orange Sky", "첫눈", "Midnight Drive")
+        titles.forEachIndexed { index, title ->
+            api.call("PUT", "/me/works/${index + 1}", buildJsonObject {
+                put("job_id", id)
+                put("title", title)
+                put("instruments", buildJsonArray { add("piano"); add("bass"); add("guitar") })
+                put("date", "2026.12.1${index}")
+                put("saved_at", 100L - index)
+            })
+        }
+        val folder = api.arr(api.post("/me/folders", buildJsonObject { put("name", "겨울 공연") })).first().jsonObject.number("id")
+        api.call("PUT", "/me/folder-items", buildJsonObject {
+            put("folder_id", folder)
+            put("work_ids", buildJsonArray { add(1); add(2) })
+        })
+        runBlocking { LibrarySync.sync(ctx) }
+        compose.setContent { RockyTheme(dark = true) { StorageTab(Modifier, {}, {}) } }
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("겨울 공연", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("library_new_folder").assertIsDisplayed()
+        compose.onNodeWithText("Orange Sky").assertExists()
+        if (android.os.Build.VERSION.SDK_INT >= 29 &&
+            InstrumentationRegistry.getArguments().getString("libraryPreview") == "1") {
+            val screenshot = compose.onRoot().captureToImage().asAndroidBitmap()
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, "android-library.png")
+                put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
+            }
+            val resolver = ctx.contentResolver
+            val uri = checkNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values))
+            checkNotNull(resolver.openOutputStream(uri)).use { screenshot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        compose.onNodeWithText("겨울 공연", substring = true).performClick()
+        compose.onNodeWithText("Orange Sky").assertExists()
+        compose.onNodeWithText("첫눈").assertDoesNotExist()
+        compose.onNodeWithTag("library_new_folder").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("Encore")
+        compose.onNodeWithText(tr("저장", "Save")).performClick()
+        compose.waitUntil(15_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty() && compose.onAllNodesWithText("Encore", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(2, api.arr(api.get("/me/folders")).size)
+    }
 
     @Test fun libraryFollowsTheAccountAndOnlyOnePhoneIsLoggedIn() = runBlocking {
         val tag = System.nanoTime() % 1_000_000_000

@@ -68,6 +68,7 @@ final class FlowTests: XCTestCase {
         let songs: [Song] = try await api.get("/me/works")
         let song = try XCTUnwrap(songs.first)
         XCTAssertEqual(song.job_id, id)
+        try await verifyFolders(api: api, user: me, job: id)
         let route = "/bands/\(band.band.id)"
         _ = try await api.data(route + "/scores", "POST", song.shareBody)
         let detail: Detail = try await api.get(route)
