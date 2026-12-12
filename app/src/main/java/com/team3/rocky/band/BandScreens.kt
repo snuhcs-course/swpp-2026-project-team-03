@@ -8,7 +8,7 @@ import com.team3.rocky.Avatar
 import com.team3.rocky.ProfileStore
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.widget.Toast
+import com.team3.rocky.showMessage
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -203,7 +203,7 @@ fun BandJoinScreen(user: User, repo: BandRepository, onBack: () -> Unit, onDone:
                     onValueChange = { name = BandRules.limitName(it); error = null },
                     label = { Text(tr("밴드 이름", "Band name")) },
                     singleLine = true, isError = error != null,
-                    supportingText = { Text("${BandRules.length(name.trim())} / ${BandRules.NAME_MAX}") },
+                    supportingText = { Text("${BandRules.length(name.trim())} / ${BandRules.BAND_NAME_LIMIT}") },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
                     modifier = Modifier.fillMaxWidth().testTag("band_name"),
@@ -315,7 +315,7 @@ fun BandDetailScreen(
                 TextButton(onClick = {
                     ctx.getSystemService(ClipboardManager::class.java)
                         .setPrimaryClip(ClipData.newPlainText(tr("ROCKY 초대 코드", "ROCKY invite code"), d.band.inviteCode))
-                    Toast.makeText(ctx, tr("초대 코드를 복사했어요", "Invite code copied"), Toast.LENGTH_SHORT).show()
+                    showMessage(ctx, tr("초대 코드를 복사했어요", "Invite code copied"))
                 }) { Text(tr("복사", "Copy")) }
             }
 
@@ -409,14 +409,14 @@ fun BandDetailScreen(
 
     if (renamingBand && d != null) {
         TextInputDialog(
-            title = tr("밴드 이름 수정", "Rename band"), initial = d.band.name, label = tr("밴드 이름", "Band name"), maxLength = BandRules.NAME_MAX,
+            title = tr("밴드 이름 수정", "Rename band"), initial = d.band.name, label = tr("밴드 이름", "Band name"), maxLength = BandRules.BAND_NAME_LIMIT,
             emoji = true, validate = BandRules::validateName,
             onDismiss = { renamingBand = false },
             onConfirm = { name ->
                 scope.launch {
                     when (val r = repo.rename(user, d.band.id, name)) {
                         is BandResult.Success -> { renamingBand = false; version++ }
-                        is BandResult.Failure -> Toast.makeText(ctx, r.message, Toast.LENGTH_SHORT).show()
+                        is BandResult.Failure -> showMessage(ctx, r.message)
                     }
                 }
             },
@@ -429,7 +429,7 @@ fun BandDetailScreen(
             onConfirm = { t ->
                 scope.launch {
                     if (repo.renameScore(user, bandId, s.id, t)) { renamingScore = null; version++ }
-                    else Toast.makeText(ctx, tr("이름을 바꿀 수 없어요", "Couldn't rename"), Toast.LENGTH_SHORT).show()
+                    else showMessage(ctx, tr("이름을 바꿀 수 없어요", "Couldn't rename"))
                 }
             },
         )
@@ -443,7 +443,7 @@ fun BandDetailScreen(
                     confirmLeave = false
                     scope.launch {
                         repo.leave(user, d.band.id)
-                        Toast.makeText(ctx, tr("'${d.band.name}'에서 나왔어요", "You left '${d.band.name}'"), Toast.LENGTH_SHORT).show()
+                        showMessage(ctx, tr("'${d.band.name}'에서 나왔어요", "You left '${d.band.name}'"))
                         onLeft()
                     }
                 }, modifier = Modifier.testTag("band_leave_confirm")) { Text(tr("나가기", "Leave"), color = cs.error) }
@@ -502,15 +502,13 @@ fun ShareToBandScreen(
                                 scope.launch {
                                     val added = works.count { repo.share(user, s.band.id, it) }
                                     if (added > 0) AppEvents.log("band_shared", props = mapOf("songs" to added))
-                                    Toast.makeText(
+                                    showMessage(
                                         ctx,
                                         when {
                                             added == 0 -> tr("이미 '${s.band.name}'에 공유된 악보예요", "Already shared with '${s.band.name}'")
                                             works.size == 1 -> tr("'${s.band.name}'에 공유했어요", "Shared with '${s.band.name}'")
                                             else -> tr("'${s.band.name}'에 ${added}곡을 공유했어요", "Shared $added with '${s.band.name}'")
-                                        },
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
+                                        })
                                     onShared()
                                 }
                             }
@@ -557,9 +555,8 @@ fun PickScoreScreen(user: User, repo: BandRepository, bandId: Long, onBack: () -
                             scope.launch {
                                 val added = repo.share(user, bandId, w)
                                 if (added) AppEvents.log("band_shared", props = mapOf("songs" to 1))
-                                Toast.makeText(
-                                    ctx, if (added) tr("밴드에 공유했어요", "Shared with the band") else tr("이미 공유된 악보예요", "Already shared"), Toast.LENGTH_SHORT,
-                                ).show()
+                                showMessage(
+                                    ctx, if (added) tr("밴드에 공유했어요", "Shared with the band") else tr("이미 공유된 악보예요", "Already shared"))
                                 onBack()
                             }
                         }

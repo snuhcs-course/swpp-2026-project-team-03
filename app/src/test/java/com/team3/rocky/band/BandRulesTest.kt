@@ -12,8 +12,8 @@ class BandRulesTest {
     @Test fun nameIsTrimmedAndLimited() {
         assertNull(BandRules.validateName("  소개원실 밴드  "))
         assertNotNull(BandRules.validateName("   "))
-        assertNull(BandRules.validateName("가".repeat(BandRules.NAME_MAX)))
-        assertNotNull(BandRules.validateName("가".repeat(BandRules.NAME_MAX + 1)))
+        assertNull(BandRules.validateName("가".repeat(BandRules.BAND_NAME_LIMIT)))
+        assertNotNull(BandRules.validateName("가".repeat(BandRules.BAND_NAME_LIMIT + 1)))
     }
 
     @Test fun codeIsNormalized() {
@@ -40,8 +40,8 @@ class BandRulesTest {
 
     @Test fun emojiCountsAsOneLetter() {
         assertEquals(3, BandRules.length("🎸락"+"🔥"))
-        val long = "🎸".repeat(BandRules.NAME_MAX + 5)
-        assertEquals(BandRules.NAME_MAX, BandRules.length(BandRules.limitName(long)))
-        assertNull(BandRules.validateName("🎸".repeat(BandRules.NAME_MAX)))
+        val long = "🎸".repeat(BandRules.BAND_NAME_LIMIT + 5)
+        assertEquals(BandRules.BAND_NAME_LIMIT, BandRules.length(BandRules.limitName(long)))
+        assertNull(BandRules.validateName("🎸".repeat(BandRules.BAND_NAME_LIMIT)))
     }
 }

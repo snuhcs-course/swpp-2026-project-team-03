@@ -59,6 +59,8 @@ object Demo {
      * 개인 연습용 곡 이름: 원래 곡 이름 뒤에 연습할 악기를 붙인다 (예: '사건의 지평선_드럼'). 이미 붙어 있으면 그대로.
      * 기타 2대도 '_기타'. 곡 이름 칸 길이 제한(60자)은 붙인 뒤에도 지킨다(긴 곡 이름 쪽을 줄임).
      */
+    fun practiceTitle(lineup: List<String>, title: String) = personalTitle(lineup, title)
+
     fun personalTitle(lineup: Collection<String>, title: String): String {
         val inst = SCORE_ORDER.firstOrNull { it in lineup }?.let { if (it == GUITAR2) "guitar" else it } ?: return title
         val suffix = "_" + kor(inst)

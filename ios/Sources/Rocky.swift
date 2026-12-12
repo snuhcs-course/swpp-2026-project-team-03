@@ -127,7 +127,10 @@ struct PartsPicker: View {
 
 struct Login: View {
     @EnvironmentObject var s: Session
-    @State private var email = "", password = "", nickname = "", code = ""
+    @State private var email = ""
+    @State private var password = ""
+    @State private var nickname = ""
+    @State private var code = ""
     @State private var key = Vault.read("key")
     @State private var parts = [String]()
     @State private var mode = 0
@@ -212,24 +215,6 @@ struct Login: View {
             s.api = API(key: api.key, token: login.token)
             s.user = login.user
             try await s.restore()
-        }
-    }
-}
-
-struct Home: View {
-    @EnvironmentObject var s: Session
-    let user: Account
-    var body: some View {
-        NavigationStack {
-            Form {
-                Text(user.nickname)
-                Button(tr("로그아웃", "Sign out")) {
-                    s.perform {
-                        _ = try? await s.api.data("/auth/logout", "POST", [:])
-                        s.clear()
-                    }
-                }
-            }.navigationTitle("ROCKY")
         }
     }
 }

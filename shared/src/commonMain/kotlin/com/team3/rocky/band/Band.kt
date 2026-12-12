@@ -64,7 +64,7 @@ sealed class BandResult {
 
 /** 밴드 이름·초대 코드 규칙. 화면과 저장소가 같은 규칙을 쓰도록 한곳에 모은다. */
 object BandRules {
-    const val NAME_MAX = 20
+    const val BAND_NAME_LIMIT = 20
     const val CODE_LENGTH = 6
     /** 한 밴드의 최대 인원 (방장 포함). 서버 accounts.MEMBERS_MAX와 같다. */
     const val MEMBERS_MAX = 8
@@ -80,15 +80,15 @@ object BandRules {
     private fun pairedLow(s: String, i: Int) =
         i > 0 && s[i].isLowSurrogate() && s[i - 1].isHighSurrogate()
 
-    /** [NAME_MAX]자를 넘으면 자른다. 이모티콘이 반으로 잘리지 않게 글자 단위로 자른다. */
-    fun limitName(s: String) = if (length(s) <= NAME_MAX) s else s.substring(0, s.indices.filterNot { pairedLow(s, it) }[NAME_MAX])
+    /** [BAND_NAME_LIMIT]자를 넘으면 자른다. 이모티콘이 반으로 잘리지 않게 글자 단위로 자른다. */
+    fun limitName(s: String) = if (length(s) <= BAND_NAME_LIMIT) s else s.substring(0, s.indices.filterNot { pairedLow(s, it) }[BAND_NAME_LIMIT])
 
     /** 문제가 없으면 null, 있으면 화면에 보여줄 메시지. */
     fun validateName(raw: String): String? {
         val name = raw.trim()
         return when {
             name.isEmpty() -> tr("밴드 이름을 입력해 주세요", "Please enter a band name")
-            length(name) > NAME_MAX -> tr("밴드 이름은 ${NAME_MAX}자까지 쓸 수 있어요", "Band names can be up to $NAME_MAX characters")
+            length(name) > BAND_NAME_LIMIT -> tr("밴드 이름은 ${BAND_NAME_LIMIT}자까지 쓸 수 있어요", "Band names can be up to $BAND_NAME_LIMIT characters")
             else -> null
         }
     }

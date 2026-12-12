@@ -3,7 +3,7 @@ package com.team3.rocky
 
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import android.widget.Toast
+import com.team3.rocky.showMessage
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -106,7 +106,7 @@ fun BandStageScreen(
         when (key) {
             "guitar" -> onChange(Demo.setGuitarCount(lineup, if (guitars > 0) 0 else 1))
             Demo.GUITAR2 -> when (guitars) {
-                0 -> Toast.makeText(ctx, tr("기타 1을 먼저 골라 주세요", "Pick Guitar 1 first"), Toast.LENGTH_SHORT).show()
+                0 -> showMessage(ctx, tr("기타 1을 먼저 골라 주세요", "Pick Guitar 1 first"))
                 1 -> onChange(Demo.setGuitarCount(lineup, 2))
                 else -> onChange(Demo.setGuitarCount(lineup, 1))
             }

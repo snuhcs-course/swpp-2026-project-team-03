@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
-import android.widget.Toast
+import com.team3.rocky.showMessage
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
@@ -119,6 +119,7 @@ import com.team3.rocky.server.ScoreStore
 import com.team3.rocky.server.RockyApi
 import com.team3.rocky.score.MeasureBox
 import com.team3.rocky.score.MeasureClock
+import com.team3.rocky.score.fromFile
 import com.team3.rocky.score.MeasureLayout
 import com.team3.rocky.score.PrintedMeasures
 import com.team3.rocky.score.ScoreLayout
@@ -254,7 +255,7 @@ fun ResultScreen(
         if (path == null) {
             resetPlayback()
             AppEvents.error("no_audio_for_part", work.jobId)
-            Toast.makeText(ctx, tr("이 파트는 소리가 없어요", "No audio for this part"), Toast.LENGTH_SHORT).show()
+            showMessage(ctx, tr("이 파트는 소리가 없어요", "No audio for this part"))
             return false
         }
         return try {
@@ -277,7 +278,7 @@ fun ResultScreen(
             true
         } catch (e: Exception) {
             AppEvents.error("playback_failed", work.jobId)
-            Toast.makeText(ctx, tr("재생할 수 없어요", "Can't play this"), Toast.LENGTH_SHORT).show()
+            showMessage(ctx, tr("재생할 수 없어요", "Can't play this"))
             resetPlayback()
             false
         }
@@ -438,10 +439,8 @@ fun ResultScreen(
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 AppEvents.error("key_change_failed", work.jobId)
-                Toast.makeText(
-                    ctx, tr("키를 바꾸지 못했어요. 인터넷을 확인하고 다시 해 주세요.", "Couldn't change the key. Check the internet and try again."),
-                    Toast.LENGTH_LONG,
-                ).show()
+                showMessage(
+                    ctx, tr("키를 바꾸지 못했어요. 인터넷을 확인하고 다시 해 주세요.", "Couldn't change the key. Check the internet and try again."), long = true)
             } finally {
                 changingKey = false
             }
@@ -538,7 +537,7 @@ fun ResultScreen(
             }, modifier = Modifier.fillMaxWidth())
             else CommentCard(comment, onChange = { comment = it.take(1000) }, onSubmit = {
                 RatingStore.comment(ctx, work, comment); finished = true
-                Toast.makeText(ctx, tr("고마워요! ROCKY가 더 좋아지는 데 쓸게요", "Thanks! It helps ROCKY get better"), Toast.LENGTH_SHORT).show()
+                showMessage(ctx, tr("고마워요! ROCKY가 더 좋아지는 데 쓸게요", "Thanks! It helps ROCKY get better"))
             }, modifier = Modifier.fillMaxWidth())
         }
     }

@@ -3,7 +3,7 @@ package com.team3.rocky.auth
 
 import com.team3.rocky.telemetry.AppEvents
 import android.net.Uri
-import android.widget.Toast
+import com.team3.rocky.showMessage
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -503,8 +503,7 @@ fun PasswordResetScreen(auth: AuthRepository, onBack: () -> Unit, onDone: () -> 
         scope.launch {
             when (val r = auth.resetPassword(sentTo ?: email, code, password, confirm)) {
                 CodeResult.Ok -> {
-                    Toast.makeText(ctx, tr("비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요", "Password changed. Log in with the new one"),
-                        Toast.LENGTH_LONG).show()
+                    showMessage(ctx, tr("비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요", "Password changed. Log in with the new one"), long = true)
                     onDone()
                 }
                 is CodeResult.Error -> if (r.field != null) errors = mapOf(r.field to r.message) else message = r.message
@@ -621,7 +620,7 @@ fun AccountScreen(
         if (uri != null) {
             val preview = ProfileStore.preview(ctx, uri)
             if (preview != null) { newPhoto = uri; newPreview = preview; removePhoto = false }
-            else Toast.makeText(ctx, tr("사진을 불러오지 못했어요", "Couldn't load the photo"), Toast.LENGTH_SHORT).show()
+            else showMessage(ctx, tr("사진을 불러오지 못했어요", "Couldn't load the photo"))
         }
     }
     // 화면 모드와 언어도 닉네임·사진처럼 바꾸면 '수정' 버튼이 켜지고, 눌러야 적용된다 (2차 UAT).
@@ -644,7 +643,7 @@ fun AccountScreen(
                 else -> true
             }
             if (!photoOk) {
-                Toast.makeText(ctx, tr("사진을 불러오지 못했어요", "Couldn't load the photo"), Toast.LENGTH_SHORT).show()
+                showMessage(ctx, tr("사진을 불러오지 못했어요", "Couldn't load the photo"))
                 busy = false
                 return@launch
             }
@@ -657,7 +656,7 @@ fun AccountScreen(
                     if (lang != AppSettings.lang) AppSettings.setLang(ctx, lang)
                     // 다른 폰에서 로그인해도 같은 화면 모드·언어가 되게 서버에도 저장한다.
                     if (settingsChanged) ProfileSync.pushSettings(ctx)
-                    onUpdated(it); Toast.makeText(ctx, tr("내 정보를 수정했어요", "Profile updated"), Toast.LENGTH_SHORT).show()
+                    onUpdated(it); showMessage(ctx, tr("내 정보를 수정했어요", "Profile updated"))
                 }
                 .onFailure { error = it.message }
             busy = false
