@@ -78,6 +78,8 @@ android {
 }
 
 dependencies {
+    implementation(project(":shared"))
+    implementation("app.cash.sqldelight:android-driver:2.2.1")
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)

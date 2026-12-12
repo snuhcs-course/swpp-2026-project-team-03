@@ -69,6 +69,19 @@ class ServerAccountsTest {
         }
     }
 
+    @Test fun malformedTakenNeverMeansAvailable() {
+        for (body in listOf("{}", """{"taken":null}""", """{"taken":"false"}""", """{"taken":0}""", "{")) {
+            FakeHttp(mapOf(
+                "GET /auth/taken?email=a%40b.com" to json(200, body),
+                "GET /auth/taken?nickname=test" to json(200, body),
+            )).use { server ->
+                val api = accounts(server)
+                org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { api.emailTaken("a@b.com") }
+                org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { api.nicknameTaken("test", null) }
+            }
+        }
+    }
+
     @Test fun takenChecks() {
         FakeHttp(mapOf(
             "GET /auth/taken?email=a%40b.com" to json(200, """{"taken":true}"""),
@@ -91,7 +104,7 @@ class ServerAccountsTest {
         val u = User(7, "c@d.com", "닉", listOf("piano", "drums"), AuthProvider.GOOGLE, 42)
         assertEquals(u, ServerAccounts.user(ServerAccounts.toJson(u)))
         val odd = JSONObject(userJson).put("provider", "KAKAO")
-        assertEquals(AuthProvider.EMAIL, ServerAccounts.user(odd).provider)
+        assertEquals(AuthProvider.EMAIL, ServerAccounts.user(com.team3.rocky.server.parseObject(odd.toString())).provider)
     }
 
     // ---------- 한 계정은 한 폰에서만 (11/26) ----------

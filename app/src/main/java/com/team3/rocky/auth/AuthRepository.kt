@@ -7,7 +7,7 @@ import com.team3.rocky.tr
 import com.team3.rocky.server.MemberApiException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
+import com.team3.rocky.server.parseObject
 import java.io.IOException
 
 sealed class AuthResult {
@@ -114,14 +114,14 @@ class AuthRepository(
         AuthResult.Success(s.user)
     }
 
-    /** 회원가입 화면에서 입력하는 동안 바로 알려주기 위한 중복 확인. 서버에 닿지 않으면 false (가입할 때 다시 확인한다). */
-    suspend fun isEmailTaken(email: String): Boolean = withContext(Dispatchers.IO) {
-        runCatching { accounts.emailTaken(SignUpValidator.normalizeEmail(email)) }.getOrDefault(false)
+    /** 회원가입 화면에서 입력하는 동안 바로 알려주기 위한 중복 확인. 확인에 실패하면 null이고 가입할 때 다시 확인한다. */
+    suspend fun isEmailTaken(email: String): Boolean? = withContext(Dispatchers.IO) {
+        runCatching { accounts.emailTaken(SignUpValidator.normalizeEmail(email)) }.getOrNull()
     }
 
-    suspend fun isNicknameTaken(nickname: String, exceptUserId: Long? = null): Boolean = withContext(Dispatchers.IO) {
+    suspend fun isNicknameTaken(nickname: String, exceptUserId: Long? = null): Boolean? = withContext(Dispatchers.IO) {
         val me = session()?.takeIf { exceptUserId != null && it.user.id == exceptUserId }
-        runCatching { accounts.nicknameTaken(nickname.trim(), me) }.getOrDefault(false)
+        runCatching { accounts.nicknameTaken(nickname.trim(), me) }.getOrNull()
     }
 
     /** 내 정보 수정. 성공하면 바뀐 회원 정보를, 실패하면 화면에 보여줄 메시지를 돌려준다. */
@@ -184,7 +184,7 @@ class AuthRepository(
 
     private fun session(): Session? {
         if (prefs.getLong(KEY_USER_ID, NO_USER) == NO_USER) return null
-        val user = prefs.getString(KEY_USER, null)?.let { runCatching { ServerAccounts.user(JSONObject(it)) }.getOrNull() }
+        val user = prefs.getString(KEY_USER, null)?.let { runCatching { ServerAccounts.user(parseObject(it)) }.getOrNull() }
             ?: return null
         val token = prefs.getString(KEY_TOKEN, "").orEmpty()
         // 서버를 쓰는데 토큰이 없으면 예전(폰 안에만 저장하던) 로그인이다. 다시 로그인하게 한다.

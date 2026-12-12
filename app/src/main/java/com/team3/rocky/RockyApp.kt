@@ -10,7 +10,7 @@ import com.team3.rocky.server.ServerCleanup
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
 import android.net.Uri
-import android.widget.Toast
+import com.team3.rocky.showMessage
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -267,10 +267,8 @@ fun RockyApp() {
             if (ok) go(Screen.Result(work, myPart = part))
             else {
                 AppEvents.error("score_download_failed", job)
-                Toast.makeText(
-                    ctx, tr("악보를 받지 못했어요. 인터넷 연결을 확인해 주세요", "Couldn't get the score. Check your internet connection"),
-                    Toast.LENGTH_LONG,
-                ).show()
+                showMessage(
+                    ctx, tr("악보를 받지 못했어요. 인터넷 연결을 확인해 주세요", "Couldn't get the score. Check your internet connection"), long = true)
             }
         }
     }
@@ -1289,7 +1287,7 @@ fun StorageTab(modifier: Modifier, onOpen: (Work) -> Unit, onShare: (List<Work>)
                         ServerCleanup.deleteWork(ctx, w.id)
                     }
                     works = WorkStore.load(ctx); deleting = null; stopSelecting()
-                    Toast.makeText(ctx, tr("삭제했어요", "Deleted"), Toast.LENGTH_SHORT).show()
+                    showMessage(ctx, tr("삭제했어요", "Deleted"))
                 }) { Text(tr("삭제", "Delete"), color = cs.error) }
             },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text(tr("취소", "Cancel")) } },
@@ -1306,7 +1304,7 @@ fun StorageTab(modifier: Modifier, onOpen: (Work) -> Unit, onShare: (List<Work>)
                 AuthRepository.currentUserId(ctx)?.let { uid -> scope.launch { bands.renameMyWork(uid, w.id, t) } }
                 works = WorkStore.load(ctx)
                 renaming = null
-                Toast.makeText(ctx, tr("이름을 바꿨어요", "Renamed"), Toast.LENGTH_SHORT).show()
+                showMessage(ctx, tr("이름을 바꿨어요", "Renamed"))
             },
         )
     }
@@ -1343,7 +1341,7 @@ fun UploadScreen(onBack: () -> Unit, onStart: (title: String, audio: AudioFile) 
             val name = fileName(ctx, uri)
             if (!isSupportedAudio(name)) {
                 AppEvents.log("file_rejected", props = mapOf("reason" to "unsupported", "format" to audioFormat(name)))
-                Toast.makeText(ctx, tr("MP3·WAV·FLAC·OGG 파일만 고를 수 있어요", "Please pick an MP3, WAV, FLAC or OGG file"), Toast.LENGTH_LONG).show()
+                showMessage(ctx, tr("MP3·WAV·FLAC·OGG 파일만 고를 수 있어요", "Please pick an MP3, WAV, FLAC or OGG file"), long = true)
                 return@rememberLauncherForActivityResult
             }
             checking = true

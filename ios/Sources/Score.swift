@@ -1,0 +1,355 @@
+import SwiftUI
+import PDFKit
+import AVFoundation
+import RockyKit
+
+struct Part: Decodable {
+    let pdf: String
+    let midi, mp3, measures: String?
+}
+
+struct Manifest: Decodable {
+    let full_band: Part
+    let instruments: [String: Part]
+    let audio_expires_at: Double?
+    let generated_parts, faint_parts: [String]?
+}
+
+private struct Positions: Decodable {
+    let version: Int
+    let unit: String
+    let pages: [[Double]]
+    let measures: [[[Double]]]
+
+    func box(_ index: Int, in document: PDFDocument) -> (PDFPage, CGRect)? {
+        guard version == 1, unit == "pt", measures.indices.contains(index),
+              let b = measures[index].first, b.count == 5, b[0] >= 0, b[0] < Double(pages.count),
+              let page = document.page(at: Int(b[0])) else { return nil }
+        let size = pages[Int(b[0])]
+        guard size.count == 2, size[0] > 0, size[1] > 0 else { return nil }
+        let bounds = page.bounds(for: .mediaBox)
+        let x = bounds.width / size[0], y = bounds.height / size[1]
+        return (page, CGRect(x: bounds.minX + b[1] * x, y: bounds.maxY - (b[2] + b[4]) * y,
+                             width: b[3] * x, height: b[4] * y))
+    }
+}
+
+@MainActor
+private final class Playback: ObservableObject {
+    @Published var playing = false
+    @Published var time = 0.0
+    @Published var duration = 0.0
+    @Published var clock: MeasureClock?
+    var audio: AVAudioPlayer?
+    var midi: AVMIDIPlayer?
+    var index: Int { Int(clock?.measureAt(ms: Int64(time * 1000)) ?? 0) }
+
+    func reset() {
+        audio?.stop()
+        midi?.stop()
+        audio = nil
+        midi = nil
+        clock = nil
+        playing = false
+        duration = 0
+        time = 0
+    }
+
+    func prepare(_ mp3: URL?, _ notes: URL?, allowed: Bool) {
+        if let notes, let bytes = try? Data(contentsOf: notes) {
+            clock = MeasureClock.companion.fromBase64(data: bytes.base64EncodedString())
+        }
+        guard allowed else { return }
+        if let mp3 { audio = try? AVAudioPlayer(contentsOf: mp3) }
+        if audio == nil, let notes { midi = try? AVMIDIPlayer(contentsOf: notes, soundBankURL: nil) }
+        duration = audio?.duration ?? midi?.duration ?? 0
+    }
+
+    func toggle() throws {
+        if playing {
+            audio?.pause()
+            midi?.stop()
+            playing = false
+        } else {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playback)
+            try session.setActive(true)
+            if time >= duration { seek(0) }
+            if let audio { playing = audio.play() }
+            else if let midi { midi.currentPosition = time; midi.play(nil); playing = true }
+        }
+    }
+
+    func seek(_ seconds: Double) {
+        time = min(duration, max(0, seconds))
+        audio?.currentTime = time
+        midi?.currentPosition = time
+    }
+
+    func update() {
+        guard playing else { return }
+        time = audio?.currentTime ?? midi?.currentPosition ?? 0
+        if !(audio?.isPlaying ?? midi?.isPlaying ?? false) { playing = false }
+    }
+}
+
+private struct SheetMusic: UIViewRepresentable {
+    let document: PDFDocument
+    let positions: Positions?
+    let measure: Int
+    let follow: Bool
+    let seek: (Int) -> Void
+
+    final class Coordinator: NSObject {
+        var parent: SheetMusic
+        var highlight: PDFAnnotation?
+        var last = -1
+        init(_ parent: SheetMusic) { self.parent = parent }
+
+        @objc func tapped(_ gesture: UITapGestureRecognizer) {
+            guard let pdf = gesture.view as? PDFView, let positions = parent.positions else { return }
+            let point = gesture.location(in: pdf)
+            guard let page = pdf.page(for: point, nearest: false) else { return }
+            let p = pdf.convert(point, to: page)
+            for index in positions.measures.indices {
+                if let (candidate, rect) = positions.box(index, in: parent.document),
+                   candidate === page, rect.contains(p) {
+                    parent.seek(index)
+                    return
+                }
+            }
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+    func makeUIView(context: Context) -> PDFView {
+        let view = PDFView()
+        view.autoScales = true
+        view.displayMode = .singlePageContinuous
+        view.displayDirection = .vertical
+        view.addGestureRecognizer(UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped(_:))))
+        return view
+    }
+    func updateUIView(_ view: PDFView, context: Context) {
+        let c = context.coordinator
+        c.parent = self
+        if view.document !== document {
+            view.document = document
+            c.last = -1
+        }
+        guard c.last != measure, let (page, rect) = positions?.box(measure, in: document) else { return }
+        c.last = measure
+        if let old = c.highlight { old.page?.removeAnnotation(old) }
+        let marker = PDFAnnotation(bounds: rect, forType: .square, withProperties: nil)
+        marker.color = .clear
+        marker.interiorColor = .systemOrange.withAlphaComponent(0.22)
+        page.addAnnotation(marker)
+        c.highlight = marker
+        if follow && !view.bounds.contains(view.convert(rect, from: page)) { view.go(to: rect, on: page) }
+    }
+}
+
+struct ScoreView: View {
+    @EnvironmentObject var s: Session
+    let song: Song
+    let owner: Int
+    @State private var manifest: Manifest?
+    @State private var document: PDFDocument?
+    @State private var positions: Positions?
+    @State private var pdf: URL?
+    @State private var midi: URL?
+    @State private var part = "band"
+    @State private var shift = 0
+    @State private var stars = 5
+    @State private var comment = ""
+    @State private var rating = false
+    @State private var failure: String?
+    @State private var attempt = 0
+    @State private var follow = true
+    @State private var expires = Date.distantPast
+    @StateObject private var playback = Playback()
+
+    private var choices: [String] {
+        let keys = manifest?.instruments.keys.sorted() ?? []
+        return ["band"] + keys
+    }
+
+    private func label(_ key: String) -> String {
+        let name = key == "guitar_1" ? tr("기타 1", "Guitar 1") : partName(key == "guitar_2" ? "guitar2" : key)
+        let generated = manifest?.generated_parts?.contains(key) == true
+        let faint = manifest?.faint_parts?.contains(key) == true
+        return name + (generated ? " ✨" : "") + (faint ? " ⚠️" : "")
+    }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack {
+                Picker(tr("파트", "Part"), selection: $part) {
+                    ForEach(choices, id: \.self) { Text(label($0)).tag($0) }
+                }
+                Spacer()
+                Picker(tr("키", "Key"), selection: $shift) {
+                    ForEach(-12...12, id: \.self) { Text($0 == 0 ? tr("원키", "Original") : String(format: "%+d", $0)).tag($0) }
+                }
+                Menu {
+                    if let pdf { ShareLink(item: pdf) { Text("PDF") } }
+                    if let midi { ShareLink(item: midi) { Text("MIDI") } }
+                    Button(tr("평가하기", "Rate")) { rating = true }
+                    Toggle(tr("악보 따라가기", "Follow score"), isOn: $follow)
+                } label: { Image(systemName: "ellipsis.circle").font(.title2) }
+            }.padding(.horizontal)
+            if let document {
+                SheetMusic(document: document, positions: positions, measure: playback.index, follow: follow) { index in
+                    if let ms = playback.clock?.seekPositionMs(measure: Int32(index)) {
+                        playback.seek(ms.doubleValue / 1000)
+                    }
+                }
+            } else if let failure {
+                ContentUnavailableView {
+                    Label(tr("악보를 열지 못했어요", "Cannot open score"), systemImage: "music.note")
+                } description: { Text(failure) } actions: {
+                    Button(tr("다시 시도", "Retry")) { attempt += 1 }
+                }
+            } else { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
+            if playback.duration > 0 {
+                HStack {
+                    Button {
+                        do { try playback.toggle() } catch { s.handle(error) }
+                    } label: { Image(systemName: playback.playing ? "pause.fill" : "play.fill") }
+                    Slider(value: Binding(get: { playback.time }, set: playback.seek), in: 0...playback.duration)
+                    Text(String(format: "%d:%02d", Int(playback.time) / 60, Int(playback.time) % 60))
+                        .monospacedDigit()
+                }.padding()
+            } else if document != nil && expires <= Date() {
+                Text(tr("음원 재생 기간이 끝났어요", "Audio has expired")).font(.footnote)
+            }
+        }
+        .navigationTitle(song.title).navigationBarTitleDisplayMode(.inline)
+        .task(id: "\(part)-\(shift)-\(attempt)") {
+            do { try await load() }
+            catch {
+                if !Task.isCancelled {
+                    failure = error.localizedDescription
+                    if error is SessionExpired { s.handle(error) }
+                }
+            }
+        }
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(150))
+                if playback.duration > 0 && Date() >= expires { playback.reset() }
+                playback.update()
+            }
+        }
+        .onDisappear { playback.reset() }
+        .sheet(isPresented: $rating) {
+            Form {
+                Stepper("★ \(stars) / 5", value: $stars, in: 1...5)
+                TextField(tr("한 줄 의견", "Feedback"), text: $comment)
+                Button(tr("보내기", "Submit")) {
+                    guard let id = song.job_id else { return }
+                    rating = false
+                    s.perform {
+                        _ = try await s.api.data("/jobs/\(id)/rating", "PUT",
+                            ["stars": stars, "comment": comment, "title": song.title, "instruments": song.instruments])
+                    }
+                }
+            }.presentationDetents([.medium])
+        }
+    }
+
+    private func load() async throws {
+        playback.reset()
+        failure = nil
+        document = nil
+        positions = nil
+        pdf = nil
+        midi = nil
+        guard let job = song.job_id, validJob(job) else { throw RockyError(tr("작업 번호가 없어요", "No job ID")) }
+        let route = "/jobs/" + job + (shift == 0 ? "" : "/transpositions/\(shift)")
+        let folder = libraryFolder(owner).appendingPathComponent(job).appendingPathComponent(String(shift))
+        let metadata = folder.appendingPathComponent("result.json")
+        let data: Data
+        if let cached = try? Data(contentsOf: metadata) {
+            data = cached
+        } else {
+            data = try await fetchManifest(route, transposed: shift != 0)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try data.write(to: metadata, options: .atomic)
+        }
+        let result = try JSONDecoder().decode(Manifest.self, from: data)
+        try Task.checkCancellation()
+        manifest = result
+        if song.personal == true && part == "band" && attempt == 0, let first = song.instruments.first {
+            let key = first == "guitar" && result.instruments["guitar_1"] != nil ? "guitar_1" : first
+            if result.instruments[key] != nil { attempt = 1; part = key; return }
+        }
+        guard let entry = part == "band" ? result.full_band : result.instruments[part] else { part = "band"; return }
+        let saved = (try? metadata.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date()
+        expires = result.audio_expires_at.map { Date(timeIntervalSince1970: $0) } ?? saved.addingTimeInterval(86400)
+        if expires <= Date() { purgeAudio(in: folder) }
+
+        func file(_ relative: String?) async throws -> URL? {
+            guard let relative else { return nil }
+            guard !relative.contains(".."), !relative.hasPrefix("/"), !relative.contains("%"),
+                  !relative.contains("?"), !relative.contains("#") else { throw URLError(.badURL) }
+            let local = folder.appendingPathComponent(relative)
+            if !FileManager.default.fileExists(atPath: local.path) {
+                try await s.api.download(route + "/files/" + relative, to: local)
+            }
+            return local
+        }
+
+        guard let url = try await file(entry.pdf), let score = PDFDocument(url: url) else { throw RockyError("PDF") }
+        try Task.checkCancellation()
+        pdf = url
+        document = score
+        let notes = try? await file(entry.midi ?? result.full_band.midi)
+        let boxes = try? await file(entry.measures)
+        let mp3 = expires > Date() ? try? await file(entry.mp3) : nil
+        try Task.checkCancellation()
+        if let boxes { positions = try? JSONDecoder().decode(Positions.self, from: Data(contentsOf: boxes)) }
+        midi = notes
+        playback.prepare(mp3, entry.midi == nil ? nil : notes, allowed: expires > Date())
+        if entry.midi == nil, let notes, let bytes = try? Data(contentsOf: notes) {
+            playback.clock = MeasureClock.companion.fromBase64(data: bytes.base64EncodedString())
+            midi = nil
+        }
+    }
+
+    private func fetchManifest(_ path: String, transposed: Bool) async throws -> Data {
+        if !transposed { return try await s.api.data(path + "/result") }
+        var data = try await s.api.data(path, "POST")
+        for _ in 0..<400 {
+            let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            if json?["full_band"] != nil { return data }
+            if json?["state"] as? String == "failed" { throw RockyError(json?["error"] as? String ?? "Transpose") }
+            try await Task.sleep(for: .milliseconds(1500))
+            data = try await s.api.data(path)
+        }
+        throw URLError(.timedOut)
+    }
+}
+
+func purgeAudio(in folder: URL) {
+    let fm = FileManager.default
+    guard let entries = fm.enumerator(at: folder, includingPropertiesForKeys: nil) else { return }
+    for case let file as URL in entries where file.pathExtension.lowercased() == "mp3" {
+        try? fm.removeItem(at: file)
+    }
+}
+
+func purgeExpiredScores(in folder: URL) async {
+    await Task.detached(priority: .utility) { removeExpiredAudio(in: folder) }.value
+}
+
+private func removeExpiredAudio(in folder: URL) {
+    guard let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.creationDateKey]) else { return }
+    for case let url as URL in files where url.lastPathComponent == "result.json" {
+        guard let data = try? Data(contentsOf: url),
+              let manifest = try? JSONDecoder().decode(Manifest.self, from: data) else { continue }
+        let created = (try? url.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date()
+        let until = manifest.audio_expires_at.map { Date(timeIntervalSince1970: $0) } ?? created.addingTimeInterval(86400)
+        if until <= Date() { purgeAudio(in: url.deletingLastPathComponent()) }
+    }
+}

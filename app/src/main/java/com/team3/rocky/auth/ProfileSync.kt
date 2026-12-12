@@ -4,13 +4,12 @@ import android.content.Context
 import com.team3.rocky.AppSettings
 import com.team3.rocky.Lang
 import com.team3.rocky.ProfileStore
-import com.team3.rocky.server.Backend
-import com.team3.rocky.server.MemberApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import org.json.JSONObject
+import kotlinx.serialization.json.*
+import com.team3.rocky.server.*
 
 /**
  * '내 정보'를 계정에 붙여서 어느 폰에서 로그인해도 같게 한다 (보관함은 [com.team3.rocky.server.LibrarySync]).
@@ -21,26 +20,20 @@ object ProfileSync {
     data class Pulled(val user: User?, val photoChanged: Boolean, val dark: Boolean?, val lang: Lang?)
 
     /** GET /me의 settings. 어느 폰에서도 정한 적 없으면 null. */
-    internal fun settingsOf(me: JSONObject): Pair<Boolean?, Lang?> {
-        val s = me.optJSONObject("settings") ?: return null to null
-        val dark = if (s.has("dark") && !s.isNull("dark")) s.getBoolean("dark") else null
-        val lang = if (s.has("lang") && !s.isNull("lang")) Lang.entries.firstOrNull { it.code == s.getString("lang") } else null
-        return dark to lang
+    internal fun settingsOf(me: JsonObject): Pair<Boolean?, Lang?> {
+        val settings = me["settings"] as? JsonObject ?: return null to null
+        return settings["dark"]?.jsonPrimitive?.booleanOrNull to
+            Lang.entries.firstOrNull { it.code == settings.optional("lang") }
     }
 
-    internal fun photoAtOf(me: JSONObject): Long? =
-        if (me.has("photo_at") && !me.isNull("photo_at")) me.getLong("photo_at") else null
+    internal fun photoAtOf(me: JsonObject) = me.optional("photo_at")?.toLongOrNull()
 
-    /**
-     * 서버의 '내 정보'를 받아 이 폰에 저장한다. IO 스레드에서 부른다. 서버에 닿지 않으면 예외.
-     * 서버에 다크 모드·언어가 아직 없으면(처음 쓰는 계정) 이 폰의 값을 올린다.
-     */
     fun pull(ctx: Context): Pulled? {
         if (Backend.local) return null
         val app = ctx.applicationContext
         val token = AuthRepository.token(app) ?: return null
         val userId = AuthRepository.currentUserId(app) ?: return null
-        val me = JSONObject(MemberApi.from(app, token).get("/me"))
+        val me = parseObject(MemberApi.from(app, token).get("/me"))
         val user = ServerAccounts.user(me).takeIf { it.id == userId } ?: return null
         val userChanged = AuthRepository.refreshUser(app, user)
         val photoChanged = runCatching { ProfileStore.syncOwn(app, token, userId, photoAtOf(me)) }.getOrDefault(false)
@@ -71,7 +64,10 @@ object ProfileSync {
 
     private fun push(ctx: Context, token: String) {
         MemberApi.from(ctx, token).call("PUT", "/me/settings",
-            JSONObject().put("dark", AppSettings.dark).put("lang", AppSettings.lang.code))
+            buildJsonObject {
+                put("dark", AppSettings.dark)
+                put("lang", AppSettings.lang.code)
+            })
         setUnsent(ctx, false)
     }
 

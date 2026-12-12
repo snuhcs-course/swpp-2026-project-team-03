@@ -1,6 +1,8 @@
 // AI-generated with Claude Code, 2026-11-01
 package com.team3.rocky.server
 
+import kotlinx.serialization.json.*
+
 import android.content.Context
 import java.io.File
 
@@ -146,19 +148,24 @@ object ScoreStore {
 
     /** 폰에 저장하는 result.json. [ApiJson.result]로 다시 읽는다. */
     internal fun toJson(r: JobResult): String {
-        fun part(p: ScorePart) = org.json.JSONObject().put("pdf", p.pdf).put("midi", p.midi ?: org.json.JSONObject.NULL)
-            .put("pages", p.pages ?: org.json.JSONObject.NULL).put("mp3", p.mp3 ?: org.json.JSONObject.NULL)
-            .put("measures", p.measures ?: org.json.JSONObject.NULL)
-        val inst = org.json.JSONObject()
-        r.instruments.forEach { (k, v) -> inst.put(k, part(v)) }
-        return org.json.JSONObject()
-            .put("id", r.id).put("title", r.title)
-            .put("full_band", part(r.fullBand)).put("instruments", inst)
-            .put("original_parts", org.json.JSONArray(r.originalParts))
-            .put("generated_parts", org.json.JSONArray(r.generatedParts))
-            .put("faint_parts", org.json.JSONArray(r.faintParts))
-            .put("guitars_delivered", r.guitarsDelivered ?: org.json.JSONObject.NULL)
-            .put("audio_expires_at", r.audioExpiresAt?.let { it / 1000.0 } ?: org.json.JSONObject.NULL)
-            .toString()
+        fun part(p: ScorePart) = buildJsonObject {
+            put("pdf", p.pdf)
+            put("midi", p.midi)
+            put("pages", p.pages)
+            put("mp3", p.mp3)
+            put("measures", p.measures)
+        }
+        return buildJsonObject {
+            put("id", r.id)
+            put("title", r.title)
+            put("full_band", part(r.fullBand))
+            put("instruments", JsonObject(r.instruments.mapValues { part(it.value) }))
+            put("original_parts", r.originalParts.asJson())
+            put("generated_parts", r.generatedParts.asJson())
+            put("faint_parts", r.faintParts.asJson())
+            put("original_guitars", r.originalGuitars)
+            put("guitars_delivered", r.guitarsDelivered)
+            put("audio_expires_at", r.audioExpiresAt?.let { it / 1000.0 })
+        }.toString()
     }
 }

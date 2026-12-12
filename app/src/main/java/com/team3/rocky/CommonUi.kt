@@ -255,7 +255,7 @@ object ProfileStore {
         if (remove) { api.bytes("DELETE", "/me/photo"); setKnownAt(ctx, userId, null) }
         else {
             val reply = api.bytes("PUT", "/me/photo", file(ctx, userId).readBytes()) ?: return
-            val at = runCatching { org.json.JSONObject(String(reply)).optLong("photo_at", 0L) }.getOrDefault(0L)
+            val at = runCatching { com.team3.rocky.server.parseObject(String(reply))["photo_at"]?.toString()?.toLongOrNull() ?: 0L }.getOrDefault(0L)
             if (at > 0) setKnownAt(ctx, userId, at)
         }
     }

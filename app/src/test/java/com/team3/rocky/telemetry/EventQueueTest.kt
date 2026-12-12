@@ -1,5 +1,7 @@
 package com.team3.rocky.telemetry
 
+import kotlinx.serialization.json.*
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -33,15 +35,15 @@ class EventQueueTest {
             "nickname" to "me", "Bad-Name" to 1, "duration" to 215, "instruments" to listOf("drums", "bass"),
             "stage" to Stage.TRANSCRIBE, "nan" to Double.NaN, "nothing" to null,
         ))
-        assertEquals(setOf("screen", "duration", "instruments", "stage"), props.keys().asSequence().toSet())
-        assertEquals("transcribe", props.getString("stage"))
-        assertEquals(2, props.getJSONArray("instruments").length())
+        assertEquals(setOf("screen", "duration", "instruments", "stage"), props.keys)
+        assertEquals("transcribe", props.getValue("stage").jsonPrimitive.content)
+        assertEquals(2, props.getValue("instruments").jsonArray.size)
     }
 
     @Test fun longTextAndLongListsAreCut() {
         val props = EventNames.props(mapOf("error" to "x".repeat(500), "instruments" to (1..20).map { "p$it" }))
-        assertEquals(EventNames.MAX_TEXT, props.getString("error").length)
-        assertEquals(EventNames.MAX_LIST, props.getJSONArray("instruments").length())
+        assertEquals(EventNames.MAX_TEXT, props.getValue("error").jsonPrimitive.content.length)
+        assertEquals(EventNames.MAX_LIST, props.getValue("instruments").jsonArray.size)
     }
 
     @Test fun onlyServerJobNumbersAreKept() {
@@ -93,17 +95,17 @@ class EventQueueTest {
     @Test fun requestBodyHasTheServerFormatAndNoLogin() {
         val batch = EventBatch("secret-token", listOf(QueuedEvent("rating_sent", 7L, "0123456789ab", """{"stars":4}""", "secret-token")))
         val body = eventsBody(batch, "1.1", "samsung SM-S911N", "Android 14")
-        assertEquals("1.1", body.getString("app_version"))
-        val e = body.getJSONArray("events").getJSONObject(0)
-        assertEquals("rating_sent", e.getString("name"))
-        assertEquals(7L, e.getLong("at"))
-        assertEquals("0123456789ab", e.getString("job_id"))
-        assertEquals(4, e.getJSONObject("props").getInt("stars"))
+        assertEquals("1.1", body.getValue("app_version").jsonPrimitive.content)
+        val e = body.getValue("events").jsonArray[0].jsonObject
+        assertEquals("rating_sent", e.getValue("name").jsonPrimitive.content)
+        assertEquals(7L, e.getValue("at").jsonPrimitive.long)
+        assertEquals("0123456789ab", e.getValue("job_id").jsonPrimitive.content)
+        assertEquals(4, e.getValue("props").jsonObject.getValue("stars").jsonPrimitive.int)
         assertFalse(body.toString().contains("secret-token"))  // the login goes in the header only
     }
 
     @Test fun eventsWithoutAJobNumberOmitIt() {
-        assertFalse(QueuedEvent("app_open", 1L, null, "{}", null).toJson().has("job_id"))
+        assertFalse(QueuedEvent("app_open", 1L, null, "{}", null).toJson().containsKey("job_id"))
     }
 
     @Test fun onlyAnswersThatWillNeverChangeDropABatch() {

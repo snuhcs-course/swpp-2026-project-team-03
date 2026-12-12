@@ -24,3 +24,7 @@ __pycache__/
 
 # Firebase project config (Crashlytics, beta plan I7): each member puts their copy in app/, never in the repo
 google-services.json
+/shared/build/
+/ios/build/
+/ios/*.xcodeproj/
+.kotlin/

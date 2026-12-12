@@ -3,7 +3,7 @@ package com.team3.rocky.server
 
 import com.team3.rocky.progress.JobProgress
 import com.team3.rocky.progress.Stage
-import org.json.JSONObject
+import kotlinx.serialization.json.*
 
 /** GET /jobs/{id} 응답 (server/README.md 참고). */
 data class JobStatus(
@@ -83,7 +83,7 @@ data class JobResult(
 
 object ApiJson {
     fun status(text: String): JobStatus {
-        val o = JSONObject(text)
+        val o = Json.parseToJsonElement(text).jsonObject
         return JobStatus(
             id = o.getString("id"),
             state = o.getString("state"),
@@ -97,41 +97,40 @@ object ApiJson {
             reason = o.stringOrNull("reason"),
             errorCode = o.stringOrNull("error_code"),
             message = o.stringOrNull("message"),
-            retryable = if (o.has("retryable") && !o.isNull("retryable")) o.getBoolean("retryable") else null,
+            retryable = o["retryable"]?.jsonPrimitive?.booleanOrNull,
             retryAfterSec = o.intOrNull("retry_after_sec"),
             retryFrom = o.stringOrNull("retry_from"),
         )
     }
 
     fun result(text: String): JobResult {
-        val o = JSONObject(text)
+        val o = Json.parseToJsonElement(text).jsonObject
         val inst = o.getJSONObject("instruments")
         return JobResult(
             id = o.getString("id"),
             title = o.optString("title"),
             fullBand = part(o.getJSONObject("full_band")),
-            instruments = inst.keys().asSequence().associateWith { part(inst.getJSONObject(it)) },
+            instruments = inst.keys.associateWith { part(inst.getJSONObject(it)) },
             originalParts = o.strings("original_parts"),
             generatedParts = o.strings("generated_parts"),
             faintParts = o.strings("faint_parts"),
             originalGuitars = o.intOrNull("original_guitars"),
             guitarsDelivered = o.intOrNull("guitars_delivered"),
-            audioExpiresAt = if (o.has("audio_expires_at") && !o.isNull("audio_expires_at"))
-                (o.getDouble("audio_expires_at") * 1000).toLong() else null,
+            audioExpiresAt = o["audio_expires_at"]?.jsonPrimitive?.doubleOrNull?.let { (it * 1000).toLong() },
         )
     }
 
-    fun jobId(text: String): String = JSONObject(text).getString("id")
-    fun jobState(text: String): String = JSONObject(text).getString("state")
+    fun jobId(text: String): String = Json.parseToJsonElement(text).jsonObject.getString("id")
+    fun jobState(text: String): String = Json.parseToJsonElement(text).jsonObject.getString("state")
 
-    private fun part(o: JSONObject) =
+    private fun part(o: JsonObject) =
         ScorePart(o.getString("pdf"), o.stringOrNull("midi"), o.intOrNull("pages"), o.stringOrNull("mp3"),
             o.stringOrNull("measures"))
 
-    private fun JSONObject.intOrNull(key: String) = if (has(key) && !isNull(key)) getInt(key) else null
-    private fun JSONObject.stringOrNull(key: String) = if (has(key) && !isNull(key)) getString(key) else null
-    private fun JSONObject.strings(key: String): List<String> {
-        val a = optJSONArray(key) ?: return emptyList()
-        return (0 until a.length()).map { a.getString(it) }
-    }
+    private fun JsonObject.getString(key: String) = getValue(key).jsonPrimitive.content
+    private fun JsonObject.optString(key: String) = stringOrNull(key).orEmpty()
+    private fun JsonObject.getJSONObject(key: String) = getValue(key).jsonObject
+    private fun JsonObject.optInt(key: String, fallback: Int) = intOrNull(key) ?: fallback
+    private fun JsonObject.intOrNull(key: String) = this[key]?.jsonPrimitive?.intOrNull
+    private fun JsonObject.stringOrNull(key: String) = this[key]?.jsonPrimitive?.contentOrNull
 }

@@ -1,0 +1,97 @@
+# ROCKY for iPhone
+
+The iOS target uses SwiftUI, PDFKit, AVFoundation and the shared RockyKit framework.
+Use the Android app branch `app/my-band` as the integration base. The repository's
+`main` branch currently contains a different project layout.
+
+## Run on an Apple Silicon Mac
+
+Use Xcode 16.4 with an installed iOS simulator, JDK 25 and XcodeGen. The deployment
+target is iOS 17. From the repository root run
+
+```sh
+brew install xcodegen
+chmod +x gradlew
+cd ios
+xcodegen generate
+open ROCKY.xcodeproj
+```
+
+Choose the ROCKY scheme and an arm64 iPhone simulator. The build phase calls
+`embedAndSignAppleFrameworkForXcode`. If Xcode cannot find Java, make the JDK
+available to GUI apps. Regenerate the project after adding files. For a physical
+iPhone choose your Apple signing team and an available bundle identifier in Xcode.
+The simulator artifact from Actions cannot be installed on a phone.
+
+For the downloadable build, extract the artifact and then unzip
+`ROCKY-simulator.zip`. With an arm64 simulator already booted run
+
+```sh
+xcrun simctl install booted ROCKY.app
+xcrun simctl launch booted com.team3.rocky
+```
+
+## Server and state
+
+* The public endpoint is `https://team3.swpp-2026-b.snu.ac.kr`. TLS already
+  terminates at the course proxy. See [deployment](../server/deploy/README.md).
+  No ATS exception, GPU login, new Pod or server key is required to build.
+* Enter the team's ROCKY API key on the sign-in screen and check the connection.
+  The health route is public, while the options route requires the key on the
+  current server. Do not check in credentials. The key, installation identifier,
+  session and cached profile are stored in this device's Keychain.
+* Server-backed accounts, bands and the library are authoritative on both
+  platforms. SQLDelight replaces the local Android band database and provides
+  an iOS local store for isolated use. The online band list comes from the API.
+  The shared module also holds lineup rules, validation, Korean/English messages,
+  Ktor (OkHttp/Darwin), JSON codecs, progress rules and MIDI timing.
+* SwiftUI drives the four tabs. Swift uses Ktor for API requests and URLSession for
+  disk-backed uploads, downloads and photos. PDF, MIDI and MP3 are cached per
+  signed-in user and job when opened. The server records the work ID, so completed
+  jobs reach the library even after the app is suspended. Reopen the app to
+  refresh progress. Server timestamps limit playback to 24 hours. PDFs and MIDI
+  remain available. Measure seeking requires timing and printed positions.
+* MP3, WAV and FLAC get a local duration check. OGG validation is delegated to the
+  server. Sharing personal scores is disabled. The iOS build does not include the
+  Android Crashlytics or usage-event SDK integration, Android background
+  notifications or image-based measure inference for legacy PDFs.
+
+## Verification
+
+```sh
+./gradlew :shared:jvmTest :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+./gradlew :shared:iosSimulatorArm64Test :shared:linkDebugFrameworkIosSimulatorArm64
+python3 server/deploy/check_mobile_https.py
+```
+
+The iOS Gradle tasks require macOS. The optional HTTPS smoke check makes two GET
+requests and sends no credentials. The [PR workflow](../.github/workflows/ios.yml)
+starts an isolated local FastAPI server and the repository's fake transcription
+pipeline. The scheme sets `ROCKY_LOCAL_TEST=1` only for tests. The integration test
+refuses to register or upload unless the endpoint is localhost. This exercises
+client I/O and server contracts without running a GPU model.
+
+Before distribution, verify the signed build with real recordings, Bluetooth and
+interruption handling, background/resume, expired audio, a second band member and
+key changes on the deployed pipeline. Review both language layouts and service
+disclosures for the iOS release.
+
+## PR #114 실기기 확인 및 문서 반영
+
+다음은 병합 전 확인할 항목입니다. CI는 로컬 FastAPI와 모의 파이프라인을 사용하므로 아래 실기기 결과와 구분해 기록합니다.
+
+| 환경 | 확인할 동작 | 기대 결과 |
+| --- | --- | --- |
+| Android 13 Galaxy와 GPU 22 운영 경로 | 테스트 계정으로 사용 권한이 있는 WAV 또는 FLAC을 올리고 처리 중 홈으로 나갔다 돌아오기 | 업로드가 중복되지 않고 진행 상태와 보관함이 갱신됨 |
+| 느린 모바일 회선 | 전송이 계속되는 상태로 업로드 120초, 다운로드 60초를 각각 넘기기 | 전체 소요 시간만으로 요청이 중단되지 않고 PDF와 MP3가 정상적으로 열림 |
+| 프로필 | 테스트 사진을 올린 뒤 다시 로그인해 내려받기 | 변경한 사진이 유지됨 |
+| 피드백 | 승인된 테스트 계정으로 별점과 테스트임을 표시한 문제 신고를 전송하고 동의 후 앱 이벤트 확인 | 각 요청이 저장되고 동의 전 이벤트는 전송되지 않음 |
+| 두 번째 테스트 폰 | 같은 계정으로 로그인하고 기존 세션 종료를 선택한 뒤 첫 폰에서 계정 정보 새로고침 | 첫 폰이 로그인 화면으로 돌아감 |
+
+결과에는 커밋, 기기와 OS, 측정한 전송 시간, 성공 여부만 남기고 API 키와 사용자 정보는 제외합니다.
+
+병합 후 팀 문서에 반영할 내용은 다음과 같습니다.
+
+- **Req & Spec NFR-08** — 기존 Android 13 Galaxy 기준을 유지하고 iOS 17 이상을 별도 검증 대상으로 명시합니다. Apple Silicon 시뮬레이터 결과와 서명된 실기기 결과를 구분합니다.
+- **Req & Spec 9장** — iOS 지원 범위 및 위의 플랫폼별 제한을 명시합니다. 서명과 배포는 시뮬레이터 빌드와 분리합니다.
+- **Design** — Android Compose와 iOS SwiftUI가 `shared`의 Ktor 클라이언트, JSON 코덱, SQLDelight 로컬 밴드 저장소와 도메인 규칙을 사용합니다. 실제 회원과 밴드 데이터는 서버가 관리합니다. iOS 파일 전송은 URLSession을 사용합니다. Android의 대용량 전송은 소켓 유휴 시간을 제한하고, 일반 API 호출은 전체 요청 시간을 제한합니다.

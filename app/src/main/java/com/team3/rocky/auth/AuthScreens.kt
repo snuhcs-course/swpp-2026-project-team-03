@@ -3,7 +3,7 @@ package com.team3.rocky.auth
 
 import com.team3.rocky.telemetry.AppEvents
 import android.net.Uri
-import android.widget.Toast
+import com.team3.rocky.showMessage
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -186,15 +186,21 @@ fun SignUpScreen(auth: AuthRepository, onBack: () -> Unit, onSignedUp: (User) ->
     var termsDialog by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     // 이미 가입된 이메일·닉네임은 입력을 멈추면 바로 알려준다.
-    var emailTaken by remember { mutableStateOf(false) }
-    var nicknameTaken by remember { mutableStateOf(false) }
+    var emailCheck by remember(form.email) { mutableStateOf<Boolean?>(null) }
+    var nicknameCheck by remember(form.nickname) { mutableStateOf<Boolean?>(null) }
+    val emailTaken = emailCheck == true
+    val nicknameTaken = nicknameCheck == true
     LaunchedEffect(form.email) {
-        emailTaken = false
-        if (SignUpValidator.emailError(form.email) == null) { delay(300); emailTaken = auth.isEmailTaken(form.email) }
+        if (SignUpValidator.emailError(form.email) == null) {
+            delay(300)
+            emailCheck = auth.isEmailTaken(form.email)
+        }
     }
     LaunchedEffect(form.nickname) {
-        nicknameTaken = false
-        if (SignUpValidator.nicknameError(form.nickname) == null) { delay(300); nicknameTaken = auth.isNicknameTaken(form.nickname) }
+        if (SignUpValidator.nicknameError(form.nickname) == null) {
+            delay(300)
+            nicknameCheck = auth.isNicknameTaken(form.nickname)
+        }
     }
 
     // 이메일 인증: 서버가 받을 때만 (메일 설정이 없는 서버는 예전처럼 바로 가입).
@@ -335,7 +341,7 @@ fun SignUpScreen(auth: AuthRepository, onBack: () -> Unit, onSignedUp: (User) ->
                 hint = when {
                     needCode && codeVerified -> tr("✓ 이메일 인증을 마쳤어요", "✓ Email verified")
                     needCode && form.email.isNotEmpty() -> tr("가입하려면 이 이메일로 받은 인증코드가 필요해요", "You'll need a code sent to this email")
-                    form.email.isNotEmpty() -> tr("✓ 사용할 수 있는 이메일이에요", "✓ This email works")
+                    emailCheck == false -> tr("✓ 사용할 수 있는 이메일이에요", "✓ This email works")
                     else -> tr("로그인할 때 아이디로 써요", "You'll use this to log in")
                 },
                 trailing = if (!needCode || codeVerified) null else ({
@@ -416,7 +422,7 @@ fun SignUpScreen(auth: AuthRepository, onBack: () -> Unit, onSignedUp: (User) ->
             AuthField(
                 value = form.nickname, onValueChange = { v -> edit { it.copy(nickname = v) } },
                 label = tr("닉네임", "Nickname"), tag = "signup_nickname", error = nicknameErr,
-                hint = if (form.nickname.isNotEmpty()) tr("✓ 사용할 수 있는 닉네임이에요", "✓ This nickname works")
+                hint = if (nicknameCheck == false) tr("✓ 사용할 수 있는 닉네임이에요", "✓ This nickname works")
                 else tr("${SignUpValidator.NICKNAME_MIN}~${SignUpValidator.NICKNAME_MAX}자, 한글·영문·숫자·_", "${SignUpValidator.NICKNAME_MIN}–${SignUpValidator.NICKNAME_MAX} characters: letters, numbers, _"),
                 imeAction = ImeAction.Done, onDone = { focus.clearFocus() },
             )
@@ -503,8 +509,7 @@ fun PasswordResetScreen(auth: AuthRepository, onBack: () -> Unit, onDone: () -> 
         scope.launch {
             when (val r = auth.resetPassword(sentTo ?: email, code, password, confirm)) {
                 CodeResult.Ok -> {
-                    Toast.makeText(ctx, tr("비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요", "Password changed. Log in with the new one"),
-                        Toast.LENGTH_LONG).show()
+                    showMessage(ctx, tr("비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요", "Password changed. Log in with the new one"), long = true)
                     onDone()
                 }
                 is CodeResult.Error -> if (r.field != null) errors = mapOf(r.field to r.message) else message = r.message
@@ -621,7 +626,7 @@ fun AccountScreen(
         if (uri != null) {
             val preview = ProfileStore.preview(ctx, uri)
             if (preview != null) { newPhoto = uri; newPreview = preview; removePhoto = false }
-            else Toast.makeText(ctx, tr("사진을 불러오지 못했어요", "Couldn't load the photo"), Toast.LENGTH_SHORT).show()
+            else showMessage(ctx, tr("사진을 불러오지 못했어요", "Couldn't load the photo"))
         }
     }
     // 화면 모드와 언어도 닉네임·사진처럼 바꾸면 '수정' 버튼이 켜지고, 눌러야 적용된다 (2차 UAT).
@@ -644,7 +649,7 @@ fun AccountScreen(
                 else -> true
             }
             if (!photoOk) {
-                Toast.makeText(ctx, tr("사진을 불러오지 못했어요", "Couldn't load the photo"), Toast.LENGTH_SHORT).show()
+                showMessage(ctx, tr("사진을 불러오지 못했어요", "Couldn't load the photo"))
                 busy = false
                 return@launch
             }
@@ -657,7 +662,7 @@ fun AccountScreen(
                     if (lang != AppSettings.lang) AppSettings.setLang(ctx, lang)
                     // 다른 폰에서 로그인해도 같은 화면 모드·언어가 되게 서버에도 저장한다.
                     if (settingsChanged) ProfileSync.pushSettings(ctx)
-                    onUpdated(it); Toast.makeText(ctx, tr("내 정보를 수정했어요", "Profile updated"), Toast.LENGTH_SHORT).show()
+                    onUpdated(it); showMessage(ctx, tr("내 정보를 수정했어요", "Profile updated"))
                 }
                 .onFailure { error = it.message }
             busy = false
@@ -1013,29 +1018,7 @@ private fun terms() = tr("서비스 이용약관", "Terms of service") to
     com.team3.rocky.termsItems().joinToString("\n\n") { "${it.title}\n${it.body}" }
 
 // 이용 약관 6조와 같은 내용을 항목별로 (베타 계획 3.6절, 11/28). 약관 6조를 바꾸면 여기도 같이 바꾼다.
-internal fun privacy() = if (AppSettings.lang == Lang.EN) "Privacy policy" to """
-    • What we collect
-      - At sign-up: email, password (stored encrypted so it can't be recovered), nickname, time of agreement
-      - Optional: profile photo, the instruments you play in a band, problem reports you send (and a contact if you leave one)
-      - While you use the app: a device identifier (stored in a form that can't be turned back, to keep one account on one phone), song titles and job records (processing time, result, failure reason, mode, instruments chosen), ratings and comments, app usage records (screens and features used, and when), device model, OS version and app version, app error reports (crashes and freezes)
-    • Why: to identify you and log you in, keep your library and band sharing, keep one account on one phone, and improve the service (analysing job records, ratings, usage and errors)
-    • Sent outside ROCKY: app error reports and device details are sent to Google (Firebase Crashlytics) and processed there for error analysis.
-    • Reporting: anything reported outside ROCKY is only statistics that do not identify anyone.
-    • How long: until you delete your account
-    • Your account is stored on the ROCKY server so you can log in on any phone and share scores with your band.
-    • You may refuse, but then you can't sign up.
-""".trimIndent() else "개인정보 수집·이용" to """
-    • 수집 항목
-      - 가입할 때: 이메일, 비밀번호(복원할 수 없는 형태로 암호화해 저장), 닉네임, 약관 동의 시각
-      - 선택: 프로필 사진, 밴드에서 연주하는 악기, 보낸 문제 신고 내용(적은 경우 연락처)
-      - 앱을 쓰는 동안: 기기 식별값(되돌릴 수 없는 형태로 바꿔 저장, 한 계정 한 기기 로그인 확인용), 곡 이름과 작업 기록(처리 시간·결과·실패 이유·모드·고른 악기), 별점·의견, 앱 사용 기록(쓴 화면·기능과 시각), 기기 모델·OS 버전·앱 버전, 앱 오류 기록(갑자기 꺼짐·응답 없음)
-    • 이용 목적: 회원 식별과 로그인, 보관함·밴드 공유 제공, 한 계정 한 기기 로그인, 서비스 품질 개선(작업 기록·별점·사용 기록·오류 분석)
-    • 외부 전송: 앱 오류 기록과 기기 정보는 오류 분석을 위해 Google(Firebase Crashlytics)로 전송되어 처리됩니다.
-    • 결과 공개: 분석 결과를 밖에 알릴 때는 개인을 알아볼 수 없는 통계로만 알립니다.
-    • 보관 기간: 회원 탈퇴 시까지
-    • 회원 정보는 ROCKY 서버에 저장되어, 다른 휴대폰에서 로그인하고 밴드와 악보를 공유하는 데 쓰입니다.
-    • 동의를 거부할 수 있으나, 거부하면 가입할 수 없습니다.
-""".trimIndent()
+internal fun privacy() = com.team3.rocky.privacy()
 
 /** 내 정보: 바꾼 설정 바로 밑에 '수정을 눌러야 적용' 안내. */
 @Composable
