@@ -190,6 +190,23 @@ CREATE TABLE IF NOT EXISTS works (
     saved_at     INTEGER NOT NULL,
     PRIMARY KEY (user_id, work_id)
 );
+CREATE TABLE IF NOT EXISTS library_folders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    name_key TEXT NOT NULL,
+    UNIQUE (user_id, name_key),
+    UNIQUE (user_id, id)
+);
+CREATE TABLE IF NOT EXISTS folder_items (
+    user_id INTEGER NOT NULL,
+    work_id INTEGER NOT NULL,
+    folder_id INTEGER NOT NULL,
+    PRIMARY KEY (user_id, work_id),
+    FOREIGN KEY (user_id, work_id) REFERENCES works(user_id, work_id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id, folder_id) REFERENCES library_folders(user_id, id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_folder_items ON folder_items(user_id, folder_id);
 CREATE INDEX IF NOT EXISTS idx_works_job ON works(job_id);
 CREATE INDEX IF NOT EXISTS idx_members_user ON band_members(user_id);
 CREATE INDEX IF NOT EXISTS idx_scores_job ON shared_scores(job_id);
@@ -785,6 +802,71 @@ class Accounts:
         return {"work_id": r["work_id"], "job_id": r["job_id"], "title": r["title"],
                 "instruments": split(r["instruments"]), "date": r["work_date"], "original": split(r["original"]),
                 "unrecognized": split(r["unrecognized"]), "personal": bool(r["personal"]), "saved_at": r["saved_at"]}
+
+    def folders(self, user: User) -> list[dict]:
+        rows = self.db.execute(
+            """SELECT f.id, f.name, i.work_id FROM library_folders f LEFT JOIN folder_items i
+               ON i.user_id=f.user_id AND i.folder_id=f.id WHERE f.user_id=? ORDER BY f.id, i.work_id""",
+            (user.id,)).fetchall()
+        result = {}
+        for row in rows:
+            folder = result.setdefault(row["id"], {"id": row["id"], "name": row["name"], "work_ids": []})
+            if row["work_id"] is not None:
+                folder["work_ids"].append(row["work_id"])
+        return list(result.values())
+
+    def _require_folder(self, user: User, folder_id: int) -> None:
+        if not 0 < folder_id < 2**63 or not self._one(
+                "SELECT 1 FROM library_folders WHERE user_id=? AND id=?", user.id, folder_id):
+            raise AccountError(404, "Folder not found", "folder_id")
+
+    def name_folder(self, user: User, name, folder_id: int | None = None) -> list[dict]:
+        import unicodedata
+        name = unicodedata.normalize("NFC", name.strip()) if isinstance(name, str) else ""
+        if (not 1 <= len(name) <= 30
+                or not any(c.isprintable() and not c.isspace() for c in name)
+                or any(unicodedata.category(c) in {"Cc", "Cs", "Zl", "Zp"} for c in name)):
+            raise AccountError(422, "Invalid folder name", "name")
+        with self.lock, self._tx():
+            if folder_id is not None:
+                self._require_folder(user, folder_id)
+            duplicate = self._one("SELECT id FROM library_folders WHERE user_id=? AND name_key=?",
+                                  user.id, name.casefold())
+            if duplicate and duplicate["id"] != folder_id:
+                raise AccountError(409, "Folder already exists", "name")
+            if folder_id is None:
+                self.db.execute("INSERT INTO library_folders(user_id,name,name_key) VALUES(?,?,?)",
+                                (user.id, name, name.casefold()))
+            else:
+                self.db.execute("UPDATE library_folders SET name=?, name_key=? WHERE user_id=? AND id=?",
+                                (name, name.casefold(), user.id, folder_id))
+            return self.folders(user)
+
+    def delete_folder(self, user: User, folder_id: int) -> list[dict]:
+        with self.lock, self._tx():
+            self._require_folder(user, folder_id)
+            self.db.execute("DELETE FROM library_folders WHERE user_id=? AND id=?", (user.id, folder_id))
+            return self.folders(user)
+
+    def move_works(self, user: User, work_ids, folder_id) -> list[dict]:
+        def valid_id(value):
+            return type(value) is int and 0 < value < 2**63
+        if (not isinstance(work_ids, list) or not work_ids or not all(map(valid_id, work_ids))
+                or (folder_id is not None and not valid_id(folder_id))):
+            raise AccountError(422, "Invalid move request", "work_ids")
+        with self.lock, self._tx():
+            if folder_id is not None:
+                self._require_folder(user, folder_id)
+            for work_id in set(work_ids):
+                if not self._one("SELECT 1 FROM works WHERE user_id=? AND work_id=?", user.id, work_id):
+                    raise AccountError(404, "Score not found", "work_ids")
+                if folder_id is None:
+                    self.db.execute("DELETE FROM folder_items WHERE user_id=? AND work_id=?", (user.id, work_id))
+                else:
+                    self.db.execute("""INSERT INTO folder_items(user_id,work_id,folder_id) VALUES(?,?,?)
+                                       ON CONFLICT(user_id,work_id) DO UPDATE SET folder_id=excluded.folder_id""",
+                                    (user.id, work_id, folder_id))
+            return self.folders(user)
 
     def works(self, user: User) -> list[dict]:
         rows = self.db.execute("SELECT * FROM works WHERE user_id = ? ORDER BY saved_at DESC, work_id DESC",

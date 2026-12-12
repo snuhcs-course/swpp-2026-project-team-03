@@ -93,7 +93,12 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           # instrumented tests, then unit tests + the merged (unit + instrumented) JaCoCo report
-          script: chmod +x ./gradlew && ./gradlew connectedDebugAndroidTest && ./gradlew jacocoTestReport
+          script: chmod +x ./gradlew && ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.libraryPreview=1 && adb pull /sdcard/Download/android-library.png /tmp/android-library.png && ./gradlew jacocoTestReport
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-library
+          path: /tmp/android-library.png
+          retention-days: 7
       - name: Upload reports and server log
         if: always()
         uses: actions/upload-artifact@v4

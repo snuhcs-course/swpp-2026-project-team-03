@@ -19,6 +19,9 @@ POST /auth/password-reset {"email", "code", "password"}: new password, every pho
   (signup and login take "device"; login is 409 field "session" (a warning) while another phone is
    logged in, and "force": true logs in anyway and logs the other phone out)
 GET|PATCH /me             my profile (nickname, instruments)
+GET/POST /me/folders      private folder list with work_ids, or create a folder by name
+PATCH/DELETE /me/folders/{folder_id}  rename or unfile its scores and remove the folder
+PUT /me/folder-items      move work_ids together to folder_id (null to unfile)
 GET  /me/works            my library (보관함), the same on every phone
 POST /me/delete           회원 탈퇴 (password in the body); the member's songs go unless a band uses them
 PUT  /me/settings         My info dark mode / language, so another phone shows the same (GET /me returns them)
@@ -684,6 +687,28 @@ def create_app(store: JobStore | None = None, runner=None, start_worker: bool = 
     def rename_my_work(work_id: int, body: dict = Body(...), user: User = Depends(current_user)) -> dict:
         accounts.rename_my_work(user, work_id, str(body.get("title", "")))
         return {"ok": True}
+
+    @app.get("/me/folders", dependencies=keyed)
+    def my_folders(user: User = Depends(current_user)) -> list:
+        return accounts.folders(user)
+
+    @app.post("/me/folders", dependencies=keyed, status_code=201)
+    def create_folder(body: dict = Body(...), user: User = Depends(current_user)) -> list:
+        return accounts.name_folder(user, body.get("name"))
+
+    @app.patch("/me/folders/{folder_id}", dependencies=keyed)
+    def rename_folder(folder_id: int, body: dict = Body(...), user: User = Depends(current_user)) -> list:
+        return accounts.name_folder(user, body.get("name"), folder_id)
+
+    @app.delete("/me/folders/{folder_id}", dependencies=keyed)
+    def delete_folder(folder_id: int, user: User = Depends(current_user)) -> list:
+        return accounts.delete_folder(user, folder_id)
+
+    @app.put("/me/folder-items", dependencies=keyed)
+    def move_works(body: dict = Body(...), user: User = Depends(current_user)) -> list:
+        if "folder_id" not in body:
+            raise HTTPException(422, "Missing destination")
+        return accounts.move_works(user, body.get("work_ids"), body["folder_id"])
 
     @app.get("/me/works/{work_id}/shared", dependencies=keyed)
     def work_shared(work_id: int, user: User = Depends(current_user)) -> dict:

@@ -35,6 +35,7 @@ struct JobState: Decodable, Equatable {
 struct Home: View {
     @EnvironmentObject var s: Session
     let user: Account
+    @StateObject private var libraryFolders = LibraryFolders()
     @State private var works = [Song]()
     @State private var bands = [Summary]()
     @State private var transfers = [Transfer]()
@@ -54,6 +55,11 @@ struct Home: View {
     @State private var newTitle = ""
     @State private var offline = false
     @Environment(\.scenePhase) private var phase
+
+    init(user: Account, initialTab: Int = 0) {
+        self.user = user
+        _tab = State(initialValue: initialTab)
+    }
 
     var folder: URL { libraryFolder(user.id) }
     var jobKey: String { "jobs-\(user.id)" }
@@ -270,8 +276,13 @@ struct Home: View {
     }
 
     var library: some View {
-        List {
+        let works = self.works.filter { libraryFolders.includes($0.work_id) }
+        return List {
+            FolderShelf(index: libraryFolders, songs: self.works)
             if offline { Text(tr("저장된 악보를 표시 중입니다", "Showing saved scores")) }
+            if works.isEmpty && !self.works.isEmpty {
+                Button(tr("빈 폴더예요. 전체 악보 보기", "Empty folder. Show all scores")) { libraryFolders.active = nil }
+            }
             Section(tr("내 악보", "My scores")) {
                 ForEach(works.filter { search.isEmpty || $0.title.localizedCaseInsensitiveContains(search) }, id: \.work_id) { song in
                     NavigationLink { ScoreView(song: song, owner: user.id) } label: { SongLabel(song: song) }
@@ -295,10 +306,12 @@ struct Home: View {
             }
         }
         .overlay {
-            if works.isEmpty && !offline {
+            if self.works.isEmpty && !offline {
                 ContentUnavailableView(tr("저장된 악보가 없어요", "No scores yet"), systemImage: "music.note")
+                    .allowsHitTesting(false)
             }
         }
+        .task { await libraryFolders.refresh(s.api, owner: user.id) }
         .navigationTitle(tr("보관함", "Library"))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -310,7 +323,10 @@ struct Home: View {
             if !seenLibraryGuide { seenLibraryGuide = true; libraryGuide = true }
         }
         .sheet(isPresented: $libraryGuide) { UsageGuide(library: true) }
-        .refreshable { await refresh() }
+        .refreshable {
+            await refresh()
+            await libraryFolders.refresh(s.api, owner: user.id)
+        }
         .searchable(text: $search)
         .confirmationDialog(tr("보관함에서 삭제할까요?", "Remove from library?"), isPresented: presented($removing), presenting: removing) { song in
             Button(tr("삭제", "Delete"), role: .destructive) {

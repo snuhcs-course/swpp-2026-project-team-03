@@ -1167,6 +1167,9 @@ fun StorageTab(modifier: Modifier, onOpen: (Work) -> Unit, onShare: (List<Work>)
     var renaming by remember { mutableStateOf<Work?>(null) }
     val bands = remember { Backend.bands(ctx) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val folders = remember(ctx, scope) { LibraryFolders(ctx, scope) }
+    val visible = folders.filter(works)
+    LaunchedEffect(folders) { folders.request() }
 
     // 지난번에 서버에 연결되지 않아 못 지운 악보가 있으면 다시 지운다.
     LaunchedEffect(Unit) {
@@ -1183,6 +1186,8 @@ fun StorageTab(modifier: Modifier, onOpen: (Work) -> Unit, onShare: (List<Work>)
     var deleting by remember { mutableStateOf<List<Work>?>(null) }
     fun stopSelecting() { selecting = false; picked = emptySet() }
     BackHandler(enabled = selecting) { stopSelecting() }
+    BackHandler(enabled = !selecting && folders.active != null) { folders.active = null }
+    FolderDialogs(folders) { stopSelecting() }
     val chosen = works.filter { it.id in picked }
     val shareable = chosen.filter { !it.personal }
 
@@ -1190,7 +1195,11 @@ fun StorageTab(modifier: Modifier, onOpen: (Work) -> Unit, onShare: (List<Work>)
         if (selecting) tr("${picked.size}곡 선택", "${picked.size} selected") else tr("보관함", "Library"),
         onBack = null, modifier = modifier,
         actions = {
-            if (works.isNotEmpty()) TextButton(onClick = { if (selecting) stopSelecting() else selecting = true }, modifier = Modifier.testTag("library_select")) {
+            if (!selecting) TextButton(
+                onClick = { folders.editing = ScoreFolder(0, "", emptySet()) },
+                enabled = !folders.busy, modifier = Modifier.testTag("library_new_folder")
+            ) { Text(tr("＋ 새 폴더", "＋ New folder"), fontWeight = FontWeight.Bold) }
+            if (visible.isNotEmpty() || selecting) TextButton(onClick = { if (selecting) stopSelecting() else selecting = true }, modifier = Modifier.testTag("library_select")) {
                 Text(if (selecting) tr("취소", "Cancel") else tr("선택", "Select"), fontWeight = FontWeight.SemiBold)
             }
         },
@@ -1199,15 +1208,25 @@ fun StorageTab(modifier: Modifier, onOpen: (Work) -> Unit, onShare: (List<Work>)
                 OutlinedButton(
                     shape = ButtonShape, onClick = { deleting = chosen }, enabled = picked.isNotEmpty(),
                     modifier = Modifier.weight(1f).height(52.dp).testTag("library_delete"), contentPadding = TightButtonPadding,
-                ) { Text(tr("보관함에서 삭제", "Delete"), color = if (picked.isNotEmpty()) cs.error else cs.onSurfaceVariant, maxLines = 1) }
+                ) { Text(tr("삭제", "Delete"), color = if (picked.isNotEmpty()) cs.error else cs.onSurfaceVariant, maxLines = 1) }
+                if (folders.folders.isNotEmpty()) OutlinedButton(
+                    onClick = { folders.moving = chosen.map { it.id } }, enabled = chosen.isNotEmpty(),
+                    modifier = Modifier.weight(1f).height(52.dp).testTag("library_move"), contentPadding = TightButtonPadding,
+                ) { Text(tr("이동", "Move")) }
                 Button(
                     shape = ButtonShape, onClick = { onShare(shareable); stopSelecting() }, enabled = shareable.isNotEmpty(),
                     modifier = Modifier.weight(1f).height(52.dp).testTag("library_share"), contentPadding = TightButtonPadding,
-                ) { Text(tr("밴드에 공유", "Share with band"), maxLines = 1) }
+                ) { Text(tr("밴드 공유", "Share"), maxLines = 1) }
             }
         }),
     ) {
-        if (works.isEmpty()) {
+        FolderStrip(folders, works, selecting)
+        if (visible.isEmpty() && works.isNotEmpty()) {
+            Text(tr("이 폴더에 악보가 없어요.", "No scores in this folder."), modifier = Modifier.padding(top = 32.dp))
+            TextButton(onClick = { folders.active = null }) {
+                Text(tr("전체에서 악보 선택하기", "Choose from all scores"))
+            }
+        } else if (works.isEmpty()) {
             Spacer(Modifier.height(80.dp))
             Text(
                 tr("저장한 악보가 없어요.\n악보가 다 만들어지면 여기에 저장돼요.",
@@ -1222,7 +1241,7 @@ fun StorageTab(modifier: Modifier, onOpen: (Work) -> Unit, onShare: (List<Work>)
                 Spacer(Modifier.height(8.dp))
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(works, key = { it.id }) { w ->
+                items(visible, key = { it.id }) { w ->
                     val on = w.id in picked
                     fun toggle() { picked = if (on) picked - w.id else picked + w.id }
                     WorkRow(
@@ -1242,6 +1261,10 @@ fun StorageTab(modifier: Modifier, onOpen: (Work) -> Unit, onShare: (List<Work>)
                                 DropdownMenuItem(
                                     text = { Text(tr("이름 바꾸기", "Rename")) },
                                     onClick = { menu = false; renaming = w },
+                                )
+                                if (folders.folders.isNotEmpty()) DropdownMenuItem(
+                                    text = { Text(tr("폴더로 이동", "Move to folder")) },
+                                    onClick = { menu = false; folders.moving = listOf(w.id) },
                                 )
                                 DropdownMenuItem(
                                     text = { Text(tr("삭제", "Delete"), color = cs.error) },
