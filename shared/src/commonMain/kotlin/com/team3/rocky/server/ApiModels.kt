@@ -133,6 +133,4 @@ object ApiJson {
     private fun JsonObject.optInt(key: String, fallback: Int) = intOrNull(key) ?: fallback
     private fun JsonObject.intOrNull(key: String) = this[key]?.jsonPrimitive?.intOrNull
     private fun JsonObject.stringOrNull(key: String) = this[key]?.jsonPrimitive?.contentOrNull
-    private fun JsonObject.strings(key: String) =
-        (this[key] as? JsonArray)?.map { it.jsonPrimitive.content }.orEmpty()
 }

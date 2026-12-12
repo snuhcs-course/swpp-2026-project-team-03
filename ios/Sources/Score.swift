@@ -287,6 +287,7 @@ struct ScoreView: View {
         guard let entry = part == "band" ? result.full_band : result.instruments[part] else { part = "band"; return }
         let saved = (try? metadata.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date()
         expires = result.audio_expires_at.map { Date(timeIntervalSince1970: $0) } ?? saved.addingTimeInterval(86400)
+        if expires <= Date() { purgeAudio(in: folder) }
 
         func file(_ relative: String?) async throws -> URL? {
             guard let relative else { return nil }
@@ -303,13 +304,17 @@ struct ScoreView: View {
         try Task.checkCancellation()
         pdf = url
         document = score
-        let notes = try? await file(entry.midi)
+        let notes = try? await file(entry.midi ?? result.full_band.midi)
         let boxes = try? await file(entry.measures)
         let mp3 = expires > Date() ? try? await file(entry.mp3) : nil
         try Task.checkCancellation()
         if let boxes { positions = try? JSONDecoder().decode(Positions.self, from: Data(contentsOf: boxes)) }
         midi = notes
-        playback.prepare(mp3, notes, allowed: expires > Date())
+        playback.prepare(mp3, entry.midi == nil ? nil : notes, allowed: expires > Date())
+        if entry.midi == nil, let notes, let bytes = try? Data(contentsOf: notes) {
+            playback.clock = MeasureClock.companion.fromBase64(data: bytes.base64EncodedString())
+            midi = nil
+        }
     }
 
     private func fetchManifest(_ path: String, transposed: Bool) async throws -> Data {
@@ -323,5 +328,24 @@ struct ScoreView: View {
             data = try await s.api.data(path)
         }
         throw URLError(.timedOut)
+    }
+}
+
+func purgeAudio(in folder: URL) {
+    let fm = FileManager.default
+    guard let entries = fm.enumerator(at: folder, includingPropertiesForKeys: nil) else { return }
+    for case let file as URL in entries where file.pathExtension.lowercased() == "mp3" {
+        try? fm.removeItem(at: file)
+    }
+}
+
+func purgeExpiredScores(in folder: URL) async {
+    guard let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.creationDateKey]) else { return }
+    for case let url as URL in files where url.lastPathComponent == "result.json" {
+        guard let data = try? Data(contentsOf: url),
+              let manifest = try? JSONDecoder().decode(Manifest.self, from: data) else { continue }
+        let created = (try? url.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date()
+        let until = manifest.audio_expires_at.map { Date(timeIntervalSince1970: $0) } ?? created.addingTimeInterval(86400)
+        if until <= Date() { purgeAudio(in: url.deletingLastPathComponent()) }
     }
 }

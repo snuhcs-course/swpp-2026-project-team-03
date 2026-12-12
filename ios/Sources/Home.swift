@@ -39,6 +39,9 @@ struct Home: View {
     @State private var bands = [Summary]()
     @State private var jobs = [Pending]()
     @State private var tab = 0
+    @State private var creating = false
+    @State private var solo = false
+    @State private var finished = Set<String>()
     @State private var preset = [String]()
     @State private var search = ""
     @State private var removing: Song?
@@ -67,25 +70,47 @@ struct Home: View {
     var body: some View {
         TabView(selection: $tab) {
             NavigationStack {
-                CreateScore(preset: $preset) { job in
-                    jobs.insert(job, at: 0)
-                    tab = 1
+                Welcome(user: user) { personal in
+                    solo = personal
+                    preset = personal ? Array(user.instruments.filter(instruments.contains).prefix(1)) : []
+                    creating = true
                 }
-            }.tag(0).tabItem { Label(tr("악보 만들기", "Create"), systemImage: "music.note.list") }
+                .navigationDestination(isPresented: $creating) {
+                    CreateScore(preset: $preset, personal: solo) { job in
+                        jobs.insert(job, at: 0)
+                        creating = false
+                        tab = 1
+                    }
+                }
+            }.tag(0).tabItem { Label(tr("홈", "Home"), systemImage: "house") }
+            NavigationStack {
+                List {
+                    ForEach(jobs) { progress($0) }
+                    ForEach(works.filter { finished.contains($0.job_id ?? "") }, id: \.work_id) { song in
+                        NavigationLink { ScoreView(song: song, owner: user.id) } label: { SongLabel(song: song) }
+                    }
+                }
+                .overlay {
+                    if jobs.isEmpty && finished.isEmpty {
+                        ContentUnavailableView(tr("진행 중인 곡이 없어요", "No jobs in progress"), systemImage: "waveform")
+                    }
+                }
+                .navigationTitle(tr("진행 상태", "Progress"))
+            }.tag(1).tabItem { Label(tr("진행 상태", "Progress"), systemImage: "waveform") }.badge(jobs.count)
             NavigationStack {
                 library
-            }.tag(1).tabItem { Label(tr("보관함", "Library"), systemImage: "books.vertical") }
+            }.tag(2).tabItem { Label(tr("보관함", "Library"), systemImage: "books.vertical") }
             NavigationStack {
                 Bands(bands: bands, works: works, refresh: refresh) { parts in
                     preset = parts
+                    solo = false
                     tab = 0
+                    creating = true
                 }
-            }.tag(2).tabItem { Label(tr("내 밴드", "Bands"), systemImage: "person.3") }
-            NavigationStack {
-                Profile(user: user)
-            }.tag(3).tabItem { Label(tr("내 정보", "Profile"), systemImage: "person.crop.circle") }
+            }.tag(3).tabItem { Label(tr("내 밴드", "Bands"), systemImage: "person.3") }
         }
         .task {
+            await purgeExpiredScores(in: folder)
             if let data = UserDefaults.standard.data(forKey: jobKey) {
                 jobs = (try? JSONDecoder().decode([Pending].self, from: data)) ?? []
             }
@@ -98,7 +123,7 @@ struct Home: View {
             UserDefaults.standard.set(try? JSONEncoder().encode(jobs), forKey: jobKey)
         }
         .onChange(of: phase) { _, newPhase in
-            if newPhase == .active { Task { await refresh() } }
+            if newPhase == .active { Task { await purgeExpiredScores(in: folder); await refresh() } }
         }
         .task(id: jobs.map(\.id)) {
             while !jobs.isEmpty && !Task.isCancelled {
@@ -109,7 +134,7 @@ struct Home: View {
                         statuses[job.id] = state
                         if state.state == "complete" {
                             await refresh()
-                            if works.contains(where: { $0.job_id == job.id }) { forget(job) }
+                            if works.contains(where: { $0.job_id == job.id }) { finished.insert(job.id); forget(job) }
                         } else if state.state == "cancelled" { forget(job) }
                     } catch is CancellationError { return }
                     catch let expired as SessionExpired { s.handle(expired); return }
@@ -147,9 +172,9 @@ struct Home: View {
                 Button(tr("목록에서 제거", "Dismiss")) { forget(job) }
             } else {
                 if let status {
-                    Text(status.note ?? status.stage ?? status.state)
+                    Text(status.note ?? ProgressLabels.shared.title(stage: status.stage ?? "", state: status.state))
                     if let n = status.queue_position { Text(tr("대기 순서", "Queue position") + " \(n)") }
-                    if let eta = status.eta_sec { Text("\(eta)s").font(.caption) }
+                    if let eta = status.eta_sec { Text(ProgressLabels.shared.eta(seconds: Int32(clamping: eta))).font(.caption) }
                     ProgressView(value: Double(status.completed ?? 0), total: Double(max(1, status.total ?? 1)))
                 } else if let problem = errors[job.id] {
                     Text(problem)
@@ -168,9 +193,6 @@ struct Home: View {
     var library: some View {
         List {
             if offline { Text(tr("저장된 악보를 표시 중입니다", "Showing saved scores")) }
-            if !jobs.isEmpty {
-                Section(tr("진행 상태", "Progress")) { ForEach(jobs) { progress($0) } }
-            }
             Section(tr("내 악보", "My scores")) {
                 ForEach(works.filter { search.isEmpty || $0.title.localizedCaseInsensitiveContains(search) }, id: \.work_id) { song in
                     NavigationLink { ScoreView(song: song, owner: user.id) } label: { SongLabel(song: song) }
@@ -194,7 +216,7 @@ struct Home: View {
             }
         }
         .overlay {
-            if works.isEmpty && jobs.isEmpty {
+            if works.isEmpty && !offline {
                 ContentUnavailableView(tr("저장된 악보가 없어요", "No scores yet"), systemImage: "music.note")
             }
         }
@@ -204,8 +226,13 @@ struct Home: View {
         .confirmationDialog(tr("보관함에서 삭제할까요?", "Remove from library?"), isPresented: presented($removing), presenting: removing) { song in
             Button(tr("삭제", "Delete"), role: .destructive) {
                 s.perform {
-                    _ = try await s.api.data("/me/works/\(song.work_id)", "DELETE")
-                    if let job = song.job_id, validJob(job) {
+                    struct Shared: Decodable { let shared: Bool }
+                    let path = "/me/works/\(song.work_id)"
+                    let check: Shared = try await s.api.get(path + "/shared")
+                    _ = try await s.api.data(path, "DELETE")
+                    if let job = song.job_id, validJob(job), !check.shared {
+                        finished.remove(job)
+                        _ = try? await s.api.data("/jobs/" + job, "DELETE")
                         try? FileManager.default.removeItem(at: folder.appendingPathComponent(job))
                     }
                     await refresh()
@@ -252,13 +279,19 @@ struct SongLabel: View {
 struct CreateScore: View {
     @EnvironmentObject var s: Session
     @Binding var preset: [String]
-    let created: (Pending) -> Void
     @State private var parts = [String]()
-    @State private var personal = false
+    @State private var personal: Bool
+    let created: (Pending) -> Void
     @State private var picker = false
     @State private var title = ""
     @State private var audio: URL?
     @State private var filename = ""
+
+    init(preset: Binding<[String]>, personal: Bool, created: @escaping (Pending) -> Void) {
+        self._preset = preset
+        self._personal = State(initialValue: personal)
+        self.created = created
+    }
 
     var body: some View {
         Form {
@@ -273,6 +306,9 @@ struct CreateScore: View {
                 }
                 Text("MP3 · WAV · FLAC · OGG   /   > 30s   /   ≤ 200 MB").font(.caption).foregroundStyle(.secondary)
                 TextField(tr("악보 제목", "Title"), text: $title)
+                    .onChange(of: title) { _, value in
+                        if value.count > 60 { title = String(value.prefix(60)) }
+                    }
             }
             Section(tr("악기 선택", "Choose instruments")) {
                 PartsPicker(parts: $parts, solo: personal)
@@ -283,12 +319,16 @@ struct CreateScore: View {
             Button(tr("악보 만들기", "Create score")) { upload() }
                 .disabled(audio == nil || parts.isEmpty || title.trimmingCharacters(in: .whitespaces).isEmpty)
         }
-        .navigationTitle("★ ROCKY")
+        .navigationTitle(personal ? tr("개인 연습용", "Solo practice") : tr("밴드 합주용", "Band rehearsal"))
+        .onDisappear {
+            if let audio { try? FileManager.default.removeItem(at: audio) }
+            audio = nil
+        }
         .onChange(of: personal) { _, solo in if solo { parts = [] } }
         .onChange(of: preset, initial: true) { _, next in
-            if !next.isEmpty { personal = false; parts = next; preset = [] }
+            if !next.isEmpty { parts = next; preset = [] }
         }
-        .fileImporter(isPresented: $picker, allowedContentTypes: [.audio, .data]) { result in
+        .fileImporter(isPresented: $picker, allowedContentTypes: ["mp3", "wav", "flac", "ogg"].compactMap { UTType(filenameExtension: $0) }) { result in
             s.perform {
                 let source = try result.get()
                 let local = try await importAudio(source)

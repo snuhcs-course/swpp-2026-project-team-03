@@ -78,3 +78,13 @@ private fun roundTo(value: Int, step: Int) = ((value.toFloat() / step).roundToIn
 interface ProgressSource {
     fun track(jobId: String): Flow<JobProgress>
 }
+
+object ProgressLabels {
+    fun eta(seconds: Int) = formatEta(seconds)
+
+    fun title(stage: String, state: String) = when (state) {
+        "queued" -> tr("순서를 기다리는 중", "Waiting in queue")
+        "complete" -> tr("악보가 완성됐어요", "Your scores are ready")
+        else -> Stage.entries.firstOrNull { it.name == stage }?.title ?: state
+    }
+}

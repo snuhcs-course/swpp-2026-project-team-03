@@ -17,7 +17,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
-import java.io.IOException
 import com.team3.rocky.server.RockyClient
 
 /**
@@ -190,11 +189,14 @@ object AppEvents {
      * requests (server/FrontGate.kt), a bounce from the old http entrance is passed and the request
      * sent again: GET /health through the redirect, then the same POST.
      */
-    private fun post(base: String, key: String, batch: EventBatch): Int? {
+    private suspend fun post(base: String, key: String, batch: EventBatch): Int? {
         val body = eventsBody(batch, BuildConfig.VERSION_NAME, device(), os()).toString().toByteArray(Charsets.UTF_8)
         return runCatching {
-            runBlocking { RockyClient(base, key, batch.token).request("POST", "/events", body).status.value }
-        }.getOrNull()
+            RockyClient(base, key, batch.token).request("POST", "/events", body).status.value
+        }.getOrElse {
+            currentCoroutineContext().ensureActive()
+            null
+        }
     }
 
     // Same device details as a bug report (BugReportDialog), so the two can be read side by side.

@@ -4,9 +4,6 @@ import android.content.Context
 import com.team3.rocky.Work
 import com.team3.rocky.auth.AuthRepository
 import com.team3.rocky.auth.User
-import com.team3.rocky.server.MemberApi
-import com.team3.rocky.server.MemberApiException
-import com.team3.rocky.server.ScoreStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
@@ -33,13 +30,21 @@ class ServerBandRepository(
 
     override suspend fun create(user: User, name: String, instrument: String): BandResult {
         BandRules.validateName(name)?.let { return BandResult.Failure(it) }
-        return result { api().post("/bands", buildJsonObject { put("name", name.trim()); put("instruments", parts(instrument)) }) }
+        return result {
+            api().post("/bands", buildJsonObject {
+                put("name", name.trim())
+                put("instruments", parts(instrument))
+            })
+        }
     }
 
     override suspend fun join(user: User, code: String, instrument: String): BandResult {
         BandRules.validateCode(code)?.let { return BandResult.Failure(it) }
         return result {
-            api().post("/bands/join", buildJsonObject { put("code", BandRules.normalizeCode(code)); put("instruments", parts(instrument)) })
+            api().post("/bands/join", buildJsonObject {
+                put("code", BandRules.normalizeCode(code))
+                put("instruments", parts(instrument))
+            })
         }
     }
 

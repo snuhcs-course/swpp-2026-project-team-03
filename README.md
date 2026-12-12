@@ -8,6 +8,10 @@ Team 3 (영양실조) · 김채연, 박재욱, 조수빈, 홍순형
 
 ---
 
+## iOS 및 공통 모듈
+
+[iOS 실행과 빌드 안내](ios/README.md)에서 XcodeGen 설정, 시뮬레이터 실행, HTTPS 연결 및 검증 범위를 확인할 수 있습니다. Android와 iOS가 함께 쓰는 Kotlin 코드는 [shared](shared/)에 있습니다.
+
 ## 1. How to run
 
 ### 개발·실행 환경

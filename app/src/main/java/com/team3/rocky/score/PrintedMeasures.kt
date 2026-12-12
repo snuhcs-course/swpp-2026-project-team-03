@@ -1,6 +1,6 @@
 package com.team3.rocky.score
 
-import org.json.JSONObject
+import kotlinx.serialization.json.*
 import kotlin.math.roundToInt
 
 /**
@@ -42,21 +42,15 @@ class PrintedMeasures(
     companion object {
         /** 형식이 다르면 null (그러면 그림에서 마디를 찾는다). */
         fun parse(text: String): PrintedMeasures? = runCatching {
-            val o = JSONObject(text)
-            require(o.optInt("version") == 1 && o.optString("unit") == "pt")
-            val pages = o.getJSONArray("pages")
-            val sizes = (0 until pages.length()).map { i ->
-                val p = pages.getJSONArray(i)
-                p.getDouble(0) to p.getDouble(1)
+            val o = Json.parseToJsonElement(text).jsonObject
+            require(o["version"]?.jsonPrimitive?.int == 1 && o["unit"]?.jsonPrimitive?.content == "pt")
+            val sizes = o.getValue("pages").jsonArray.map { page ->
+                val p = page.jsonArray
+                p[0].jsonPrimitive.double to p[1].jsonPrimitive.double
             }
-            val measures = o.getJSONArray("measures")
-            val boxes = (0 until measures.length()).map { i ->
-                val list = measures.getJSONArray(i)
-                require(list.length() > 0)
-                (0 until list.length()).map { j ->
-                    val b = list.getJSONArray(j)
-                    DoubleArray(5) { k -> b.getDouble(k) }
-                }
+            val boxes = o.getValue("measures").jsonArray.map { measure ->
+                require(measure.jsonArray.isNotEmpty())
+                measure.jsonArray.map { box -> DoubleArray(5) { box.jsonArray[it].jsonPrimitive.double } }
             }
             require(sizes.all { it.first > 0 } && boxes.isNotEmpty())
             PrintedMeasures(sizes, boxes)

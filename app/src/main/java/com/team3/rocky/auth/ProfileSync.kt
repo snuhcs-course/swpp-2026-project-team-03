@@ -4,8 +4,6 @@ import android.content.Context
 import com.team3.rocky.AppSettings
 import com.team3.rocky.Lang
 import com.team3.rocky.ProfileStore
-import com.team3.rocky.server.Backend
-import com.team3.rocky.server.MemberApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -66,7 +64,10 @@ object ProfileSync {
 
     private fun push(ctx: Context, token: String) {
         MemberApi.from(ctx, token).call("PUT", "/me/settings",
-            buildJsonObject { put("dark", AppSettings.dark); put("lang", AppSettings.lang.code) })
+            buildJsonObject {
+                put("dark", AppSettings.dark)
+                put("lang", AppSettings.lang.code)
+            })
         setUnsent(ctx, false)
     }
 

@@ -33,7 +33,13 @@ jobs:
           brew install xcodegen
           cd ios
           xcodegen generate
-          xcodebuild -project ROCKY.xcodeproj -scheme ROCKY -configuration Debug -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -project ROCKY.xcodeproj -scheme ROCKY -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/DerivedData" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
+          ditto -c -k --keepParent "$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphonesimulator/ROCKY.app" "$RUNNER_TEMP/ROCKY-simulator.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rocky-ios-simulator-arm64
+          path: ${{ runner.temp }}/ROCKY-simulator.zip
+          retention-days: 7
       - name: Test on iPhone simulator against an isolated ROCKY server
         run: |
           set -euo pipefail
@@ -49,4 +55,4 @@ jobs:
           curl --retry 12 --retry-connrefused --retry-delay 1 -fsS http://localhost:8000/health
           cd ../ios
           device=$(xcrun simctl list devices available -j | python -c 'import json,sys; print(next(d["udid"] for r,ds in json.load(sys.stdin)["devices"].items() if "iOS-" in r for d in ds if d["name"].startswith("iPhone")))')
-          xcodebuild -project ROCKY.xcodeproj -scheme ROCKY -configuration Debug -destination "id=$device" -parallel-testing-enabled NO test
+          xcodebuild -project ROCKY.xcodeproj -scheme ROCKY -configuration Debug -destination "id=$device" -derivedDataPath "$RUNNER_TEMP/DerivedData" -parallel-testing-enabled NO test

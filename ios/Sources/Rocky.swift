@@ -56,7 +56,7 @@ final class Session: ObservableObject {
     }
 
     func clear() {
-        do { try Vault.save("token", "") } catch { self.error = error.localizedDescription }
+        do { try Vault.save("token", ""); try Vault.save("cachedUser", "") } catch { self.error = error.localizedDescription }
         api = API(key: api.key, token: "")
         user = nil
     }
@@ -64,7 +64,19 @@ final class Session: ObservableObject {
     func restore() async throws {
         let current = api
         guard !current.token.isEmpty else { return }
-        let me: Account = try await current.get("/me")
+        let me: Account
+        do {
+            me = try await current.get("/me")
+            guard current.token == api.token else { return }
+            try Vault.save("cachedUser", String(decoding: JSONEncoder().encode(me), as: UTF8.self))
+        } catch let problem as SessionExpired {
+            throw problem
+        } catch let problem as RockyError {
+            throw problem
+        } catch {
+            guard let cached = try? JSONDecoder().decode(Account.self, from: Data(Vault.read("cachedUser").utf8)) else { throw error }
+            me = cached
+        }
         guard current.token == api.token else { return }
         if let value = me.settings?.dark { dark = value }
         if let value = me.settings?.lang { english = value == "en" }
@@ -184,6 +196,7 @@ struct Login: View {
                         Toggle(tr("약관 동의", "Accept terms"), isOn: $terms)
                         DisclosureGroup(tr("개인정보 수집·이용", "Privacy policy")) {
                             Text(Agreements.shared.privacyText()).font(.footnote)
+                            Text(tr("이 iOS 빌드는 Firebase Crashlytics와 앱 사용 이벤트를 전송하지 않습니다.", "This iOS build does not send Crashlytics reports or app usage events.")).font(.footnote)
                         }
                         Toggle(tr("개인정보 수집·이용 동의", "Accept privacy policy"), isOn: $privacy)
                     }
@@ -257,6 +270,7 @@ struct Login: View {
                 fields["code"] = code
             } else { fields["force"] = force }
             let login: AuthResult = try await api.get(mode == 1 ? "/auth/signup" : "/auth/login", "POST", fields)
+            try Vault.save("cachedUser", "")
             try Vault.save("token", login.token)
             s.api = API(key: api.key, token: login.token)
             s.user = login.user
