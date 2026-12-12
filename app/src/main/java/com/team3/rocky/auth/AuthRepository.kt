@@ -114,14 +114,14 @@ class AuthRepository(
         AuthResult.Success(s.user)
     }
 
-    /** 회원가입 화면에서 입력하는 동안 바로 알려주기 위한 중복 확인. 서버에 닿지 않으면 false (가입할 때 다시 확인한다). */
-    suspend fun isEmailTaken(email: String): Boolean = withContext(Dispatchers.IO) {
-        runCatching { accounts.emailTaken(SignUpValidator.normalizeEmail(email)) }.getOrDefault(false)
+    /** 회원가입 화면에서 입력하는 동안 바로 알려주기 위한 중복 확인. 확인에 실패하면 null이고 가입할 때 다시 확인한다. */
+    suspend fun isEmailTaken(email: String): Boolean? = withContext(Dispatchers.IO) {
+        runCatching { accounts.emailTaken(SignUpValidator.normalizeEmail(email)) }.getOrNull()
     }
 
-    suspend fun isNicknameTaken(nickname: String, exceptUserId: Long? = null): Boolean = withContext(Dispatchers.IO) {
+    suspend fun isNicknameTaken(nickname: String, exceptUserId: Long? = null): Boolean? = withContext(Dispatchers.IO) {
         val me = session()?.takeIf { exceptUserId != null && it.user.id == exceptUserId }
-        runCatching { accounts.nicknameTaken(nickname.trim(), me) }.getOrDefault(false)
+        runCatching { accounts.nicknameTaken(nickname.trim(), me) }.getOrNull()
     }
 
     /** 내 정보 수정. 성공하면 바뀐 회원 정보를, 실패하면 화면에 보여줄 메시지를 돌려준다. */

@@ -186,15 +186,21 @@ fun SignUpScreen(auth: AuthRepository, onBack: () -> Unit, onSignedUp: (User) ->
     var termsDialog by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     // 이미 가입된 이메일·닉네임은 입력을 멈추면 바로 알려준다.
-    var emailTaken by remember { mutableStateOf(false) }
-    var nicknameTaken by remember { mutableStateOf(false) }
+    var emailCheck by remember(form.email) { mutableStateOf<Boolean?>(null) }
+    var nicknameCheck by remember(form.nickname) { mutableStateOf<Boolean?>(null) }
+    val emailTaken = emailCheck == true
+    val nicknameTaken = nicknameCheck == true
     LaunchedEffect(form.email) {
-        emailTaken = false
-        if (SignUpValidator.emailError(form.email) == null) { delay(300); emailTaken = auth.isEmailTaken(form.email) }
+        if (SignUpValidator.emailError(form.email) == null) {
+            delay(300)
+            emailCheck = auth.isEmailTaken(form.email)
+        }
     }
     LaunchedEffect(form.nickname) {
-        nicknameTaken = false
-        if (SignUpValidator.nicknameError(form.nickname) == null) { delay(300); nicknameTaken = auth.isNicknameTaken(form.nickname) }
+        if (SignUpValidator.nicknameError(form.nickname) == null) {
+            delay(300)
+            nicknameCheck = auth.isNicknameTaken(form.nickname)
+        }
     }
 
     // 이메일 인증: 서버가 받을 때만 (메일 설정이 없는 서버는 예전처럼 바로 가입).
@@ -335,7 +341,7 @@ fun SignUpScreen(auth: AuthRepository, onBack: () -> Unit, onSignedUp: (User) ->
                 hint = when {
                     needCode && codeVerified -> tr("✓ 이메일 인증을 마쳤어요", "✓ Email verified")
                     needCode && form.email.isNotEmpty() -> tr("가입하려면 이 이메일로 받은 인증코드가 필요해요", "You'll need a code sent to this email")
-                    form.email.isNotEmpty() -> tr("✓ 사용할 수 있는 이메일이에요", "✓ This email works")
+                    emailCheck == false -> tr("✓ 사용할 수 있는 이메일이에요", "✓ This email works")
                     else -> tr("로그인할 때 아이디로 써요", "You'll use this to log in")
                 },
                 trailing = if (!needCode || codeVerified) null else ({
@@ -416,7 +422,7 @@ fun SignUpScreen(auth: AuthRepository, onBack: () -> Unit, onSignedUp: (User) ->
             AuthField(
                 value = form.nickname, onValueChange = { v -> edit { it.copy(nickname = v) } },
                 label = tr("닉네임", "Nickname"), tag = "signup_nickname", error = nicknameErr,
-                hint = if (form.nickname.isNotEmpty()) tr("✓ 사용할 수 있는 닉네임이에요", "✓ This nickname works")
+                hint = if (nicknameCheck == false) tr("✓ 사용할 수 있는 닉네임이에요", "✓ This nickname works")
                 else tr("${SignUpValidator.NICKNAME_MIN}~${SignUpValidator.NICKNAME_MAX}자, 한글·영문·숫자·_", "${SignUpValidator.NICKNAME_MIN}–${SignUpValidator.NICKNAME_MAX} characters: letters, numbers, _"),
                 imeAction = ImeAction.Done, onDone = { focus.clearFocus() },
             )

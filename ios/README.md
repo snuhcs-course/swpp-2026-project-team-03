@@ -75,3 +75,23 @@ Before distribution, verify the signed build with real recordings, Bluetooth and
 interruption handling, background/resume, expired audio, a second band member and
 key changes on the deployed pipeline. Review both language layouts and service
 disclosures for the iOS release.
+
+## PR #114 실기기 확인 및 문서 반영
+
+다음은 병합 전 확인할 항목입니다. CI는 로컬 FastAPI와 모의 파이프라인을 사용하므로 아래 실기기 결과와 구분해 기록합니다.
+
+| 환경 | 확인할 동작 | 기대 결과 |
+| --- | --- | --- |
+| Android 13 Galaxy와 GPU 22 운영 경로 | 테스트 계정으로 사용 권한이 있는 WAV 또는 FLAC을 올리고 처리 중 홈으로 나갔다 돌아오기 | 업로드가 중복되지 않고 진행 상태와 보관함이 갱신됨 |
+| 느린 모바일 회선 | 전송이 계속되는 상태로 업로드 120초, 다운로드 60초를 각각 넘기기 | 전체 소요 시간만으로 요청이 중단되지 않고 PDF와 MP3가 정상적으로 열림 |
+| 프로필 | 테스트 사진을 올린 뒤 다시 로그인해 내려받기 | 변경한 사진이 유지됨 |
+| 피드백 | 승인된 테스트 계정으로 별점과 테스트임을 표시한 문제 신고를 전송하고 동의 후 앱 이벤트 확인 | 각 요청이 저장되고 동의 전 이벤트는 전송되지 않음 |
+| 두 번째 테스트 폰 | 같은 계정으로 로그인하고 기존 세션 종료를 선택한 뒤 첫 폰에서 계정 정보 새로고침 | 첫 폰이 로그인 화면으로 돌아감 |
+
+결과에는 커밋, 기기와 OS, 측정한 전송 시간, 성공 여부만 남기고 API 키와 사용자 정보는 제외합니다.
+
+병합 후 팀 문서에 반영할 내용은 다음과 같습니다.
+
+- **Req & Spec NFR-08** — 기존 Android 13 Galaxy 기준을 유지하고 iOS 17 이상을 별도 검증 대상으로 명시합니다. Apple Silicon 시뮬레이터 결과와 서명된 실기기 결과를 구분합니다.
+- **Req & Spec 9장** — iOS 지원 범위 및 위의 플랫폼별 제한을 명시합니다. 서명과 배포는 시뮬레이터 빌드와 분리합니다.
+- **Design** — Android Compose와 iOS SwiftUI가 `shared`의 Ktor 클라이언트, JSON 코덱, SQLDelight 로컬 밴드 저장소와 도메인 규칙을 사용합니다. 실제 회원과 밴드 데이터는 서버가 관리합니다. iOS 파일 전송은 URLSession을 사용합니다. Android의 대용량 전송은 소켓 유휴 시간을 제한하고, 일반 API 호출은 전체 요청 시간을 제한합니다.

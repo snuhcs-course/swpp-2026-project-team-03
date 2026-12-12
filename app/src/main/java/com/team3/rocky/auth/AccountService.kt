@@ -133,11 +133,18 @@ class ServerAccounts(
         if (e.code == 401) null else throw e
     }
 
+    private fun taken(response: String): Boolean {
+        val value = parseObject(response)["taken"] as? JsonPrimitive
+        return requireNotNull(value?.takeUnless { it.isString }?.booleanOrNull) {
+            "Expected a boolean 'taken' from /auth/taken"
+        }
+    }
+
     override fun emailTaken(email: String): Boolean =
-        parseObject(api(null).get("/auth/taken?email=" + MemberApi.q(email))).flag("taken")
+        taken(api(null).get("/auth/taken?email=" + MemberApi.q(email)))
 
     override fun nicknameTaken(nickname: String, me: Session?): Boolean =
-        parseObject(api(me?.token).get("/auth/taken?nickname=" + MemberApi.q(nickname))).flag("taken")
+        taken(api(me?.token).get("/auth/taken?nickname=" + MemberApi.q(nickname)))
 
     override fun updateProfile(me: Session, nickname: String, instruments: List<String>): User = duplicates {
         user(parseObject(api(me.token).patch("/me", buildJsonObject {

@@ -69,6 +69,19 @@ class ServerAccountsTest {
         }
     }
 
+    @Test fun malformedTakenNeverMeansAvailable() {
+        for (body in listOf("{}", """{"taken":null}""", """{"taken":"false"}""", """{"taken":0}""", "{")) {
+            FakeHttp(mapOf(
+                "GET /auth/taken?email=a%40b.com" to json(200, body),
+                "GET /auth/taken?nickname=test" to json(200, body),
+            )).use { server ->
+                val api = accounts(server)
+                org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { api.emailTaken("a@b.com") }
+                org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { api.nicknameTaken("test", null) }
+            }
+        }
+    }
+
     @Test fun takenChecks() {
         FakeHttp(mapOf(
             "GET /auth/taken?email=a%40b.com" to json(200, """{"taken":true}"""),

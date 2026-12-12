@@ -30,14 +30,38 @@ object FrontGate {
     fun isBounce(code: Int) = code in listOf(301, 302, 303, 307, 308)
 }
 
-class RockyClient(baseUrl: String, private val key: String, private val token: String?) {
+class RockyClient internal constructor(
+    baseUrl: String,
+    private val key: String,
+    private val token: String?,
+    private val uploadIdleMs: Long,
+    private val downloadIdleMs: Long,
+) {
+    constructor(baseUrl: String, key: String, token: String?) :
+        this(baseUrl, key, token, uploadIdleMs = 120_000, downloadIdleMs = 60_000)
+
     private val base = baseUrl.trim().trimEnd('/')
 
-    private fun HttpRequestBuilder.configure(verb: String, timeoutMs: Long) {
+    private fun HttpRequestBuilder.configure(verb: String) {
         method = HttpMethod.parse(verb)
-        timeout { requestTimeoutMillis = timeoutMs }
         if (key.isNotBlank()) header("X-Rocky-Key", key)
         if (!token.isNullOrBlank()) bearerAuth(token)
+    }
+
+    // Large transfers may take minutes. Limit inactivity, not total elapsed time.
+    private fun HttpRequestBuilder.transfer(verb: String, idleMs: Long) {
+        configure(verb)
+        timeout { socketTimeoutMillis = idleMs }
+    }
+
+    private fun HttpResponse.redirectTarget(attempt: Int): String? {
+        if (attempt >= FrontGate.ATTEMPTS || !FrontGate.isBounce(status.value)) return null
+        val location = headers[HttpHeaders.Location]?.takeIf { it.isNotBlank() } ?: return null
+        val current = call.request.url
+        val next = runCatching { URLBuilder(current).takeFrom(location).build() }.getOrNull() ?: return null
+        if (next.protocol != current.protocol || next.host != current.host || next.port != current.port ||
+            next.user != null || next.password != null) return null
+        return next.toString()
     }
 
     private suspend fun warm() {
@@ -59,20 +83,20 @@ class RockyClient(baseUrl: String, private val key: String, private val token: S
         var attempt = 1
         while (true) {
             val response = http.request(target) {
-                configure(verb, timeoutMs)
+                configure(verb)
+                timeout { requestTimeoutMillis = timeoutMs }
                 if (payload != null) {
                     contentType(ContentType.parse(type))
                     setBody(payload)
                 }
             }
-            if (!FrontGate.isBounce(response.status.value) || attempt++ >= FrontGate.ATTEMPTS) return response
             if (verb == "GET") {
-                val location = response.headers[HttpHeaders.Location] ?: return response
-                val origin = Url(base)
-                val next = if (location.startsWith("/")) origin.protocolWithAuthority + location else location
-                if (!next.startsWith(origin.protocolWithAuthority + "/")) return response
-                target = next
-            } else warm()
+                target = response.redirectTarget(attempt) ?: return response
+            } else {
+                if (!FrontGate.isBounce(response.status.value) || attempt >= FrontGate.ATTEMPTS) return response
+                warm()
+            }
+            attempt++
         }
     }
 
@@ -85,7 +109,7 @@ class RockyClient(baseUrl: String, private val key: String, private val token: S
     suspend fun upload(fields: Map<String, String>, filename: String, originalName: String, source: ChannelProvider): Response {
         warm()
         val response = http.post("$base/jobs") {
-            configure("POST", 120_000)
+            transfer("POST", uploadIdleMs)
             // Preserve the existing multipart wire format, including the Unicode filename.
             val boundary = "rocky-" + Random.nextBytes(24).joinToString("") { (it.toInt() and 255).toString(16) }
             setBody(object : OutgoingContent.WriteChannelContent() {
@@ -106,12 +130,28 @@ class RockyClient(baseUrl: String, private val key: String, private val token: S
         return Response(response.status.value, response.bodyAsText())
     }
 
-    suspend fun stream(path: String, consume: suspend (ByteReadChannel) -> Unit): Response =
-        http.prepareGet(base + path) { configure("GET", 60_000) }.execute { response ->
-            val code = response.status.value
-            if (code in 200..299) {
-                consume(response.bodyAsChannel())
-                Response(code, "")
-            } else Response(code, response.bodyAsText())
+    suspend fun stream(path: String, consume: suspend (ByteReadChannel) -> Unit): Response {
+        var target = base + path
+        var attempt = 1
+        while (true) {
+            // Leave execute before following a redirect so Ktor closes the intermediate body.
+            val result = http.prepareGet(target) { transfer("GET", downloadIdleMs) }.execute { response ->
+                val next = response.redirectTarget(attempt)
+                val code = response.status.value
+                when {
+                    next != null -> {
+                        target = next
+                        null
+                    }
+                    code in 200..299 -> {
+                        consume(response.bodyAsChannel())
+                        Response(code, "")
+                    }
+                    else -> Response(code, response.bodyAsText())
+                }
+            }
+            if (result != null) return result
+            attempt++
         }
+    }
 }
