@@ -103,6 +103,7 @@ struct Home: View {
         .task(id: jobs.map(\.id)) {
             while !jobs.isEmpty && !Task.isCancelled {
                 for job in jobs {
+                    if statuses[job.id]?.state == "failed" { continue }
                     do {
                         let state: JobState = try await s.api.get("/jobs/" + job.id)
                         statuses[job.id] = state

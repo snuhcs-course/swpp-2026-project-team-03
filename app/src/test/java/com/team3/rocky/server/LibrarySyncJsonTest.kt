@@ -15,15 +15,15 @@ class LibrarySyncJsonTest {
             original = listOf("guitar"), unrecognized = listOf("bass"), personal = true,
             audio = "content://media/1", jobId = "0123456789ab")
         val sent = LibrarySync.toJson(w)
-        assertEquals("0123456789ab", sent.getString("job_id"))
-        assertFalse(sent.has("audio"))  // 올린 곡 파일 주소는 그 폰에서만 열려서 보내지 않는다
+        assertEquals("0123456789ab", sent.text("job_id"))
+        assertFalse(sent.containsKey("audio"))  // 올린 곡 파일 주소는 그 폰에서만 열려서 보내지 않는다
         // 서버는 work_id와 saved_at을 붙여 돌려준다
-        val back = LibrarySync.fromJson(JSONObject(sent.toString()).put("work_id", w.id).put("saved_at", 5))
+        val back = LibrarySync.fromJson(parseObject(JSONObject(sent.toString()).put("work_id", w.id).put("saved_at", 5).toString()))
         assertEquals(w.copy(audio = null), back)
     }
 
     @Test fun missingJobIdStaysNull() {
         val o = JSONObject().put("work_id", 3).put("title", "t").put("job_id", JSONObject.NULL)
-        assertNull(LibrarySync.fromJson(o).jobId)
+        assertNull(LibrarySync.fromJson(parseObject(o.toString())).jobId)
     }
 }

@@ -25,9 +25,28 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew :shared:jvmTest :shared:iosSimulatorArm64Test :shared:linkDebugFrameworkIosSimulatorArm64
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Compile iPhone app
         run: |
           brew install xcodegen
           cd ios
           xcodegen generate
           xcodebuild -project ROCKY.xcodeproj -scheme ROCKY -configuration Debug -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
+      - name: Test on iPhone simulator against an isolated ROCKY server
+        run: |
+          set -euo pipefail
+          python -m pip install -q -r server/requirements.txt
+          cd server
+          export ROCKY_HOME="$RUNNER_TEMP/rocky" ROCKY_INPUTS="$RUNNER_TEMP/input" ROCKY_RUNS="$RUNNER_TEMP/runs"
+          export ROCKY_RUNNER=subprocess
+          export ROCKY_MIDI_CMD="python $PWD/tests/ci_fake_pipeline.py midi {audio} {run} {guitar_count}"
+          export ROCKY_PDF_CMD="python $PWD/tests/ci_fake_pipeline.py pdf {run}"
+          python -m uvicorn rocky_server.app:app_from_env --factory --host 127.0.0.1 --port 8000 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          curl --retry 12 --retry-connrefused --retry-delay 1 -fsS http://localhost:8000/health
+          cd ../ios
+          device=$(xcrun simctl list devices available -j | python -c 'import json,sys; print(next(d["udid"] for r,ds in json.load(sys.stdin)["devices"].items() if "iOS-" in r for d in ds if d["name"].startswith("iPhone")))')
+          xcodebuild -project ROCKY.xcodeproj -scheme ROCKY -configuration Debug -destination "id=$device" -parallel-testing-enabled NO test

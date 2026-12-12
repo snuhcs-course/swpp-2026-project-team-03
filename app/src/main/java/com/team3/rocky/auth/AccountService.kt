@@ -3,8 +3,8 @@ package com.team3.rocky.auth
 import android.content.Context
 import com.team3.rocky.server.MemberApi
 import com.team3.rocky.server.MemberApiException
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.json.*
+import com.team3.rocky.server.*
 
 /** 이 계정이 다른 폰에 로그인되어 있다 (경고: 확인하면 force로 넘어온다). */
 class LoggedInElsewhereException : Exception("logged in on another phone")
@@ -83,46 +83,43 @@ class ServerAccounts(
 
     override fun signUp(email: String, password: String, nickname: String, instruments: List<String>, now: Long, code: String): Session =
         duplicates {
-            session(api(null).post("/auth/signup", JSONObject()
-                .put("email", email).put("password", password).put("nickname", nickname)
-                .put("instruments", JSONArray(instruments)).put("device", device()).put("code", code)))
+            session(api(null).post("/auth/signup", buildJsonObject { put("email", email); put("password", password); put("nickname", nickname); put("instruments", instruments.asJson()); put("device", device()); put("code", code) }))
         }
 
     override fun options(): AuthOptions = try {
-        val o = JSONObject(api(null).get("/auth/options"))
-        AuthOptions(o.optBoolean("email_verification"), o.optBoolean("password_reset"))
+        val o = parseObject(api(null).get("/auth/options"))
+        AuthOptions(o.flag("email_verification"), o.flag("password_reset"))
     } catch (e: MemberApiException) {
         if (e.code == 404) AuthOptions.NONE else throw e  // 이 기능이 없는 예전 서버
     }
 
     override fun sendEmailCode(email: String, purpose: CodePurpose) {
-        api(null).post("/auth/email-code", JSONObject().put("email", email).put("purpose", purpose.wire))
+        api(null).post("/auth/email-code", buildJsonObject { put("email", email); put("purpose", purpose.wire) })
     }
 
     override fun verifyEmailCode(email: String, purpose: CodePurpose, code: String) {
-        api(null).post("/auth/email-code/verify", JSONObject().put("email", email).put("purpose", purpose.wire).put("code", code))
+        api(null).post("/auth/email-code/verify", buildJsonObject { put("email", email); put("purpose", purpose.wire); put("code", code) })
     }
 
     override fun resetPassword(email: String, code: String, password: String) {
-        api(null).post("/auth/password-reset", JSONObject().put("email", email).put("code", code).put("password", password))
+        api(null).post("/auth/password-reset", buildJsonObject { put("email", email); put("code", code); put("password", password) })
     }
 
     override fun login(email: String, password: String, now: Long, force: Boolean): Session? = try {
-        session(api(null).post("/auth/login", JSONObject().put("email", email).put("password", password)
-            .put("device", device()).put("force", force)))
+        session(api(null).post("/auth/login", buildJsonObject { put("email", email); put("password", password); put("device", device()); put("force", force) }))
     } catch (e: MemberApiException) {
         if (e.code == 409 && e.field == "session") throw LoggedInElsewhereException()
         if (e.code == 401) null else throw e
     }
 
     override fun emailTaken(email: String): Boolean =
-        JSONObject(api(null).get("/auth/taken?email=" + MemberApi.q(email))).getBoolean("taken")
+        parseObject(api(null).get("/auth/taken?email=" + MemberApi.q(email))).flag("taken")
 
     override fun nicknameTaken(nickname: String, me: Session?): Boolean =
-        JSONObject(api(me?.token).get("/auth/taken?nickname=" + MemberApi.q(nickname))).getBoolean("taken")
+        parseObject(api(me?.token).get("/auth/taken?nickname=" + MemberApi.q(nickname))).flag("taken")
 
     override fun updateProfile(me: Session, nickname: String, instruments: List<String>): User = duplicates {
-        user(JSONObject(api(me.token).patch("/me", JSONObject().put("nickname", nickname).put("instruments", JSONArray(instruments)).put("device", device()))))
+        user(parseObject(api(me.token).patch("/me", buildJsonObject { put("nickname", nickname); put("instruments", instruments.asJson()); put("device", device()) })))
     }
 
     override fun logout(me: Session) {
@@ -131,7 +128,7 @@ class ServerAccounts(
 
     override fun deleteAccount(me: Session, password: String) {
         try {
-            api(me.token).post("/me/delete", JSONObject().put("password", password))
+            api(me.token).post("/me/delete", buildJsonObject { put("password", password) })
         } catch (e: MemberApiException) {
             if (e.code == 401 && e.field == "password") throw WrongPasswordException()
             throw e
@@ -148,22 +145,13 @@ class ServerAccounts(
     }
 
     private fun session(text: String): Session {
-        val o = JSONObject(text)
-        return Session(user(o.getJSONObject("user")), o.getString("token"))
+        val o = parseObject(text)
+        return Session(user(o.getValue("user").jsonObject), o.text("token"))
     }
 
     companion object {
-        fun user(o: JSONObject) = User(
-            id = o.getLong("id"),
-            email = o.getString("email"),
-            nickname = o.getString("nickname"),
-            instruments = MemberApi.strings(o.optJSONArray("instruments")),
-            provider = runCatching { AuthProvider.valueOf(o.optString("provider", "EMAIL")) }.getOrDefault(AuthProvider.EMAIL),
-            createdAt = o.optLong("created_at"),
-        )
-
-        fun toJson(u: User): JSONObject = JSONObject().put("id", u.id).put("email", u.email).put("nickname", u.nickname)
-            .put("instruments", JSONArray(u.instruments)).put("provider", u.provider.name).put("created_at", u.createdAt)
+        fun user(o: JsonObject) = MemberJson.user(o)
+        fun toJson(u: User) = MemberJson.userBody(u)
     }
 }
 

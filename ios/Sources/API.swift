@@ -49,7 +49,12 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
 }
 
 struct API {
-    static let host = "https://team3.swpp-2026-b.snu.ac.kr"
+    static var host: String {
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.environment["ROCKY_LOCAL_TEST"] == "1" { return "http://localhost:8000" }
+        #endif
+        return "https://team3.swpp-2026-b.snu.ac.kr"
+    }
     static let session = URLSession(configuration: .ephemeral, delegate: NoRedirect(), delegateQueue: nil)
     let key: String
     let token: String

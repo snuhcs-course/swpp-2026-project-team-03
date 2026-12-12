@@ -61,7 +61,7 @@ class FrontGateTest {
     private val url get() = "http://127.0.0.1:${http.address.port}"
 
     @Test fun bouncedLoginIsSentAgainAfterHealthCheck() {
-        val text = MemberApi(url, "k", null).post("/auth/login", JSONObject().put("email", "a@b.c"))
+        val text = MemberApi(url, "k", null).post("/auth/login", parseObject("""{"email":"a@b.c"}"""))
         assertEquals("t1", JSONObject(text).getString("token"))
         assertEquals(listOf("POST /auth/login", "GET /health", "POST /auth/login"), log)
         // 같은 본문을 다시 보냈다
@@ -78,7 +78,7 @@ class FrontGateTest {
     @Test fun givesUpAfterThreeTriesWithTheHttpCode() {
         neverPass = true
         try {
-            MemberApi(url, "k", null).post("/auth/login", JSONObject())
+            MemberApi(url, "k", null).post("/auth/login", parseObject("{}"))
             fail("계속 돌려보내면 오류여야 함")
         } catch (e: MemberApiException) {
             assertEquals(307, e.code)

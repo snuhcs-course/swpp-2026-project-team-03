@@ -91,7 +91,7 @@ class ServerAccountsTest {
         val u = User(7, "c@d.com", "닉", listOf("piano", "drums"), AuthProvider.GOOGLE, 42)
         assertEquals(u, ServerAccounts.user(ServerAccounts.toJson(u)))
         val odd = JSONObject(userJson).put("provider", "KAKAO")
-        assertEquals(AuthProvider.EMAIL, ServerAccounts.user(odd).provider)
+        assertEquals(AuthProvider.EMAIL, ServerAccounts.user(com.team3.rocky.server.parseObject(odd.toString())).provider)
     }
 
     // ---------- 한 계정은 한 폰에서만 (11/26) ----------

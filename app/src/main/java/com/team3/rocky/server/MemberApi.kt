@@ -1,8 +1,7 @@
 package com.team3.rocky.server
 
 import android.content.Context
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.json.*
 import io.ktor.client.call.body
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.runBlocking
@@ -25,7 +24,7 @@ class MemberApi(baseUrl: String, private val apiKey: String, private val token: 
             response.field("field")?.takeIf { it.isNotBlank() && it != "null" })
     }
 
-    fun call(method: String, path: String, body: JSONObject? = null): String = runBlocking {
+    fun call(method: String, path: String, body: JsonObject? = null): String = runBlocking {
         val response = client.json(method, path, body?.toString())
         if (!response.ok) fail(response)
         response.text
@@ -41,11 +40,11 @@ class MemberApi(baseUrl: String, private val apiKey: String, private val token: 
     }
 
     fun get(path: String) = call("GET", path)
-    fun post(path: String, body: JSONObject = JSONObject()) = call("POST", path, body)
-    fun patch(path: String, body: JSONObject) = call("PATCH", path, body)
+    fun post(path: String, body: JsonObject = buildJsonObject {}) = call("POST", path, body)
+    fun patch(path: String, body: JsonObject) = call("PATCH", path, body)
 
-    fun obj(text: String) = JSONObject(text)
-    fun arr(text: String) = JSONArray(text)
+    fun obj(text: String) = parseObject(text)
+    fun arr(text: String) = parseArray(text)
 
     companion object {
         /** 서버가 이 토큰의 로그인을 끝냈다는 답 (다른 폰에서 로그인함). API 키가 틀린 401과 다르다. */
@@ -61,7 +60,7 @@ class MemberApi(baseUrl: String, private val apiKey: String, private val token: 
 
         fun q(s: String): String = URLEncoder.encode(s, "UTF-8")
 
-        fun strings(a: JSONArray?): List<String> =
-            if (a == null) emptyList() else (0 until a.length()).map { a.getString(it) }
+        fun strings(a: JsonArray?): List<String> =
+            a?.map { it.jsonPrimitive.content }.orEmpty()
     }
 }

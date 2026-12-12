@@ -12,8 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.json.*
 
 /**
  * 보관함을 서버(/me/works)와 맞춘다. 서버 목록이 기준이라 어느 폰에서 로그인해도 같은 곡이 보인다.
@@ -103,8 +102,8 @@ object LibrarySync {
             if (now == null || now.title == w?.title) edit(ctx, uid) { dirty -= id }
         }
 
-        val server = JSONArray(api.get("/me/works"))
-        val remote = (0 until server.length()).map { fromJson(server.getJSONObject(it)) }
+        val server = parseArray(api.get("/me/works"))
+        val remote = server.map { fromJson(it.jsonObject) }
         val remoteIds = remote.map { it.id }.toSet()
         val byId = local.associateBy { it.id }
         // 다른 폰에서 지운 곡 = 지난번까지 서버에 있었는데 이제 없는 곡. 받아 둔 파일도 지운다.
@@ -123,21 +122,8 @@ object LibrarySync {
         return true
     }
 
-    internal fun toJson(w: Work): JSONObject = JSONObject()
-        .put("job_id", w.jobId).put("title", w.title).put("instruments", JSONArray(w.instruments))
-        .put("date", w.date).put("original", JSONArray(w.original)).put("unrecognized", JSONArray(w.unrecognized))
-        .put("personal", w.personal)
-
-    internal fun fromJson(o: JSONObject) = Work(
-        id = o.getLong("work_id"),
-        title = o.getString("title"),
-        instruments = MemberApi.strings(o.optJSONArray("instruments")),
-        date = o.optString("date"),
-        original = MemberApi.strings(o.optJSONArray("original")),
-        unrecognized = MemberApi.strings(o.optJSONArray("unrecognized")),
-        personal = o.optBoolean("personal"),
-        jobId = o.optString("job_id").takeIf { it.isNotBlank() && !o.isNull("job_id") },
-    )
+    internal fun toJson(w: Work) = MemberJson.workBody(w)
+    internal fun fromJson(o: JsonObject) = MemberJson.work(o)
 
     // ---------- 보낼 것 기록 (회원마다) ----------
 

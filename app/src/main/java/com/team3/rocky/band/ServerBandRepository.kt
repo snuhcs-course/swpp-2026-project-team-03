@@ -9,8 +9,8 @@ import com.team3.rocky.server.MemberApiException
 import com.team3.rocky.server.ScoreStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.json.*
+import com.team3.rocky.server.*
 import java.io.IOException
 
 /**
@@ -24,87 +24,57 @@ class ServerBandRepository(
     private val ctx = context.applicationContext
 
     override suspend fun myBands(user: User): List<BandSummary> = io(emptyList()) {
-        val a = JSONArray(api().get("/bands"))
-        (0 until a.length()).map { i ->
-            val o = a.getJSONObject(i)
-            BandSummary(band(o.getJSONObject("band")), o.getInt("member_count"), o.getInt("score_count"), o.getString("my_instrument"))
-        }
+        MemberJson.summaries(api().get("/bands"))
     }
 
     override suspend fun detail(bandId: Long): BandDetail? = io(null) {
-        val o = JSONObject(api().get("/bands/$bandId"))
-        val members = o.getJSONArray("members")
-        val scores = o.getJSONArray("scores")
-        BandDetail(
-            band = band(o.getJSONObject("band")),
-            members = (0 until members.length()).map { i ->
-                val m = members.getJSONObject(i)
-                // 예전 서버는 instrument 하나만 보낸다.
-                val parts = MemberApi.strings(m.optJSONArray("instruments")).ifEmpty { listOf(m.getString("instrument")) }
-                BandMember(
-                    m.getLong("user_id"), m.getString("nickname"), parts.joinToString(","), m.getBoolean("is_owner"),
-                    photoAt = m.optLong("photo_at").takeIf { !m.isNull("photo_at") && m.has("photo_at") },
-                )
-            },
-            scores = (0 until scores.length()).map { i ->
-                val s = scores.getJSONObject(i)
-                SharedScore(
-                    id = s.getLong("id"),
-                    work = Work(
-                        id = s.getLong("work_id"),
-                        title = s.getString("title"),
-                        instruments = MemberApi.strings(s.optJSONArray("instruments")),
-                        date = s.optString("date"),
-                        original = MemberApi.strings(s.optJSONArray("original")),
-                    ),
-                    sharedById = s.getLong("shared_by"),
-                    sharedByName = s.getString("shared_by_name"),
-                    sharedAt = s.getLong("shared_at"),
-                    jobId = s.optString("job_id").takeIf { !s.isNull("job_id") && it.isNotBlank() },
-                )
-            },
-        )
+        MemberJson.detail(parseObject(api().get("/bands/$bandId")))
     }
 
     override suspend fun create(user: User, name: String, instrument: String): BandResult {
         BandRules.validateName(name)?.let { return BandResult.Failure(it) }
-        return result { api().post("/bands", JSONObject().put("name", name.trim()).put("instruments", parts(instrument))) }
+        return result { api().post("/bands", buildJsonObject { put("name", name.trim()); put("instruments", parts(instrument)) }) }
     }
 
     override suspend fun join(user: User, code: String, instrument: String): BandResult {
         BandRules.validateCode(code)?.let { return BandResult.Failure(it) }
         return result {
-            api().post("/bands/join", JSONObject().put("code", BandRules.normalizeCode(code)).put("instruments", parts(instrument)))
+            api().post("/bands/join", buildJsonObject { put("code", BandRules.normalizeCode(code)); put("instruments", parts(instrument)) })
         }
     }
 
     /** 화면은 고른 악기를 쉼표로 이어 넘긴다. 서버에는 목록으로 보낸다. */
-    private fun parts(instrument: String) = JSONArray(instrument.split(",").filter { it.isNotBlank() })
+    private fun parts(instrument: String) = instrument.split(",").filter { it.isNotBlank() }.asJson()
 
     override suspend fun leave(user: User, bandId: Long) = io(Unit) { api().post("/bands/$bandId/leave"); Unit }
 
     override suspend fun share(user: User, bandId: Long, work: Work): Boolean = io(false) {
         // 밴드원이 다른 폰에서 받을 수 있게 서버 작업 번호를 같이 올린다
         val jobId = ScoreStore.load(ctx, work.id)?.result?.id
-        val body = JSONObject().put("work_id", work.id).put("title", work.title)
-            .put("instruments", JSONArray(work.instruments)).put("date", work.date)
-            .put("original", JSONArray(work.original)).put("job_id", jobId ?: JSONObject.NULL)
-        JSONObject(api().post("/bands/$bandId/scores", body)).getBoolean("created")
+        val body = buildJsonObject {
+            put("work_id", work.id)
+            put("title", work.title)
+            put("instruments", work.instruments.asJson())
+            put("date", work.date)
+            put("original", work.original.asJson())
+            put("job_id", jobId ?: work.jobId)
+        }
+        parseObject(api().post("/bands/$bandId/scores", body)).flag("created")
     }
 
     override suspend fun rename(user: User, bandId: Long, name: String): BandResult {
         BandRules.validateName(name)?.let { return BandResult.Failure(it) }
-        return result { api().patch("/bands/$bandId", JSONObject().put("name", name.trim())) }
+        return result { api().patch("/bands/$bandId", buildJsonObject { put("name", name.trim()) }) }
     }
 
     override suspend fun renameScore(user: User, bandId: Long, scoreId: Long, title: String): Boolean = io(false) {
         if (title.isBlank()) return@io false
-        api().patch("/bands/$bandId/scores/$scoreId", JSONObject().put("title", title.trim()))
+        api().patch("/bands/$bandId/scores/$scoreId", buildJsonObject { put("title", title.trim()) })
         true
     }
 
     override suspend fun renameMyWork(userId: Long, workId: Long, title: String) = io(Unit) {
-        api().patch("/me/works/$workId", JSONObject().put("title", title.trim()))
+        api().patch("/me/works/$workId", buildJsonObject { put("title", title.trim()) })
         Unit
     }
 
@@ -112,22 +82,16 @@ class ServerBandRepository(
     override suspend fun updateNickname(user: User) = Unit
 
     override suspend fun isShared(userId: Long, workId: Long): Boolean = io(false) {
-        JSONObject(api().get("/me/works/$workId/shared")).getBoolean("shared")
+        parseObject(api().get("/me/works/$workId/shared")).flag("shared")
     }
 
-    private fun band(o: JSONObject) = Band(
-        id = o.getLong("id"), name = o.getString("name"), inviteCode = o.getString("invite_code"),
-        ownerId = o.getLong("owner_id"), createdAt = o.getLong("created_at"),
-    )
-
-    /** 서버에 닿지 않거나 거절되면 [fallback]. 화면은 빈 목록·실패로 보여준다. */
     private suspend fun <T> io(fallback: T, block: () -> T): T = withContext(Dispatchers.IO) {
-        try { block() } catch (e: IOException) { fallback } catch (e: org.json.JSONException) { fallback }
+        try { block() } catch (e: IOException) { fallback } catch (e: IllegalArgumentException) { fallback }
     }
 
     private suspend fun result(block: () -> String): BandResult = withContext(Dispatchers.IO) {
         try {
-            BandResult.Success(band(JSONObject(block())))
+            BandResult.Success(MemberJson.band(parseObject(block())))
         } catch (e: MemberApiException) {
             BandResult.Failure(e.message ?: com.team3.rocky.tr("요청을 처리하지 못했어요", "Couldn't do that"))
         } catch (e: IOException) {

@@ -3,12 +3,12 @@ import PDFKit
 import AVFoundation
 import RockyKit
 
-private struct Part: Decodable {
+struct Part: Decodable {
     let pdf: String
     let midi, mp3, measures: String?
 }
 
-private struct Manifest: Decodable {
+struct Manifest: Decodable {
     let full_band: Part
     let instruments: [String: Part]
     let audio_expires_at: Double?

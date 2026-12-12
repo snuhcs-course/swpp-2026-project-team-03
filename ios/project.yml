@@ -31,8 +31,23 @@ targets:
           set -eu
           cd "$SRCROOT/.."
           sh gradlew :shared:embedAndSignAppleFrameworkForXcode
+  ROCKYTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: ROCKY
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.team3.rocky.tests
+        GENERATE_INFOPLIST_FILE: YES
+        FRAMEWORK_SEARCH_PATHS: "$(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
 schemes:
   ROCKY:
     build:
       targets:
         ROCKY: all
+    test:
+      targets: [ROCKYTests]
+      environmentVariables:
+        ROCKY_LOCAL_TEST: "1"

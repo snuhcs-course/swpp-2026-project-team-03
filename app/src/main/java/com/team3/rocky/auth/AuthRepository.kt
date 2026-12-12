@@ -7,7 +7,7 @@ import com.team3.rocky.tr
 import com.team3.rocky.server.MemberApiException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
+import com.team3.rocky.server.parseObject
 import java.io.IOException
 
 sealed class AuthResult {
@@ -184,7 +184,7 @@ class AuthRepository(
 
     private fun session(): Session? {
         if (prefs.getLong(KEY_USER_ID, NO_USER) == NO_USER) return null
-        val user = prefs.getString(KEY_USER, null)?.let { runCatching { ServerAccounts.user(JSONObject(it)) }.getOrNull() }
+        val user = prefs.getString(KEY_USER, null)?.let { runCatching { ServerAccounts.user(parseObject(it)) }.getOrNull() }
             ?: return null
         val token = prefs.getString(KEY_TOKEN, "").orEmpty()
         // 서버를 쓰는데 토큰이 없으면 예전(폰 안에만 저장하던) 로그인이다. 다시 로그인하게 한다.

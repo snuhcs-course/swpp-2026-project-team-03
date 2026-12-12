@@ -3,7 +3,6 @@ package com.team3.rocky.server
 
 import com.team3.rocky.testutil.FakeHttp
 import com.team3.rocky.testutil.FakeHttp.Companion.json
-import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -16,7 +15,7 @@ import org.junit.Test
 class MemberApiTest {
     @Test fun sendsKeyTokenAndJsonBody() {
         FakeHttp(mapOf("POST /bands" to json(201, """{"id":3}"""))).use { s ->
-            val text = MemberApi(s.url + "/", "secret", "tok").post("/bands", JSONObject().put("name", "밴드"))
+            val text = MemberApi(s.url + "/", "secret", "tok").post("/bands", parseObject("""{"name":"밴드"}"""))
             assertEquals(3, JSONObject(text).getInt("id"))
             val r = s.requests.single()
             assertEquals("secret", r.headers["x-rocky-key"])
@@ -38,7 +37,7 @@ class MemberApiTest {
     @Test fun serverRejectionCarriesDetailAndField() {
         FakeHttp(mapOf("POST /bands/join" to json(404, """{"detail":"이 초대 코드로 된 밴드가 없어요","field":"code"}"""))).use { s ->
             try {
-                MemberApi(s.url, "", "t").post("/bands/join", JSONObject())
+                MemberApi(s.url, "", "t").post("/bands/join", parseObject("{}"))
                 fail("거절되어야 함")
             } catch (e: MemberApiException) {
                 assertEquals(404, e.code)
@@ -86,11 +85,11 @@ class MemberApiTest {
 
     @Test fun helpers() {
         assertEquals("a%40b.com", MemberApi.q("a@b.com"))
-        assertEquals(listOf("bass", "piano"), MemberApi.strings(JSONArray(listOf("bass", "piano"))))
+        assertEquals(listOf("bass", "piano"), MemberApi.strings(listOf("bass", "piano").asJson()))
         assertEquals(emptyList<String>(), MemberApi.strings(null))
         val api = MemberApi("http://x", "", null)
-        assertEquals(1, api.obj("""{"a":1}""").getInt("a"))
-        assertEquals(2, api.arr("[1,2]").length())
+        assertEquals(1, api.obj("""{"a":1}""").number("a").toInt())
+        assertEquals(2, api.arr("[1,2]").size)
     }
 
     // ---------- 다른 폰 로그인으로 세션이 끝났을 때 (순형 리뷰 3) ----------

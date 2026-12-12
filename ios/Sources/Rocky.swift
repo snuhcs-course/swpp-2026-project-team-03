@@ -136,6 +136,13 @@ struct Login: View {
     @State private var mode = 0
     @State private var force = false
     @State private var sent = false
+    @State private var confirm = ""
+    @State private var age = false
+    @State private var terms = false
+    @State private var privacy = false
+    @State private var verification = true
+    @State private var optionsKey = Vault.read("key")
+    @State private var resetEnabled = true
 
     var body: some View {
         NavigationStack {
@@ -146,7 +153,7 @@ struct Login: View {
                     Picker("", selection: $mode) {
                         Text(tr("로그인", "Sign in")).tag(0)
                         Text(tr("회원가입", "Sign up")).tag(1)
-                        Text(tr("비밀번호 재설정", "Reset")).tag(2)
+                        if resetEnabled { Text(tr("비밀번호 재설정", "Reset")).tag(2) }
                     }.pickerStyle(.segmented)
                     TextField(tr("이메일", "Email"), text: $email).keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -155,6 +162,8 @@ struct Login: View {
                         Toggle(tr("다른 기기 로그아웃", "Sign out other device"), isOn: $force)
                     } else {
                         if mode == 1 { TextField(tr("닉네임", "Nickname"), text: $nickname) }
+                        SecureField(tr("비밀번호 확인", "Confirm password"), text: $confirm)
+                        if verification || mode == 2 {
                         Button(sent ? tr("코드 다시 받기", "Resend code") : tr("인증 코드 받기", "Send code")) {
                             s.perform {
                                 _ = try await configured().data("/auth/email-code", "POST",
@@ -163,9 +172,21 @@ struct Login: View {
                             }
                         }
                         TextField(tr("인증 코드", "Verification code"), text: $code).keyboardType(.numberPad)
+                        }
                     }
                 }
                 if mode == 1 {
+                    Section(tr("필수 동의", "Required agreements")) {
+                        Toggle(tr("만 14세 이상", "I am at least 14"), isOn: $age)
+                        DisclosureGroup(tr("이용약관 보기", "Terms of service")) {
+                            Text(Agreements.shared.terms()).font(.footnote)
+                        }
+                        Toggle(tr("약관 동의", "Accept terms"), isOn: $terms)
+                        DisclosureGroup(tr("개인정보 수집·이용", "Privacy policy")) {
+                            Text(Agreements.shared.privacyText()).font(.footnote)
+                        }
+                        Toggle(tr("개인정보 수집·이용 동의", "Accept privacy policy"), isOn: $privacy)
+                    }
                     Section(tr("내 악기", "My instruments")) {
                         PartsPicker(parts: $parts, choices: ["piano", "drums", "bass", "guitar", "vocal"])
                     }
@@ -174,7 +195,8 @@ struct Login: View {
                     .disabled(email.isEmpty || password.isEmpty)
                 Section(tr("서버 설정", "Server")) {
                     Text(API.host).font(.caption)
-                    SecureField("ROCKY API Key", text: $key)
+                    SecureField("ROCKY API Key", text: $key).textInputAutocapitalization(.never)
+                    Text(tr("팀에서 받은 API 키를 입력하고 연결을 확인해 주세요.", "Enter your team's API key and check the connection.")).font(.footnote)
                     Button(tr("연결 확인", "Check connection")) {
                         s.perform {
                             _ = try await configured().data("/auth/options")
@@ -184,12 +206,21 @@ struct Login: View {
                     Toggle("English", isOn: $s.english)
                 }
             }
+            .task(id: optionsKey) {
+                struct Options: Decodable { let email_verification, password_reset: Bool }
+                guard !optionsKey.isEmpty else { return }
+                if let config: Options = try? await API(key: optionsKey, token: "").get("/auth/options") {
+                    verification = config.email_verification
+                    resetEnabled = config.password_reset
+                }
+            }
             .onChange(of: mode) { _, _ in sent = false; code = ""; force = false }
         }
     }
 
     func configured() throws -> API {
         let value = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        optionsKey = value
         try Vault.save("key", value)
         return API(key: value, token: "")
     }
@@ -197,7 +228,22 @@ struct Login: View {
     func submit() {
         s.perform {
             let api = try configured()
-            var fields: [String: Any] = ["email": email, "password": password, "device": "iOS"]
+            let validator = SignUpValidator.shared
+            if let message = validator.emailError(email: email) { throw RockyError(message) }
+            if mode != 0 {
+                if let message = validator.passwordError(password: password) { throw RockyError(message) }
+                if let message = validator.passwordConfirmError(password: password, confirm: confirm) { throw RockyError(message) }
+            }
+            if mode == 1 {
+                if let message = validator.nicknameError(nickname: nickname, typing: false) { throw RockyError(message) }
+                guard age && terms && privacy else { throw RockyError(tr("필수 약관에 동의해 주세요", "Check required agreements")) }
+            }
+            var device = Vault.read("installation")
+            if device.isEmpty {
+                device = UUID().uuidString
+                try Vault.save("installation", device)
+            }
+            var fields: [String: Any] = ["email": validator.normalizeEmail(email: email), "password": password, "device": device]
             if mode == 2 {
                 fields["code"] = code
                 _ = try await api.data("/auth/password-reset", "POST", fields)
