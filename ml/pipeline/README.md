@@ -273,13 +273,18 @@ one worker took 115, 67, and 117 seconds respectively; the second serial run
 checks that the gain was not just a warm-cache effect. Package installation
 time is excluded from these export timings.
 
-The frontend contract is `scores/score_outputs.json` (version 6): a full-band
+The frontend contract is `scores/score_outputs.json` (version 7): a full-band
 PDF and MP3, plus a PDF and MP3 for every present instrument family (guitar,
 bass, piano, drums). The MP3 names follow the iteration 2 demo:
 `scores/band.mp3`, `scores/guitar.mp3`, `scores/bass.mp3`,
 `scores/piano.mp3`, and `scores/drums.mp3`. All playback audio is synthesized
 from program-preserving copies of `full_score.mid`; it is not the original
-recording or a separated stem. The stage also writes `scores/<part>.mid` for each
+recording or a separated stem. If a generated part and at least one transcribed
+part are present, publication also writes `scores/transcribed_only.mid` and
+`scores/transcribed_only.mp3`, with the AI tracks removed. For a generated
+second guitar, the original guitar remains in this mix. The optional MP3 is
+listed under `audio.transcribed_only`, uses the same 24-hour expiry as the
+other audio, and is remade for key transpositions. The stage also writes `scores/<part>.mid` for each
 present instrument. When a second guitar is generated, `guitar.pdf` is the
 combined standard-notation score and `guitar_1.pdf` and `guitar_2.pdf` are
 separate TAB PDFs. Matching MIDI and MP3 files are also provided. When
