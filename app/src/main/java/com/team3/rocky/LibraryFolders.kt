@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -94,7 +95,7 @@ internal fun FolderStrip(state: LibraryFolders, works: List<Work>, selecting: Bo
         val index = tabs.indexOfFirst { it.id == (state.active ?: -1L) }
         if (index >= 0) scroll.animateScrollToItem(index)
     }
-    LazyRow(state = scroll, horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 12.dp)) {
+    LazyRow(Modifier.testTag("library_folders_${state.folders.size}"), state = scroll, horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 12.dp)) {
         items(tabs, key = { it.id }) { tab ->
             val selected = tab.id == (state.active ?: -1L)
             val fg = if (selected) cs.onPrimary else cs.onSurface

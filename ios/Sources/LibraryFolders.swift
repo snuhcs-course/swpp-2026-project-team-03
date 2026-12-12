@@ -29,6 +29,7 @@ final class LibraryFolders: ObservableObject {
     func refresh(_ api: API, owner: Int) async {
         let file = libraryFolder(owner).appendingPathComponent("folders.json")
         if cache != file {
+            apply([])
             cache = file
             if let data = try? Data(contentsOf: file), let list = try? JSONDecoder().decode([ScoreFolder].self, from: data) {
                 apply(list)
@@ -64,9 +65,10 @@ final class LibraryFolders: ObservableObject {
                     throw RockyError(tr("같은 이름의 폴더가 있어요.", "This folder name is taken."))
                 case "Invalid folder name":
                     throw RockyError(tr("폴더 이름을 확인해 주세요.", "Check the folder name."))
-                default:
+                case "Folder not found", "Score not found":
                     throw RockyError(tr("폴더 또는 악보를 찾을 수 없어요. 보관함을 새로고침해 주세요.",
                                         "Folder or score unavailable. Refresh Library."))
+                default: throw error
                 }
             }
         }

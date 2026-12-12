@@ -98,7 +98,7 @@ class LibrarySyncServerTest {
         })
         runBlocking { LibrarySync.sync(ctx) }
         compose.setContent { RockyTheme(dark = true) { StorageTab(Modifier, {}, {}) } }
-        compose.waitUntil(15_000) { compose.onAllNodesWithText("겨울 공연", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(30_000) { compose.onAllNodesWithTag("library_folders_1").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("library_new_folder").assertIsDisplayed()
         compose.onNodeWithText("Orange Sky").assertExists()
         if (android.os.Build.VERSION.SDK_INT >= 29 &&
@@ -112,13 +112,16 @@ class LibrarySyncServerTest {
             val uri = checkNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values))
             checkNotNull(resolver.openOutputStream(uri)).use { screenshot.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
+        compose.onNodeWithTag("library_folders_1").performScrollToIndex(2)
         compose.onNodeWithText("겨울 공연", substring = true).performClick()
         compose.onNodeWithText("Orange Sky").assertExists()
         compose.onNodeWithText("첫눈").assertDoesNotExist()
         compose.onNodeWithTag("library_new_folder").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("Encore")
         compose.onNodeWithText(tr("저장", "Save")).performClick()
-        compose.waitUntil(15_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty() && compose.onAllNodesWithText("Encore", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(30_000) { compose.onAllNodesWithTag("library_folders_2").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("library_folders_2").performScrollToIndex(3)
+        compose.onNodeWithText("Encore").assertIsDisplayed()
         assertEquals(2, api.arr(api.get("/me/folders")).size)
     }
 

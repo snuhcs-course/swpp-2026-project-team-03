@@ -816,13 +816,16 @@ class Accounts:
         return list(result.values())
 
     def _require_folder(self, user: User, folder_id: int) -> None:
-        if not self._one("SELECT 1 FROM library_folders WHERE user_id=? AND id=?", user.id, folder_id):
+        if not 0 < folder_id < 2**63 or not self._one(
+                "SELECT 1 FROM library_folders WHERE user_id=? AND id=?", user.id, folder_id):
             raise AccountError(404, "Folder not found", "folder_id")
 
     def name_folder(self, user: User, name, folder_id: int | None = None) -> list[dict]:
         import unicodedata
         name = unicodedata.normalize("NFC", name.strip()) if isinstance(name, str) else ""
-        if not 1 <= len(name) <= 30 or not name.isprintable():
+        if (not 1 <= len(name) <= 30
+                or not any(c.isprintable() and not c.isspace() for c in name)
+                or any(unicodedata.category(c) in {"Cc", "Cs", "Zl", "Zp"} for c in name)):
             raise AccountError(422, "Invalid folder name", "name")
         with self.lock, self._tx():
             if folder_id is not None:

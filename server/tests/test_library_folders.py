@@ -42,7 +42,7 @@ def test_private_folders_and_validation(env):
     b = sign_up(c, "phone-B", "b@snu.ac.kr", "비비")
     save(c, store, a, 15)
     assert c.get("/me/folders").status_code == 401
-    for bad in ["   ", "한" * 31, 4, "a\nb"]:
+    for bad in ["   ", "\u200d", "한" * 31, 4, "a\nb"]:
         assert c.post("/me/folders", json={"name": bad}, headers=auth(a)).status_code == 422
     def create(s, name):
         return c.post("/me/folders", json={"name": name}, headers=auth(s))

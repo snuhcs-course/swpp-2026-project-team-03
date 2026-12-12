@@ -58,7 +58,7 @@ extension FlowTests {
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
-        let url = URL.temporaryDirectory.appendingPathComponent("ios-library.png")
+        let url = URL.temporaryDirectory.appendingPathComponent("rocky-preview-ios-library.png")
         try XCTUnwrap(image.pngData()).write(to: url)
     }
 }
