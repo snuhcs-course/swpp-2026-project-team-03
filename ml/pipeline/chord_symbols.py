@@ -90,6 +90,11 @@ def _spelling(notes: np.ndarray) -> tuple[str, ...]:
     return FLAT_NAMES if int(np.argmax(fit)) in FLAT_KEYS else SHARP_NAMES
 
 
+def printed_symbol(root: str, suffix: str) -> str:
+    """ROCKY displays bare fifths as root names. Keep alterations like b5 intact."""
+    return root if suffix == "5" else root + suffix
+
+
 def estimate_chords(midi) -> dict[int, list[tuple[float, str]]]:
     """Return {0-based measure: [(position in measure 0..1, symbol), ...]}."""
     notes = _note_table(midi)
@@ -115,7 +120,8 @@ def estimate_chords(midi) -> dict[int, list[tuple[float, str]]]:
                 whole = first
             found = [(0.0, whole)] if whole else []
         if found:
-            chords[index] = [(position, names[root] + suffix) for position, (root, suffix) in found]
+            chords[index] = [(position, printed_symbol(names[root], suffix))
+                             for position, (root, suffix) in found]
     return chords
 
 
