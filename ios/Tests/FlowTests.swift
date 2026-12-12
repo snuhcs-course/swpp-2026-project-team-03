@@ -33,12 +33,16 @@ final class FlowTests: XCTestCase {
             return
         }
         let suffix = String(UUID().uuidString.prefix(8))
-        let anonymous = API(key: "", token: "")
+        let anonymous = API(token: "")
+        if !API.buildKey.isEmpty {
+            let request = try anonymous.request("/auth/options", "GET")
+            XCTAssertTrue(request.value(forHTTPHeaderField: "X-Rocky-Key") == "rocky-local-fixture")
+        }
         let auth: AuthResult = try await anonymous.get("/auth/signup", "POST", [
             "email": suffix + "@example.org", "nickname": "i" + suffix, "password": "Rocky1234",
             "instruments": ["bass"], "device": "simulator"
         ])
-        let api = API(key: "", token: auth.token)
+        let api = API(token: auth.token)
         let me: Account = try await api.get("/me")
         XCTAssertEqual(me.id, auth.user.id)
         _ = try await api.data("/bands", "POST", ["name": "ROCKY", "instruments": ["bass"]])

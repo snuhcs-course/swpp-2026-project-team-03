@@ -4,6 +4,23 @@ The iOS target uses SwiftUI, PDFKit, AVFoundation and the shared RockyKit framew
 Use the Android app branch `app/my-band` as the integration base. The repository's
 `main` branch currently contains a different project layout.
 
+## Mac build key
+
+The team member building a device app registers the ROCKY API key once in
+their Mac login Keychain. Run this in Terminal and enter the key at the hidden
+password prompt. Keep `-w` last. Run the same command to update the key.
+
+```sh
+security add-generic-password -U -a "$USER" -s com.team3.rocky.build -w
+```
+
+Regenerate the Xcode project after pulling this change. Build from a trusted
+checkout. The build phase reads this item, writes the key into the app bundle
+before signing and fails device builds when the key is missing. End users
+only sign in to ROCKY. Key rotation requires rebuilding and distributing the app.
+The key can be recovered from a distributed app. Use an app-scoped key and
+keep administrative access separate. Never commit or publish a keyed build.
+
 ## Run on an Apple Silicon Mac
 
 Use Xcode 16.4 with an installed iOS simulator, JDK 25 and XcodeGen. The deployment
@@ -23,7 +40,9 @@ available to GUI apps. Regenerate the project after adding files. For a physical
 iPhone choose your Apple signing team and an available bundle identifier in Xcode.
 The simulator artifact from Actions cannot be installed on a phone.
 
-For the downloadable build, extract the artifact and then unzip
+The public simulator artifact excludes production credentials. It shows a
+test-build notice without a configured server. For a connected simulator,
+build locally with the Mac Keychain item above. To inspect the public artifact, extract the artifact and then unzip
 `ROCKY-simulator.zip`. With an arm64 simulator already booted run
 
 ```sh
@@ -35,11 +54,10 @@ xcrun simctl launch booted com.team3.rocky
 
 * The public endpoint is `https://team3.swpp-2026-b.snu.ac.kr`. TLS already
   terminates at the course proxy. See [deployment](../server/deploy/README.md).
-  No ATS exception, GPU login, new Pod or server key is required to build.
-* Enter the team's ROCKY API key on the sign-in screen and check the connection.
-  The health route is public, while the options route requires the key on the
-  current server. Do not check in credentials. The key, installation identifier,
-  session and cached profile are stored in this device's Keychain.
+  No ATS exception, GPU login or new Pod is required.
+* All API calls read the same build key, including background refresh and file
+  transfer. The installation identifier, session and cached profile use the
+  device Keychain. Legacy manually entered keys do not override a new build.
 * Server-backed accounts, bands and the library are authoritative on both
   platforms. SQLDelight replaces the local Android band database and provides
   an iOS local store for isolated use. The online band list comes from the API.
@@ -72,7 +90,9 @@ python3 server/deploy/check_mobile_https.py
 The iOS Gradle tasks require macOS. The optional HTTPS smoke check makes two GET
 requests and sends no credentials. The [PR workflow](../.github/workflows/ios.yml)
 starts an isolated local FastAPI server and the repository's fake transcription
-pipeline. The scheme sets `ROCKY_LOCAL_TEST=1` only for tests. The integration test
+pipeline. The scheme sets `ROCKY_LOCAL_TEST=1` only for tests.
+CI registers a disposable fixture key in the runner’s Keychain for the test
+build and requires it on the local server. No production key is used. The integration test
 refuses to register or upload unless the endpoint is localhost. This exercises
 client I/O and server contracts without running a GPU model.
 

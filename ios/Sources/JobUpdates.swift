@@ -81,7 +81,7 @@ enum JobAlerts {
 
     // iOS chooses the refresh time. Never infer completion from a predicted ETA.
     static func checkSavedJobs() async {
-        let api = API(key: Vault.read("key"), token: Vault.read("token"))
+        let api = API(token: Vault.read("token"))
         guard !api.token.isEmpty,
               let user = try? JSONDecoder().decode(Account.self, from: Data(Vault.read("cachedUser").utf8)),
               let data = UserDefaults.standard.data(forKey: "jobs-\(user.id)"),

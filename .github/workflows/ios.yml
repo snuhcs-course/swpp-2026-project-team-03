@@ -33,7 +33,8 @@ jobs:
           brew install xcodegen
           cd ios
           xcodegen generate
-          xcodebuild -project ROCKY.xcodeproj -scheme ROCKY -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/DerivedData" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -project ROCKY.xcodeproj -scheme ROCKY -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/DerivedData" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO ROCKY_PUBLIC_BUILD=YES build
+          test ! -s "$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphonesimulator/ROCKY.app/RockyAPIKey.txt"
           ditto -c -k --keepParent "$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphonesimulator/ROCKY.app" "$RUNNER_TEMP/ROCKY-simulator.zip"
       - uses: actions/upload-artifact@v4
         with:
@@ -47,12 +48,17 @@ jobs:
           cd server
           export ROCKY_HOME="$RUNNER_TEMP/rocky" ROCKY_INPUTS="$RUNNER_TEMP/input" ROCKY_RUNS="$RUNNER_TEMP/runs"
           export ROCKY_RUNNER=subprocess
+          # Exercise the same Mac Keychain lookup as a device build with a disposable local key.
+          export ROCKY_API_KEY=rocky-local-fixture
+          security add-generic-password -a "$USER" -s com.team3.rocky.build -w "$ROCKY_API_KEY"
           export ROCKY_MIDI_CMD="python $PWD/tests/ci_fake_pipeline.py midi {audio} {run} {guitar_count}"
           export ROCKY_PDF_CMD="python $PWD/tests/ci_fake_pipeline.py pdf {run}"
           python -m uvicorn rocky_server.app:app_from_env --factory --host 127.0.0.1 --port 8000 &
           pid=$!
           trap 'kill "$pid" || true' EXIT
           curl --retry 12 --retry-connrefused --retry-delay 1 -fsS http://localhost:8000/health
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/auth/options)" = 401
+          unset ROCKY_API_KEY
           cd ../ios
           device=$(xcrun simctl list devices available -j | python -c 'import json,sys; print(next(d["udid"] for r,ds in json.load(sys.stdin)["devices"].items() if "iOS-" in r for d in ds if d["name"].startswith("iPhone")))')
           xcodebuild -project ROCKY.xcodeproj -scheme ROCKY -configuration Debug -destination "id=$device" -derivedDataPath "$RUNNER_TEMP/DerivedData" -parallel-testing-enabled NO test

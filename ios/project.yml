@@ -39,6 +39,14 @@ targets:
           set -eu
           cd "$SRCROOT/.."
           sh gradlew :shared:embedAndSignAppleFrameworkForXcode
+    postBuildScripts:
+      - name: Configure ROCKY API
+        basedOnDependencyAnalysis: false
+        showEnvVars: false
+        script: |
+          /bin/sh "$SRCROOT/Scripts/embed-api-key.sh"
+        outputFiles:
+          - "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/RockyAPIKey.txt"
   ROCKYTests:
     type: bundle.unit-test
     platform: iOS

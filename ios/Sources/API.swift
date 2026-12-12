@@ -63,7 +63,18 @@ struct API {
         return "https://team3.swpp-2026-b.snu.ac.kr"
     }
     static let session = URLSession(configuration: .ephemeral, delegate: NoRedirect(), delegateQueue: nil)
-    let key: String
+    // Session tokens are private to a user. The build key is shared by this app version.
+    static let buildKey: String = {
+        guard let url = Bundle.main.url(forResource: "RockyAPIKey", withExtension: "txt"),
+              let value = try? String(contentsOf: url, encoding: .utf8) else { return "" }
+        #if DEBUG && targetEnvironment(simulator)
+        // Never send a real key to a local test server, or a test key to production.
+        if host == "http://localhost:8000" { return value == "rocky-local-fixture" ? value : "" }
+        if value == "rocky-local-fixture" { return "" }
+        #endif
+        return value
+    }()
+    private var key: String { Self.buildKey }
     let token: String
 
     func data(_ path: String, _ method: String = "GET", _ body: [String: Any]? = nil) async throws -> Data {
@@ -107,6 +118,9 @@ struct API {
         guard !(200...299).contains(status) else { return }
         let object = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any]
         let message = object?["detail"] as? String ?? "HTTP \(status)"
+        if status == 401 && message == "missing or wrong X-Rocky-Key" {
+            throw RockyError(tr("앱을 최신 버전으로 업데이트해 주세요.", "Please update to the latest version of the app."))
+        }
         if status == 401 && message == "login required" && !token.isEmpty {
             throw SessionExpired(token: token)
         }

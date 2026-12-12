@@ -33,7 +33,7 @@ struct AuthResult: Decodable { let token: String; let user: Account }
 @MainActor
 final class Session: ObservableObject {
     @Published var user: Account?
-    @Published var api = API(key: Vault.read("key"), token: Vault.read("token"))
+    @Published var api = API(token: Vault.read("token"))
     @Published var error: String?
     @Published var busy = false
     @Published var dark = UserDefaults.standard.object(forKey: "dark") as? Bool ?? true {
@@ -66,7 +66,7 @@ final class Session: ObservableObject {
 
     func clear() {
         do { try Vault.save("token", ""); try Vault.save("cachedUser", "") } catch { self.error = displayError(error) }
-        api = API(key: api.key, token: "")
+        api = API(token: "")
         user = nil
     }
 
@@ -101,7 +101,11 @@ struct RockyApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if let user = session.user {
+                if API.buildKey.isEmpty && API.host.hasPrefix("https://") {
+                    ContentUnavailableView(tr("테스트 전용 빌드", "Test build"), systemImage: "hammer",
+                        description: Text(tr("이 빌드는 운영 서버에 연결할 수 없어요. 팀에서 제공한 앱을 설치해 주세요.",
+                                             "Install the team build to connect to the live server.")))
+                } else if let user = session.user {
                     Home(user: user).id(user.id)
                 } else { Login() }
             }
@@ -115,6 +119,7 @@ struct RockyApp: App {
             } message: { Text(session.error ?? "") }
             .task {
                 Language.shared.useEnglish(enabled: session.english)
+                guard !API.buildKey.isEmpty else { return }
                 do { try await session.restore() } catch { session.handle(error) }
             }
         }
@@ -158,7 +163,6 @@ struct Login: View {
     @State private var password = ""
     @State private var nickname = ""
     @State private var code = ""
-    @State private var key = Vault.read("key")
     @State private var parts = [String]()
     @State private var mode = 0
     @State private var force = false
@@ -168,7 +172,6 @@ struct Login: View {
     @State private var terms = false
     @State private var privacy = false
     @State private var verification = true
-    @State private var optionsKey = Vault.read("key")
     @State private var resetEnabled = true
 
     var body: some View {
@@ -193,7 +196,7 @@ struct Login: View {
                         if verification || mode == 2 {
                         Button(sent ? tr("코드 다시 받기", "Resend code") : tr("인증 코드 받기", "Send code")) {
                             s.perform {
-                                _ = try await configured().data("/auth/email-code", "POST",
+                                _ = try await API(token: "").data("/auth/email-code", "POST",
                                     ["email": email.trimmingCharacters(in: .whitespacesAndNewlines), "purpose": mode == 2 ? "reset" : "signup"])
                                 sent = true
                             }
@@ -222,23 +225,11 @@ struct Login: View {
                 }
                 Button(tr("계속", "Continue")) { submit() }
                     .disabled(email.isEmpty || password.isEmpty)
-                Section(tr("서버 설정", "Server")) {
-                    Text(API.host).font(.caption)
-                    SecureField("ROCKY API Key", text: $key).textInputAutocapitalization(.never)
-                    Text(tr("팀에서 받은 API 키를 입력하고 연결을 확인해 주세요.", "Enter your team's API key and check the connection.")).font(.footnote)
-                    Button(tr("연결 확인", "Check connection")) {
-                        s.perform {
-                            _ = try await configured().data("/auth/options")
-                            s.error = tr("연결됐어요", "Connected")
-                        }
-                    }
-                    Toggle("English", isOn: $s.english)
-                }
+                Toggle("English", isOn: $s.english)
             }
-            .task(id: optionsKey) {
+            .task {
                 struct Options: Decodable { let email_verification, password_reset: Bool }
-                guard !optionsKey.isEmpty else { return }
-                if let config: Options = try? await API(key: optionsKey, token: "").get("/auth/options") {
+                if let config: Options = try? await API(token: "").get("/auth/options") {
                     verification = config.email_verification
                     resetEnabled = config.password_reset
                 }
@@ -248,16 +239,9 @@ struct Login: View {
         }
     }
 
-    func configured() throws -> API {
-        let value = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        optionsKey = value
-        try Vault.save("key", value)
-        return API(key: value, token: "")
-    }
-
     func submit() {
         s.perform {
-            let api = try configured()
+            let api = API(token: "")
             let validator = SignUpValidator.shared
             if let message = validator.emailError(email: email) { throw RockyError(message) }
             if mode != 0 {
@@ -289,7 +273,7 @@ struct Login: View {
             let login: AuthResult = try await api.get(mode == 1 ? "/auth/signup" : "/auth/login", "POST", fields)
             try Vault.save("cachedUser", "")
             try Vault.save("token", login.token)
-            s.api = API(key: api.key, token: login.token)
+            s.api = API(token: login.token)
             s.user = login.user
             try await s.restore()
         }
