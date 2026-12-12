@@ -340,6 +340,10 @@ func purgeAudio(in folder: URL) {
 }
 
 func purgeExpiredScores(in folder: URL) async {
+    await Task.detached(priority: .utility) { removeExpiredAudio(in: folder) }.value
+}
+
+private func removeExpiredAudio(in folder: URL) {
     guard let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.creationDateKey]) else { return }
     for case let url as URL in files where url.lastPathComponent == "result.json" {
         guard let data = try? Data(contentsOf: url),

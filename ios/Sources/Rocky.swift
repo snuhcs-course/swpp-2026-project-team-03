@@ -66,9 +66,11 @@ final class Session: ObservableObject {
         guard !current.token.isEmpty else { return }
         let me: Account
         do {
-            me = try await current.get("/me")
+            let fetched: Account = try await current.get("/me")
             guard current.token == api.token else { return }
-            try Vault.save("cachedUser", String(decoding: JSONEncoder().encode(me), as: UTF8.self))
+            let data = try JSONEncoder().encode(fetched)
+            try Vault.save("cachedUser", String(decoding: data, as: UTF8.self))
+            me = fetched
         } catch let problem as SessionExpired {
             throw problem
         } catch let problem as RockyError {
