@@ -75,10 +75,13 @@ object BandRules {
     const val CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
     /** 글자 수. 이모티콘도 한 글자로 센다. */
-    fun length(s: String) = s.codePointCount(0, s.length)
+    fun length(s: String) = s.indices.count { !pairedLow(s, it) }
+
+    private fun pairedLow(s: String, i: Int) =
+        i > 0 && s[i].isLowSurrogate() && s[i - 1].isHighSurrogate()
 
     /** [NAME_MAX]자를 넘으면 자른다. 이모티콘이 반으로 잘리지 않게 글자 단위로 자른다. */
-    fun limitName(s: String) = if (length(s) <= NAME_MAX) s else s.substring(0, s.offsetByCodePoints(0, NAME_MAX))
+    fun limitName(s: String) = if (length(s) <= NAME_MAX) s else s.substring(0, s.indices.filterNot { pairedLow(s, it) }[NAME_MAX])
 
     /** 문제가 없으면 null, 있으면 화면에 보여줄 메시지. */
     fun validateName(raw: String): String? {
