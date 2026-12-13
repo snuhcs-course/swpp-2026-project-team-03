@@ -570,6 +570,18 @@ def test_eighth_level_beats_splits_only_long_triple_runs():
     assert np.array_equal(eighth_level_beats(slow), slow)
 
 
+def test_two_four_with_one_extra_beat_is_not_compound():
+    # 0.84 s 박의 2/4 곡에서 박 하나가 더 찍혀 0.28 s 간격이 한 번 생긴 경우 (PR #117 리뷰)
+    q = np.arange(101) * 0.84
+    beats = np.insert(q, 51, q[50] + 0.28)
+    onsets = np.arange(200) * 0.42
+    assert np.array_equal(eighth_level_beats(beats), beats)
+    assert not detect_compound(beats, onsets, q[::2])[0]
+    out, r = align_pretty_midi(make_midi([(60, t, t + 0.2) for t in onsets]), beats, q[::2])
+    ts = out.time_signature_changes[0]
+    assert not r.compound and (ts.numerator, ts.denominator) == (2, 4)
+
+
 def test_four_four_with_short_triple_gaps_is_not_compound():
     simple = np.arange(0, 100) * 0.3
     holes = np.delete(simple, [21, 22, 41, 42, 61, 62])

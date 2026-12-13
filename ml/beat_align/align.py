@@ -67,6 +67,7 @@ COMPOUND_MIN_TRIPLET = 0.12  #           박 위가 아닌 음 중 셋잇단 자
 EIGHTH_LEVEL_MAX_INTERVAL = 0.4  # 겹박자 B: 박 간격이 이보다 짧고 마디당 6박이면 8분음표 박으로 본다
 TRIPLE_GAP_TOLERANCE = 0.12   # 겹박자 B: 8분음표 간격의 3배 ±12%인 간격을 점4분음표 하나로 본다
 TRIPLE_GAP_MIN_RUN = 8        # 겹박자 B: 3배 간격이 이만큼 이어진 구간만 8분음표 박으로 나눈다
+EIGHTH_GAP_MIN_RUN = 8        # 겹박자 B: 0.4 s보다 짧은 간격이 이만큼 이어진 구간만 8분음표 길이를 재는 데 쓴다
 PHASE_MIN_GAIN = 0.25        # 자동 마디선: 드럼 점수가 이만큼 좋아질 때만 Beat This! 마디선을 옮긴다
 KICK_PITCHES = (35, 36)
 SNARE_PITCHES = (37, 38, 40)
@@ -328,27 +329,36 @@ def detect_compound(beats: Sequence[float], onsets: Sequence[float],
     return False, (60.0 / v if v else 0.0), None
 
 
+def _long_runs(mask: np.ndarray, min_run: int) -> np.ndarray:
+    """mask에서 True가 min_run개 이상 이어진 자리만 True로 남긴다."""
+    out = np.zeros(len(mask), dtype=bool)
+    s = 0
+    for k in range(1, len(mask) + 1):
+        if k == len(mask) or mask[k] != mask[s]:
+            if mask[s] and k - s >= min_run:
+                out[s:k] = True
+            s = k
+    return out
+
+
 def eighth_level_beats(beats: Sequence[float]) -> np.ndarray:
     """Beat This!가 어떤 구간은 8분음표마다, 어떤 구간은 점4분음표(8분음표 3개)마다 박을 찍었을 때
     점4분음표 간격을 3등분해 곡 전체를 8분음표 박으로 맞춘다 (겹박자 B용).
 
-    8분음표 간격 = 0.4 s보다 짧은 간격의 중앙값. 그 3배(±12%) 간격이 TRIPLE_GAP_MIN_RUN개 이상
-    이어진 구간만 나눈다 (4/4 곡에서 박이 몇 개 빠진 곳은 건드리지 않는다). 나눌 곳이 없으면 그대로.
+    8분음표 간격 = 0.4 s보다 짧은 간격이 EIGHTH_GAP_MIN_RUN개 이상 이어진 구간들의 중앙값
+    (박 하나가 잘못 찍혀 생긴 짧은 간격 하나로 8분음표 길이를 정하지 않는다).
+    그 3배(±12%) 간격이 TRIPLE_GAP_MIN_RUN개 이상 이어진 구간만 나눈다
+    (4/4 곡에서 박이 몇 개 빠진 곳은 건드리지 않는다). 나눌 곳이 없으면 그대로.
     """
     b = np.asarray(beats, dtype=float)
     iv = np.diff(b)
-    short = iv[(iv > MIN_BEAT_INTERVAL) & (iv < EIGHTH_LEVEL_MAX_INTERVAL)]
-    if len(short) == 0:
+    short_runs = _long_runs((iv > MIN_BEAT_INTERVAL) & (iv < EIGHTH_LEVEL_MAX_INTERVAL), EIGHTH_GAP_MIN_RUN)
+    if not short_runs.any():
         return b
-    eighth = float(np.median(short))
-    triple = np.abs(iv / (3 * eighth) - 1) < TRIPLE_GAP_TOLERANCE
-    split = np.zeros(len(iv), dtype=bool)
-    s = 0
-    for k in range(1, len(iv) + 1):
-        if k == len(iv) or triple[k] != triple[s]:
-            if triple[s] and k - s >= TRIPLE_GAP_MIN_RUN:
-                split[s:k] = True
-            s = k
+    eighth = float(np.median(iv[short_runs]))
+    if np.mean(np.abs(iv[short_runs] / eighth - 1) < TRIPLE_GAP_TOLERANCE) < 0.8:
+        return b                                   # 짧은 간격들의 길이가 제각각이면 8분음표 박으로 보지 않는다
+    split = _long_runs(np.abs(iv / (3 * eighth) - 1) < TRIPLE_GAP_TOLERANCE, TRIPLE_GAP_MIN_RUN)
     if not split.any():
         return b
     out = [b[0]]
