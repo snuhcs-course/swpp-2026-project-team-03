@@ -582,6 +582,28 @@ def test_two_four_with_one_extra_beat_is_not_compound():
     assert not r.compound and (ts.numerator, ts.denominator) == (2, 4)
 
 
+def test_two_four_with_a_run_of_subdivided_beats_is_not_compound():
+    # 0.84 s 박의 2/4 곡에서 Beat This!가 가운데 6마디만 0.28 s마다 찍은 경우 (PR #117 재리뷰).
+    # 짧은 간격이 18개 이어져도, 나머지 0.84 s 박 사이의 음은 1/2 자리(0.42 s)에 오므로 나누지 않는다.
+    q = np.arange(121) * 0.84
+    beats = np.concatenate((q[:40], 40 * 0.84 + np.arange(19) * 0.28, q[47:]))
+    downbeats = q[::2]
+    onsets = np.arange(0, q[-1], 0.42)
+    assert np.array_equal(eighth_level_beats(beats, onsets), beats)
+    assert not detect_compound(beats, onsets, downbeats)[0]
+    out, r = align_pretty_midi(make_midi([(60, t, t + 0.2) for t in onsets]), beats, downbeats)
+    ts = out.time_signature_changes[0]
+    assert not r.compound and (ts.numerator, ts.denominator) == (2, 4)
+
+
+def test_eighth_level_beats_needs_onsets_between_the_long_beats():
+    beats, _, onsets = _mixed_level_song()
+    assert len(eighth_level_beats(beats, onsets)) == len(beats) + 2 * 30
+    # 박 위에만 음이 있으면 3등분할 근거가 없다
+    on_beats = [t for t in beats]
+    assert np.array_equal(eighth_level_beats(beats, on_beats), beats)
+
+
 def test_four_four_with_short_triple_gaps_is_not_compound():
     simple = np.arange(0, 100) * 0.3
     holes = np.delete(simple, [21, 22, 41, 42, 61, 62])

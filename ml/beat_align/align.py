@@ -68,6 +68,8 @@ EIGHTH_LEVEL_MAX_INTERVAL = 0.4  # 겹박자 B: 박 간격이 이보다 짧고 �
 TRIPLE_GAP_TOLERANCE = 0.12   # 겹박자 B: 8분음표 간격의 3배 ±12%인 간격을 점4분음표 하나로 본다
 TRIPLE_GAP_MIN_RUN = 8        # 겹박자 B: 3배 간격이 이만큼 이어진 구간만 8분음표 박으로 나눈다
 EIGHTH_GAP_MIN_RUN = 8        # 겹박자 B: 0.4 s보다 짧은 간격이 이만큼 이어진 구간만 8분음표 길이를 재는 데 쓴다
+SPLIT_MIN_OFFBEAT = 8         # 겹박자 B: 나눌 3배 간격 안에 박 위가 아닌 음이 이만큼은 있어야 나눈다
+SPLIT_MIN_TRIPLET = 0.5       # 겹박자 B: 그 음 중 1/3·2/3 자리(셋잇단)에 가까운 음이 이 비율 이상일 때만 나눈다
 PHASE_MIN_GAIN = 0.25        # 자동 마디선: 드럼 점수가 이만큼 좋아질 때만 Beat This! 마디선을 옮긴다
 KICK_PITCHES = (35, 36)
 SNARE_PITCHES = (37, 38, 40)
@@ -321,7 +323,7 @@ def detect_compound(beats: Sequence[float], onsets: Sequence[float],
         return True, (60.0 / v if v else 0.0), None
     if len(downbeats) >= 2:
         d = np.asarray(downbeats, dtype=float)
-        for cand in (b, eighth_level_beats(b)):
+        for cand in (b, eighth_level_beats(b, onsets)):
             if estimate_beats_per_bar(cand, d) == 6:
                 _, eighth = estimate_bpm(cand)
                 if eighth < EIGHTH_LEVEL_MAX_INTERVAL:
@@ -341,7 +343,7 @@ def _long_runs(mask: np.ndarray, min_run: int) -> np.ndarray:
     return out
 
 
-def eighth_level_beats(beats: Sequence[float]) -> np.ndarray:
+def eighth_level_beats(beats: Sequence[float], onsets: Sequence[float] | None = None) -> np.ndarray:
     """Beat This!가 어떤 구간은 8분음표마다, 어떤 구간은 점4분음표(8분음표 3개)마다 박을 찍었을 때
     점4분음표 간격을 3등분해 곡 전체를 8분음표 박으로 맞춘다 (겹박자 B용).
 
@@ -349,6 +351,9 @@ def eighth_level_beats(beats: Sequence[float]) -> np.ndarray:
     (박 하나가 잘못 찍혀 생긴 짧은 간격 하나로 8분음표 길이를 정하지 않는다).
     그 3배(±12%) 간격이 TRIPLE_GAP_MIN_RUN개 이상 이어진 구간만 나눈다
     (4/4 곡에서 박이 몇 개 빠진 곳은 건드리지 않는다). 나눌 곳이 없으면 그대로.
+    onsets를 주면, 나눌 간격 안의 박 위가 아닌 음이 SPLIT_MIN_OFFBEAT개 이상이고 그중 SPLIT_MIN_TRIPLET 이상이
+    셋잇단(1/3·2/3) 자리에 가까울 때만 나눈다. 단순 2/4 곡에서 Beat This!가 한동안 세분 박을 찍었어도,
+    나머지 박 사이의 음은 1/2 자리에 오므로 나누지 않는다 (PR #117 리뷰).
     """
     b = np.asarray(beats, dtype=float)
     iv = np.diff(b)
@@ -361,6 +366,15 @@ def eighth_level_beats(beats: Sequence[float]) -> np.ndarray:
     split = _long_runs(np.abs(iv / (3 * eighth) - 1) < TRIPLE_GAP_TOLERANCE, TRIPLE_GAP_MIN_RUN)
     if not split.any():
         return b
+    if onsets is not None:
+        pos = np.interp(np.asarray(onsets, dtype=float), b, np.arange(len(b)))
+        gap = np.floor(pos).astype(int)
+        inside = (pos > 0) & (pos < len(b) - 1)
+        inside[inside] = split[gap[inside]]
+        frac = pos[inside] - gap[inside]
+        off = frac[(frac > 1 / 24) & (frac < 23 / 24)]
+        if len(off) < SPLIT_MIN_OFFBEAT or triplet_share(off) < SPLIT_MIN_TRIPLET:
+            return b                               # 박 사이의 음이 셋잇단 자리가 아니면 겹박자 근거로 쓰지 않는다
     out = [b[0]]
     for t0, t1, cut in zip(b[:-1], b[1:], split):
         if cut:
