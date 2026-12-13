@@ -5,6 +5,7 @@ MuScriptor often merges two guitars into one part. This script
 2. decides whether the part holds two guitars (auto mode, `decide_split`) and, if so, splits it with the
    skyline rule: the highest note at each onset -> lead, the rest -> rhythm (two notes struck over a held rhythm
    chord both go to the lead: a double-stop); otherwise keeps one guitar part,
+   then corrects the split against repeated bars (repeat_fix.py; --no-repeat-fix turns this off),
 3. makes chords playable (max 6 notes, fretted notes within 4 frets) in the rhythm part and
    the merged part, by default; --no-chord-reduction turns this off,
 4. chooses string/fret with tuttut (Viterbi over fingerings, b=0.1), then moves notes tuttut put on an
@@ -31,6 +32,8 @@ from pathlib import Path
 
 import numpy as np
 import pretty_midi
+
+import repeat_fix
 
 np.seterr(all="ignore")
 
@@ -516,8 +519,9 @@ def write_gp5(path, title, bpm, beats_per_bar, tuning, tracks, denominator=4, me
     return n_measures
 
 
-def main(src, out_dir, merged_tab=True, chord_reduction=True, split="auto", refine=True):
-    """split: "auto" (decide_split), "always" (skyline lead/rhythm), "never" (one guitar part)."""
+def main(src, out_dir, merged_tab=True, chord_reduction=True, split="auto", refine=True, repeat=True):
+    """split: "auto" (decide_split), "always" (skyline lead/rhythm), "never" (one guitar part).
+    repeat: correct the split with repeated bars (repeat_fix.py) before the TAB."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     pm = pretty_midi.PrettyMIDI(src)
@@ -549,6 +553,18 @@ def main(src, out_dir, merged_tab=True, chord_reduction=True, split="auto", refi
         r = pretty_midi.Instrument(program=29, name="Guitar 2 (rhythm)")
         r.notes = rhythm
         both.instruments.append(r)
+        if repeat:
+            both, rep = repeat_fix.fix_midi(pm, both)
+            (out_dir / "repeat_fix.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
+            lead_i, rhythm_i = both.instruments
+            for n in lead_i.notes + rhythm_i.notes:
+                n.pitch = fold_range(n.pitch, tuning)
+            lead, rhythm = lead_i.notes, rhythm_i.notes
+            st["repeat_fix"] = {k: rep[k] for k in ("skipped", "bars_changed") if k in rep}
+            print("repeat fix: " + (f"skipped ({rep['skipped']})" if "skipped" in rep else
+                                    f"{rep['bars_changed']} lead bars changed · keyboard-filled bars "
+                                    f"{rep['keyboard_filled']} · rhythm splits {len(rep['rhythm_splits'])} · "
+                                    f"chord fixes {len(rep['chord_fixes'])}"))
         both.write(str(out_dir / "skyline_lead_rhythm.mid"))
         parts = {"merged": merged.instruments[0].notes, "lead": lead, "rhythm": rhythm}
         todo = [("merged", merged)] if merged_tab else []
@@ -595,11 +611,13 @@ def cli(argv=None):
     p.add_argument("--no-chord-reduction", action="store_true",
                    help="keep every chord note (default: max 6 notes, fretted notes within 4 frets; "
                         "without it tuttut can take over an hour on large songs)")
+    p.add_argument("--no-repeat-fix", action="store_true",
+                   help="keep the plain skyline split (default: correct it with repeated bars, repeat_fix.py)")
     p.add_argument("--no-refine", action="store_true",
                    help="keep tuttut's string/fret choice (default: move open-string and far notes to the hand)")
     a = p.parse_args(argv)
     main(a.midi, a.out_dir, merged_tab=not a.no_merged, chord_reduction=not a.no_chord_reduction, split=a.split,
-         refine=not a.no_refine)
+         refine=not a.no_refine, repeat=not a.no_repeat_fix)
 
 
 if __name__ == "__main__":
