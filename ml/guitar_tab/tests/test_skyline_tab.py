@@ -277,3 +277,23 @@ def test_jump_stats_counts_moves_over_five_frets(tmp_path):
     assert n == 3            # open string (0) events are not positions
     assert big == 1          # 2 -> 14
     assert med == pytest.approx(6.5)
+
+
+def test_repeat_fix_failure_keeps_the_skyline_split(tmp_path, monkeypatch):
+    import json
+
+    import repeat_fix
+    import skyline_tab
+
+    def boom(pm, both):
+        raise ValueError("broken input")
+    monkeypatch.setattr(repeat_fix, "fix_midi", boom)
+    pm = pretty_midi.PrettyMIDI(initial_tempo=120)
+    both = pretty_midi.PrettyMIDI(initial_tempo=120)
+    lead = [pretty_midi.Note(90, 64, 0, 0.5)]
+    rhythm = [pretty_midi.Note(90, 52, 0, 0.5)]
+    out, lead2, rhythm2, summary = skyline_tab.apply_repeat_fix(pm, both, lead, rhythm, (40, 45, 50, 55, 59, 64),
+                                                                tmp_path)
+    assert out is both and lead2 is lead and rhythm2 is rhythm
+    assert summary == {"error": "ValueError: broken input", "bars_changed": 0}
+    assert json.loads((tmp_path / "repeat_fix.json").read_text())["error"] == "ValueError: broken input"

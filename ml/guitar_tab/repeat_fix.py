@@ -88,11 +88,12 @@ def slot_of(t: float, sixteenth: float) -> int:
 
 
 def build_bars(lead: pretty_midi.Instrument, guitars: list[pretty_midi.Instrument],
-               sixteenth: float, slots: int, n_bars: int) -> list[Bar]:
+               sixteenth: float, slots: int, n_bars: int, skip: set[int] = frozenset()) -> list[Bar]:
+    """skip: off-grid bars; they get no lead, so they join no group and are never changed."""
     bars = [Bar() for _ in range(n_bars)]
     for n in lead.notes:
         b, k = divmod(slot_of(n.start, sixteenth), slots)
-        if b < n_bars:
+        if b < n_bars and b not in skip:
             bars[b].lead[k] = max(n.pitch, bars[b].lead.get(k, 0))
     for inst in guitars:
         for n in inst.notes:
@@ -299,10 +300,11 @@ RHYTHM_FAR_SIM_MIN = 0.8  # stricter for bars more than three phrases apart
 RHYTHM_MAJORITY = 0.5     # a slot where more than half the repeats start a note (only restrikes are split)
 
 
-def rhythm_fix(out: pretty_midi.PrettyMIDI, bars: list[Bar], sixteenth: float, slots: int) -> list[dict]:
+def rhythm_fix(out: pretty_midi.PrettyMIDI, bars: list[Bar], sixteenth: float, slots: int,
+               skip: set[int] = frozenset()) -> list[dict]:
     """A slot where most repeats restrike the note they just played, but this bar holds it (two sixteenths
     merged into an eighth): split the held notes of both guitar tracks there. No new pitches."""
-    on = [set(k for k, v in b.onset.items() if v) for b in bars]
+    on = [set() if i in skip else set(k for k, v in b.onset.items() if v) for i, b in enumerate(bars)]
     jac = lambda a, b: len(a & b) / len(a | b) if (a | b) else 0.0
     best, score = None, 0.0
     for L in range(2, 9):     # not 1: in a song full of eighths every bar would join and rhythm variations vanish
@@ -369,7 +371,8 @@ def rhythm_fix(out: pretty_midi.PrettyMIDI, bars: list[Bar], sixteenth: float, s
     return log
 
 
-def complete_restrikes(out: pretty_midi.PrettyMIDI, sixteenth: float, slots: int) -> list[int]:
+def complete_restrikes(out: pretty_midi.PrettyMIDI, sixteenth: float, slots: int,
+                       skip: set[int] = frozenset()) -> list[int]:
     """When most bar ends strike the same chord on the last two sixteenths and again on the next downbeat,
     a downbeat that has only part of that chord gets the whole chord back (copied per track)."""
     tracks = [i for i in out.instruments if not i.is_drum]
@@ -381,6 +384,8 @@ def complete_restrikes(out: pretty_midi.PrettyMIDI, sixteenth: float, slots: int
     n_bars = int(max((n.end for i in tracks for n in i.notes), default=0) / (slots * sixteenth)) + 1
     cases = []
     for b in range(1, n_bars):
+        if b in skip or b - 1 in skip:
+            continue
         last, prev = b * slots - 1, b * slots - 2
         u_last, u_prev, u_down = union(last), union(prev), union(b * slots)
         if u_last and u_last == u_prev and u_down:
@@ -408,7 +413,8 @@ def complete_restrikes(out: pretty_midi.PrettyMIDI, sixteenth: float, slots: int
 DROP_BELOW = 5    # a lead note this many semitones below both neighbouring lead notes ...
 
 
-def move_chord_tops(out: pretty_midi.PrettyMIDI, sixteenth: float, slots: int) -> list[int]:
+def move_chord_tops(out: pretty_midi.PrettyMIDI, sixteenth: float, slots: int,
+                    skip: set[int] = frozenset()) -> list[int]:
     """... that is the top of a rhythm power chord (its octave below is in the rhythm part at the same onset)
     belongs to the chord, not the line: skyline took it while the lead guitar rested. Move it to the rhythm."""
     lead = next((i for i in out.instruments if "lead" in i.name.lower()), None)
@@ -427,7 +433,8 @@ def move_chord_tops(out: pretty_midi.PrettyMIDI, sixteenth: float, slots: int) -
         sandwiched = (prev is not None and nxt is not None
                       and prev.pitch - n.pitch >= DROP_BELOW and nxt.pitch - n.pitch >= DROP_BELOW
                       and n.start - prev.start <= bar_sec / 2 and nxt.start - n.start <= bar_sec / 2)
-        if sandwiched and (n.pitch - 12) in r_at[slot_of(n.start, sixteenth)]:
+        if (sandwiched and int(n.start / bar_sec + 1e-6) not in skip
+                and (n.pitch - 12) in r_at[slot_of(n.start, sixteenth)]):
             rhythm.notes.append(n)
             moved.append(int(n.start / bar_sec + 1e-6) + 1)
         else:
@@ -441,7 +448,8 @@ CHORD_SIM_MIN = 0.75      # chord repeat: the chord (lowest note) on each eighth
 CHORD_MAX_FIX = 2         # change at most this many eighths in a bar
 
 
-def chord_fix(out: pretty_midi.PrettyMIDI, sixteenth: float, slots: int) -> list[dict]:
+def chord_fix(out: pretty_midi.PrettyMIDI, sixteenth: float, slots: int,
+              skip: set[int] = frozenset()) -> list[dict]:
     """Compare the rhythm part's chord progression across repeated bars. When 2/3 of the repeats strike chord X
     on an eighth and this bar strikes another chord there (a chord change transcribed early or late), take the
     notes of X from elsewhere in the same bar. Onsets and lengths stay; a bar without X is left alone."""
@@ -466,7 +474,7 @@ def chord_fix(out: pretty_midi.PrettyMIDI, sixteenth: float, slots: int) -> list
     R = [roots(b) for b in range(n_bars)]
     sim = lambda a, b: (sum(x == y for x, y in zip(a, b) if x is not None and y is not None)
                         / max(1, sum(1 for x, y in zip(a, b) if x is not None and y is not None)))
-    active = [b for b in range(n_bars) if sum(x is not None for x in R[b]) >= len(R[b]) // 2]
+    active = [b for b in range(n_bars) if b not in skip and sum(x is not None for x in R[b]) >= len(R[b]) // 2]
     best, score = None, 0.0
     for L in range(2, 9):
         pairs = [(k, k + L) for k in active if k + L < n_bars and (k + L) in active]
@@ -524,10 +532,9 @@ def chord_fix(out: pretty_midi.PrettyMIDI, sixteenth: float, slots: int) -> list
                 new = [pretty_midi.Note(velocity=vel, pitch=d.pitch, start=start, end=end) for d in donor]
                 rhythm.notes.extend(new)
                 onset[k] = new
-                done.append(eighths[e])
+                done.append(f"{eighths[e]}:{pretty_midi.note_number_to_name(48 + target[e])[:-1]}")
             if done:
-                log.append({"bar": m + 1, "slots": done,
-                            "to": pretty_midi.note_number_to_name(48 + target[bad[0]])[:-1]})
+                log.append({"bar": m + 1, "slots_to": done})
     rhythm.notes.sort(key=lambda n: (n.start, n.pitch))
     return log
 
@@ -554,12 +561,27 @@ def octave_match(line: dict[int, int], other: dict[int, int]) -> tuple[float, in
     return best[0] / len(keys), best[1]
 
 
+OFF_GRID = 0.1    # a note more than 0.1 sixteenth away from the grid (a triplet, a swung note)
+
+
+def off_grid_bars(sky: pretty_midi.PrettyMIDI, sixteenth: float, slots: int) -> set[int]:
+    """Bars (0-based) where a guitar note of the skyline output starts off the sixteenth grid. Their notes cannot
+    be put on slots without changing the rhythm, so these bars are neither compared, corrected nor rewritten."""
+    out = set()
+    for inst in sky.instruments:
+        for n in inst.notes:
+            x = n.start / sixteenth
+            if abs(x - round(x)) > OFF_GRID:
+                out.add(int(x // slots))
+    return out
+
+
 def skip_reason(aligned: pretty_midi.PrettyMIDI, lead: pretty_midi.Instrument | None, sixteenth: float) -> str | None:
     if lead is None:
         return "no lead track (one guitar)"
     if len(aligned.get_tempo_changes()[1]) > 1 or len(aligned.time_signature_changes) > 1:
         return "several tempos or meters"
-    off = [abs(n.start / sixteenth - round(n.start / sixteenth)) > 0.1 for n in lead.notes]
+    off = [abs(n.start / sixteenth - round(n.start / sixteenth)) > OFF_GRID for n in lead.notes]
     if off and sum(off) / len(off) > 0.05:
         return "notes off the sixteenth grid (triplets)"
     return None
@@ -573,7 +595,8 @@ def fix_midi(aligned: pretty_midi.PrettyMIDI, sky: pretty_midi.PrettyMIDI) -> tu
     reason = skip_reason(aligned, lead, sixteenth)
     if reason:
         return copy.deepcopy(sky), {"skipped": reason, "bars_changed": 0, "bars": len(starts)}
-    bars = build_bars(lead, guitars, sixteenth, slots, len(starts))
+    off_grid = off_grid_bars(sky, sixteenth, slots)
+    bars = build_bars(lead, guitars, sixteenth, slots, len(starts), off_grid)
 
     # keyboard doubling the riff: re-select the lead among this slot's guitar notes to match the keyboard
     kb = keyboard_lines(aligned, sixteenth, slots, len(bars))
@@ -592,10 +615,12 @@ def fix_midi(aligned: pretty_midi.PrettyMIDI, sky: pretty_midi.PrettyMIDI) -> tu
 
     L, score = choose_period(bars)
     report = {"period_bars": L, "period_score": round(score, 3), "groups": [], "changes": [],
+              "off_grid_bars": sorted(b + 1 for b in off_grid),
               "bars": len(starts), "sixteenth": sixteenth, "slots_per_bar": slots}
     by_slot = defaultdict(list)
     for n in lead.notes:
-        by_slot[slot_of(n.start, sixteenth)].append(n)
+        if slot_of(n.start, sixteenth) // slots not in off_grid:
+            by_slot[slot_of(n.start, sixteenth)].append(n)
     lead_notes = {s: max(ns, key=lambda n: n.pitch) for s, ns in by_slot.items()}   # top note per onset
     double_stops = {s: [n for n in ns if n is not lead_notes[s]] for s, ns in by_slot.items() if len(ns) > 1}
     edits: dict[int, int | None] = {}   # absolute slot -> new pitch (None: remove the onset)
@@ -717,7 +742,7 @@ def fix_midi(aligned: pretty_midi.PrettyMIDI, sky: pretty_midi.PrettyMIDI) -> tu
     # a bar where the guitar has no riff (only chords) but the keyboard top line matches a riff pattern
     filled = []
     for m in range(len(bars)):
-        if m in riff_linked or len(kb[m]) < 8:
+        if m in riff_linked or m in off_grid or len(kb[m]) < 8:
             continue
         best = max(((octave_match(kb[m], t)[0], i) for i, (_, t) in enumerate(riff_targets)), default=(0, None))
         if best[0] < KB_FILL:
@@ -740,43 +765,61 @@ def fix_midi(aligned: pretty_midi.PrettyMIDI, sky: pretty_midi.PrettyMIDI) -> tu
             del edits[s0]
             report.setdefault("tie_protected", []).append(s0 // slots + 1)
 
-    # rebuild the lead: slot -> pitch, each note ends at the next onset
-    starts_map = {s: n.pitch for s, n in lead_notes.items()}
-    ends_map = {s: slot_of(n.end, sixteenth) for s, n in lead_notes.items()}
-    velocity = {s: n.velocity for s, n in lead_notes.items()}
-    for s, p in edits.items():
+    # rebuild only the bars with a change; every other lead note keeps its own onset, length and velocity
+    edited_bars = {x // slots for x in edits}
+    starts_map = {x: n.pitch for x, n in lead_notes.items()}
+    ends_map = {x: slot_of(n.end, sixteenth) for x, n in lead_notes.items()}
+    velocity = {x: n.velocity for x, n in lead_notes.items()}
+    extended = {}                       # untouched note -> new end slot (the next onset was removed)
+    for x, p in edits.items():
         if p is None:
-            prev = max((t for t in starts_map if t < s), default=None)
+            prev = max((t for t in starts_map if t < x), default=None)
             if prev is not None:
-                ends_map[prev] = max(ends_map[prev], ends_map.get(s, s + 1))
-            starts_map.pop(s, None)
-            ends_map.pop(s, None)
+                ends_map[prev] = max(ends_map[prev], ends_map.get(x, x + 1))
+                if prev // slots not in edited_bars:
+                    extended[prev] = ends_map[prev]
+            starts_map.pop(x, None)
+            ends_map.pop(x, None)
         else:
-            if s not in starts_map:
-                prev = max((t for t in starts_map if t < s), default=None)
-                ends_map[s] = ends_map[prev] if prev is not None and ends_map[prev] > s else s + 2
-                velocity[s] = velocity.get(prev, 90) if prev is not None else 90
-            starts_map[s] = p
+            if x not in starts_map:
+                prev = max((t for t in starts_map if t < x), default=None)
+                ends_map[x] = ends_map[prev] if prev is not None and ends_map[prev] > x else x + 2
+                velocity[x] = velocity.get(prev, 90) if prev is not None else 90
+            starts_map[x] = p
     order = sorted(starts_map)
     new = []
-    for i, s in enumerate(order):
-        e = ends_map.get(s, s + 1)
+    for i, x in enumerate(order):
+        if x // slots not in edited_bars:
+            continue
+        e = ends_map.get(x, x + 1)
         if i + 1 < len(order):
             e = min(e, order[i + 1])
-        e = max(e, s + 1)
-        new.append(pretty_midi.Note(velocity=velocity.get(s, 90), pitch=starts_map[s],
-                                    start=s * sixteenth, end=e * sixteenth))
-        if s in double_stops and s not in edits:      # keep the lower note of an untouched double-stop
-            new += [pretty_midi.Note(velocity=d.velocity, pitch=d.pitch, start=s * sixteenth, end=e * sixteenth)
-                    for d in double_stops[s]]
+        e = max(e, x + 1)
+        new.append(pretty_midi.Note(velocity=velocity.get(x, 90), pitch=starts_map[x],
+                                    start=x * sixteenth, end=e * sixteenth))
+        if x in double_stops and x not in edits:      # keep the lower note of an untouched double-stop
+            new += [pretty_midi.Note(velocity=d.velocity, pitch=d.pitch, start=x * sixteenth, end=e * sixteenth)
+                    for d in double_stops[x]]
+    new_starts = sorted(n.start for n in new)
+    for n in lead.notes:
+        x = slot_of(n.start, sixteenth)
+        if x // slots in edited_bars and x // slots not in off_grid:
+            continue
+        kept = copy.copy(n)
+        if x in extended:
+            kept.end = max(kept.end, extended[x] * sixteenth)
+        later = [t for t in new_starts if kept.start + 1e-6 < t < kept.end - 1e-6]
+        if later:                                     # a rebuilt bar now starts a note inside it
+            kept.end = later[0]
+        new.append(kept)
     out = copy.deepcopy(sky)
     for inst in out.instruments:
         if inst.name == lead.name:
             inst.notes = sorted(new, key=lambda n: (n.start, n.pitch))
-    report["rhythm_splits"] = rhythm_fix(out, bars, sixteenth, slots)
-    report["restrikes_completed"] = complete_restrikes(out, sixteenth, slots)
-    report["chord_tops_moved"] = move_chord_tops(out, sixteenth, slots)
-    report["chord_fixes"] = chord_fix(out, sixteenth, slots)
+    report["rhythm_splits"] = rhythm_fix(out, bars, sixteenth, slots, off_grid)
+    report["restrikes_completed"] = complete_restrikes(out, sixteenth, slots, off_grid)
+    report["chord_tops_moved"] = move_chord_tops(out, sixteenth, slots, off_grid)
+    report["chord_fixes"] = chord_fix(out, sixteenth, slots, off_grid)
     report["bars_changed"] = sum(1 for c in report["changes"] if "skipped" not in c)
     return out, report
 

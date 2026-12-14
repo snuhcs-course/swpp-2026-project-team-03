@@ -142,3 +142,58 @@ def test_fix_writes_the_corrected_file(tmp_path):
     rep = repeat_fix.fix(tmp_path / "aligned.mid", tmp_path / "sky.mid", tmp_path / "out" / "fixed.mid")
     assert rep["bars_changed"] == 1
     assert lead_by_bar(pretty_midi.PrettyMIDI(str(tmp_path / "out" / "fixed.mid")), 8)[2][4] == 69
+
+
+def _non_riff_song_with_triplets(n_bars=20):
+    """Review case: no repeated riff, one bar of sixteenth triplets (under 5% of the notes are off the grid)."""
+    pitches = [62, 71, 65, 74, 60, 69, 67, 72, 64, 70, 61, 75, 66, 73, 63, 68]
+    lead = [(pitches[(3 * b + i) % 16], b * BAR + 2 * i * S, b * BAR + 2 * (i + 1) * S)
+            for b in range(n_bars) for i in range(8)]
+    third = 2 * S / 3
+    lead += [(70 - i, n_bars * BAR + i * third, n_bars * BAR + (i + 1) * third) for i in range(6)]
+    return midi(inst("guitar", 29, lead)), midi(inst("Guitar 1 (lead)", 29, lead), inst("Guitar 2 (rhythm)", 29, []))
+
+
+def _notes(pm):
+    return sorted((i.name, round(n.start, 4), round(n.end, 4), n.pitch, n.velocity)
+                  for i in pm.instruments for n in i.notes)
+
+
+def test_bars_without_a_change_keep_their_notes_exactly():
+    aligned, sky = _non_riff_song_with_triplets()
+    out, rep = repeat_fix.fix_midi(aligned, sky)
+    assert "skipped" not in rep and rep["bars_changed"] == 0
+    assert rep["off_grid_bars"] == [21]
+    assert _notes(out) == _notes(sky)
+
+
+def test_triplet_fill_between_riff_bars_is_not_overwritten():
+    aligned, sky = song(30, chord_bars={2})                   # 12 triplet notes stay under the 5% song limit
+    third = 2 * S / 3
+    fill = [(76 - i, 5 * BAR + i * third, 5 * BAR + (i + 1) * third) for i in range(12)]
+    for pm in (aligned, sky):
+        g = pm.instruments[0]
+        g.notes = [n for n in g.notes if not 5 * BAR - 1e-6 <= n.start < 6 * BAR - 1e-6]
+        g.notes += [pretty_midi.Note(90, p, a, b) for p, a, b in fill]
+    out, rep = repeat_fix.fix_midi(aligned, sky)
+    assert lead_by_bar(out, 8)[2][4] == 69                     # the chord tone is still corrected
+    lead = next(i for i in out.instruments if "lead" in i.name.lower())
+    got = sorted((round(n.start, 4), n.pitch) for n in lead.notes if 5 * BAR - 1e-6 <= n.start < 6 * BAR - 1e-6)
+    assert got == sorted((round(a, 4), p) for p, a, _ in fill)
+    assert 6 in rep["off_grid_bars"]
+
+
+def test_chord_fix_reports_the_chord_of_each_corrected_slot():
+    A, C, G = (45, 52, 57), (48, 55, 60), (43, 50, 55)
+    prog = [A, A, A, C, C, C, G, G]                            # one chord per eighth
+    late = [A, A, A, A, C, C, C, G]                            # bar 4: C and G struck one eighth late
+    riff, rhythm = [], []
+    for b in range(8):
+        riff += riff_bar(b)
+        for e, ch in enumerate(late if b == 3 else prog):
+            t = b * BAR + 2 * e * S
+            rhythm += [(p, t, t + 2 * S) for p in ch]
+    aligned = midi(inst("guitar", 29, riff + rhythm))
+    sky = midi(inst("Guitar 1 (lead)", 29, riff), inst("Guitar 2 (rhythm)", 29, rhythm))
+    _, rep = repeat_fix.fix_midi(aligned, sky)
+    assert rep["chord_fixes"] == [{"bar": 4, "slots_to": ["6:C", "12:G"]}]

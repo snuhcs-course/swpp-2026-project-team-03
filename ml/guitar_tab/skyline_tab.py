@@ -519,6 +519,30 @@ def write_gp5(path, title, bpm, beats_per_bar, tuning, tracks, denominator=4, me
     return n_measures
 
 
+def apply_repeat_fix(pm, both, lead, rhythm, tuning, out_dir):
+    """Correct the skyline split with repeated bars (repeat_fix.py) and write repeat_fix.json.
+    Returns (MIDI, lead notes, rhythm notes, summary). On any error the plain skyline split is kept and the error
+    is recorded, so the correction can never fail the guitar TAB stage."""
+    try:
+        fixed, rep = repeat_fix.fix_midi(pm, both)
+        lead_i, rhythm_i = fixed.instruments
+        for n in lead_i.notes + rhythm_i.notes:
+            n.pitch = fold_range(n.pitch, tuning)
+    except Exception as e:  # noqa: BLE001 - any failure falls back to the uncorrected split
+        rep = {"error": f"{type(e).__name__}: {e}", "bars_changed": 0}
+        print(f"repeat fix failed, keeping the skyline split: {rep['error']}")
+        fixed, lead_i, rhythm_i = both, None, None
+    (Path(out_dir) / "repeat_fix.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
+    summary = {k: rep[k] for k in ("skipped", "error", "bars_changed") if k in rep}
+    if lead_i is None:
+        return both, lead, rhythm, summary
+    print("repeat fix: " + (f"skipped ({rep['skipped']})" if "skipped" in rep else
+                            f"{rep['bars_changed']} lead bars changed · keyboard-filled bars "
+                            f"{rep['keyboard_filled']} · rhythm splits {len(rep['rhythm_splits'])} · "
+                            f"chord fixes {len(rep['chord_fixes'])}"))
+    return fixed, lead_i.notes, rhythm_i.notes, summary
+
+
 def main(src, out_dir, merged_tab=True, chord_reduction=True, split="auto", refine=True, repeat=True):
     """split: "auto" (decide_split), "always" (skyline lead/rhythm), "never" (one guitar part).
     repeat: correct the split with repeated bars (repeat_fix.py) before the TAB."""
@@ -554,17 +578,7 @@ def main(src, out_dir, merged_tab=True, chord_reduction=True, split="auto", refi
         r.notes = rhythm
         both.instruments.append(r)
         if repeat:
-            both, rep = repeat_fix.fix_midi(pm, both)
-            (out_dir / "repeat_fix.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
-            lead_i, rhythm_i = both.instruments
-            for n in lead_i.notes + rhythm_i.notes:
-                n.pitch = fold_range(n.pitch, tuning)
-            lead, rhythm = lead_i.notes, rhythm_i.notes
-            st["repeat_fix"] = {k: rep[k] for k in ("skipped", "bars_changed") if k in rep}
-            print("repeat fix: " + (f"skipped ({rep['skipped']})" if "skipped" in rep else
-                                    f"{rep['bars_changed']} lead bars changed · keyboard-filled bars "
-                                    f"{rep['keyboard_filled']} · rhythm splits {len(rep['rhythm_splits'])} · "
-                                    f"chord fixes {len(rep['chord_fixes'])}"))
+            both, lead, rhythm, st["repeat_fix"] = apply_repeat_fix(pm, both, lead, rhythm, tuning, out_dir)
         both.write(str(out_dir / "skyline_lead_rhythm.mid"))
         parts = {"merged": merged.instruments[0].notes, "lead": lead, "rhythm": rhythm}
         todo = [("merged", merged)] if merged_tab else []
