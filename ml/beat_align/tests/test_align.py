@@ -596,6 +596,31 @@ def test_two_four_with_a_run_of_subdivided_beats_is_not_compound():
     assert not r.compound and (ts.numerator, ts.denominator) == (2, 4)
 
 
+def test_one_chord_on_a_triplet_position_is_not_compound():
+    # 정박 음 + 1/3 자리의 8음 화음 한 번 (PR #117 2차 재리뷰). 화음은 한 번의 시작이므로 근거 하나다.
+    q = np.arange(121) * 0.84
+    beats = np.concatenate((q[:40], 40 * 0.84 + np.arange(19) * 0.28, q[47:]))
+    onsets = np.r_[q[:-1], np.repeat(q[20] + 0.28, 8)]
+    assert np.array_equal(eighth_level_beats(beats, onsets), beats)
+    assert not detect_compound(beats, onsets, q[::2])[0]
+    notes = [(60, t, t + 0.2) for t in q[:-1]] + [(60 + k, q[20] + 0.28, q[20] + 0.5) for k in range(8)]
+    out, r = align_pretty_midi(make_midi(notes), beats, q[::2])
+    ts = out.time_signature_changes[0]
+    assert not r.compound and (ts.numerator, ts.denominator) == (2, 4)
+
+
+def test_triplet_evidence_must_span_several_long_gaps():
+    q = np.arange(121) * 0.84
+    beats = np.concatenate((q[:40], 40 * 0.84 + np.arange(19) * 0.28, q[47:]))
+    def with_triplets_in(gaps):
+        # 고른 긴 간격마다 1/3·2/3 자리 음 (화음 시각이 조금씩 어긋나도 한 번으로 센다)
+        extra = [q[g] + f * 0.84 + j * 0.01 for g in gaps for f in (1 / 3, 2 / 3) for j in range(3)]
+        return np.sort(np.r_[q[:-1], extra])
+    assert np.array_equal(eighth_level_beats(beats, with_triplets_in([10, 20, 60])), beats)   # 6개, 간격 3곳
+    many = with_triplets_in([10, 20, 60, 70, 80])                                          # 10개, 간격 5곳
+    assert len(eighth_level_beats(beats, many)) > len(beats)
+
+
 def test_eighth_level_beats_needs_onsets_between_the_long_beats():
     beats, _, onsets = _mixed_level_song()
     assert len(eighth_level_beats(beats, onsets)) == len(beats) + 2 * 30
