@@ -65,6 +65,13 @@ TEMPO_MEAN_WINDOW = 0.08 # 템포: 중앙값 ±8% 안의 박 간격 평균 (박 
 COMPOUND_MIN_LEVEL = 0.10    # 자동 12/8: 두 박 단위(x1, x2/3) 중 적은 쪽이 박 간격의 10% 이상이고
 COMPOUND_MIN_TRIPLET = 0.12  #           박 위가 아닌 음 중 셋잇단 자리에 확실히 가까운 음이 12% 이상
 EIGHTH_LEVEL_MAX_INTERVAL = 0.4  # 겹박자 B: 박 간격이 이보다 짧고 마디당 6박이면 8분음표 박으로 본다
+TRIPLE_GAP_TOLERANCE = 0.12   # 겹박자 B: 8분음표 간격의 3배 ±12%인 간격을 점4분음표 하나로 본다
+TRIPLE_GAP_MIN_RUN = 8        # 겹박자 B: 3배 간격이 이만큼 이어진 구간만 8분음표 박으로 나눈다
+EIGHTH_GAP_MIN_RUN = 8        # 겹박자 B: 0.4 s보다 짧은 간격이 이만큼 이어진 구간만 8분음표 길이를 재는 데 쓴다
+SPLIT_MIN_OFFBEAT = 8         # 겹박자 B: 나눌 3배 간격 안에 박 위가 아닌 음이 이만큼은 있어야 나눈다
+SPLIT_MIN_TRIPLET = 0.5       # 겹박자 B: 그 음 중 1/3·2/3 자리(셋잇단)에 가까운 음이 이 비율 이상일 때만 나눈다
+SPLIT_MIN_GAPS = 4            # 겹박자 B: 셋잇단 자리 음이 있는 3배 간격이 이만큼은 되어야 나눈다 (한 군데 근거로 곡 전체를 나누지 않게)
+ONSET_MERGE = 0.03            # 겹박자 B: 이 시간(s) 안에 시작한 음은 한 번의 시작으로 센다 (화음 한 번 = 근거 하나)
 PHASE_MIN_GAIN = 0.25        # 자동 마디선: 드럼 점수가 이만큼 좋아질 때만 Beat This! 마디선을 옮긴다
 KICK_PITCHES = (35, 36)
 SNARE_PITCHES = (37, 38, 40)
@@ -306,6 +313,7 @@ def detect_compound(beats: Sequence[float], onsets: Sequence[float],
        박 안의 음이 셋잇단 자리에 12% 이상. 마디당 박 수는 다운비트로 정한다 (None).
     B. Beat This!가 8분음표 하나하나를 박으로 찍음 (여수 밤바다): 다운비트 사이가 대부분 박 6개이고
        박 간격이 0.4 s(150 BPM)보다 짧음. 박 3개를 점4분음표 하나로 묶고, 마디는 2박(6/8)으로 쓴다.
+       일부 구간만 점4분음표마다 찍었으면(afa0cb0b66ef) 그 구간을 8분음표로 나눈 박(eighth_level_beats)으로 다시 본다.
     A는 11곡(4/4 10곡, 12/8 1곡), B는 여수 밤바다 1곡으로 정한 기준이다.
     """
     b = np.asarray(beats, dtype=float)
@@ -315,11 +323,87 @@ def detect_compound(beats: Sequence[float], onsets: Sequence[float],
     trip = triplet_share(np.interp(onsets, b, np.arange(len(b))))
     if level >= COMPOUND_MIN_LEVEL and trip >= COMPOUND_MIN_TRIPLET:
         return True, (60.0 / v if v else 0.0), None
-    if len(downbeats) >= 2 and estimate_beats_per_bar(b, np.asarray(downbeats, dtype=float)) == 6:
-        _, eighth = estimate_bpm(b)
-        if eighth < EIGHTH_LEVEL_MAX_INTERVAL:
-            return True, 60.0 / (3 * eighth), 2
+    if len(downbeats) >= 2:
+        d = np.asarray(downbeats, dtype=float)
+        for cand in (b, eighth_level_beats(b, onsets)):
+            if estimate_beats_per_bar(cand, d) == 6:
+                _, eighth = estimate_bpm(cand)
+                if eighth < EIGHTH_LEVEL_MAX_INTERVAL:
+                    return True, 60.0 / (3 * eighth), 2
     return False, (60.0 / v if v else 0.0), None
+
+
+def _long_runs(mask: np.ndarray, min_run: int) -> np.ndarray:
+    """mask에서 True가 min_run개 이상 이어진 자리만 True로 남긴다."""
+    out = np.zeros(len(mask), dtype=bool)
+    s = 0
+    for k in range(1, len(mask) + 1):
+        if k == len(mask) or mask[k] != mask[s]:
+            if mask[s] and k - s >= min_run:
+                out[s:k] = True
+            s = k
+    return out
+
+
+def _triplet_evidence(b: np.ndarray, split: np.ndarray, onsets: Sequence[float]) -> bool:
+    """나눌 3배 간격(split) 안의 음이 셋잇단 자리에 온다는 근거가 충분한지.
+
+    같은 시각(ONSET_MERGE 안)에 시작한 음은 하나로 센다 — 화음 하나가 근거 여러 개가 되지 않게.
+    박 위가 아닌 시작이 SPLIT_MIN_OFFBEAT개 이상, 그중 SPLIT_MIN_TRIPLET 이상이 셋잇단 자리,
+    셋잇단 자리 시작이 있는 간격이 SPLIT_MIN_GAPS개 이상이어야 한다.
+    """
+    t = np.sort(np.asarray(onsets, dtype=float))
+    t = t[np.isfinite(t)]
+    if len(t) == 0:
+        return False
+    t = t[np.r_[True, np.diff(t) > ONSET_MERGE]]
+    pos = np.interp(t, b, np.arange(len(b)))
+    gap = np.floor(pos).astype(int)
+    keep = (pos > 0) & (pos < len(b) - 1)
+    keep[keep] = split[gap[keep]]
+    frac, gap = pos[keep] - gap[keep], gap[keep]
+    offbeat = (frac > 1 / 24) & (frac < 23 / 24)
+    frac, gap = frac[offbeat], gap[offbeat]
+    if len(frac) < SPLIT_MIN_OFFBEAT:
+        return False
+    d16 = np.abs(frac * SUBDIVISION - np.round(frac * SUBDIVISION)) / SUBDIVISION
+    d3 = np.abs(frac * TRIPLET_SUBDIVISION - np.round(frac * TRIPLET_SUBDIVISION)) / TRIPLET_SUBDIVISION
+    triplet = d3 < d16 * 0.5                       # triplet_share와 같은 기준
+    return bool(np.mean(triplet) >= SPLIT_MIN_TRIPLET and len(np.unique(gap[triplet])) >= SPLIT_MIN_GAPS)
+
+
+def eighth_level_beats(beats: Sequence[float], onsets: Sequence[float] | None = None) -> np.ndarray:
+    """Beat This!가 어떤 구간은 8분음표마다, 어떤 구간은 점4분음표(8분음표 3개)마다 박을 찍었을 때
+    점4분음표 간격을 3등분해 곡 전체를 8분음표 박으로 맞춘다 (겹박자 B용).
+
+    8분음표 간격 = 0.4 s보다 짧은 간격이 EIGHTH_GAP_MIN_RUN개 이상 이어진 구간들의 중앙값
+    (박 하나가 잘못 찍혀 생긴 짧은 간격 하나로 8분음표 길이를 정하지 않는다).
+    그 3배(±12%) 간격이 TRIPLE_GAP_MIN_RUN개 이상 이어진 구간만 나눈다
+    (4/4 곡에서 박이 몇 개 빠진 곳은 건드리지 않는다). 나눌 곳이 없으면 그대로.
+    onsets를 주면, 나눌 간격 안의 박 위가 아닌 음이 셋잇단(1/3·2/3) 자리에 온다는 근거가 충분할 때만
+    나눈다 (_triplet_evidence: 화음은 한 번으로 세고, 근거가 여러 간격에 걸쳐 있어야 한다).
+    단순 2/4 곡에서 Beat This!가 한동안 세분 박을 찍었어도, 나머지 박 사이의 음은 1/2 자리에 오므로
+    나누지 않는다 (PR #117 리뷰).
+    """
+    b = np.asarray(beats, dtype=float)
+    iv = np.diff(b)
+    short_runs = _long_runs((iv > MIN_BEAT_INTERVAL) & (iv < EIGHTH_LEVEL_MAX_INTERVAL), EIGHTH_GAP_MIN_RUN)
+    if not short_runs.any():
+        return b
+    eighth = float(np.median(iv[short_runs]))
+    if np.mean(np.abs(iv[short_runs] / eighth - 1) < TRIPLE_GAP_TOLERANCE) < 0.8:
+        return b                                   # 짧은 간격들의 길이가 제각각이면 8분음표 박으로 보지 않는다
+    split = _long_runs(np.abs(iv / (3 * eighth) - 1) < TRIPLE_GAP_TOLERANCE, TRIPLE_GAP_MIN_RUN)
+    if not split.any():
+        return b
+    if onsets is not None and not _triplet_evidence(b, split, onsets):
+        return b                                   # 박 사이의 음이 셋잇단 자리가 아니면 겹박자 근거로 쓰지 않는다
+    out = [b[0]]
+    for t0, t1, cut in zip(b[:-1], b[1:], split):
+        if cut:
+            out += [t0 + (t1 - t0) / 3, t0 + 2 * (t1 - t0) / 3]
+        out.append(t1)
+    return np.asarray(out)
 
 
 def drum_bar_phase(midi: pretty_midi.PrettyMIDI, beats: Sequence[float],

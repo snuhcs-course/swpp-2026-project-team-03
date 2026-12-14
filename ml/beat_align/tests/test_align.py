@@ -12,7 +12,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from align import (align_midi, align_pretty_midi, beat_levels, choose_triplet_beats,  # noqa: E402
                    compute_beat_offset, detect_compound, drum_bar_phase, estimate_beats_per_bar,
-                   estimate_bpm, fix_beats, triplet_share)
+                   eighth_level_beats, estimate_bpm, fix_beats, triplet_share)
 
 
 def make_midi(notes):
@@ -537,6 +537,102 @@ def test_detect_compound_from_eighth_note_beats():
     # 같은 6박 마디라도 박이 느리면(4분음표 박의 6/4) 겹박자로 보지 않는다
     quarters = np.arange(0, 60) * 0.6
     assert detect_compound(quarters, [k * 0.6 for k in range(50)], quarters[::6])[0] is False
+
+
+def _mixed_level_song():
+    """점4분음표 = 0.84 s 겹박자를 Beat This!가 처음 30박은 8분음표(0.28 s)마다, 이어서 30박은 점4분음표마다,
+    마지막 30박은 다시 8분음표마다 찍은 경우 (afa0cb0b66ef). 다운비트는 실제 마디(점4분음표 2개)마다."""
+    e = 0.28
+    beats = np.concatenate([np.arange(0, 30) * e, 30 * e + np.arange(0, 30) * 3 * e,
+                            30 * e + 90 * e + np.arange(0, 30) * e])
+    downbeats = np.arange(0, 150 * e, 6 * e)
+    onsets = list(np.arange(0, 150) * e)
+    return beats, downbeats, onsets
+
+
+def test_detect_compound_when_beat_level_switches_mid_song():
+    beats, downbeats, onsets = _mixed_level_song()
+    assert estimate_beats_per_bar(beats, downbeats) != 6       # 원래 박으로는 규칙 B가 안 걸림
+    found, bpm, bar = detect_compound(beats, onsets, downbeats)
+    assert found and bpm == pytest.approx(60 / 0.84, abs=0.5) and bar == 2
+
+
+def test_eighth_level_beats_splits_only_long_triple_runs():
+    beats, _, _ = _mixed_level_song()
+    out = eighth_level_beats(beats)
+    assert len(out) == len(beats) + 2 * 30 and np.allclose(np.diff(out), 0.28)
+    # 4/4 곡에서 박 몇 개가 빠져 3배 간격이 잠깐 생긴 곳은 그대로 둔다
+    simple = np.arange(0, 100) * 0.3
+    holes = np.delete(simple, [21, 22, 41, 42, 61, 62])
+    assert np.array_equal(eighth_level_beats(holes), holes)
+    # 8분음표보다 짧은 간격이 없으면(느린 박만 있으면) 그대로
+    slow = np.arange(0, 40) * 0.6
+    assert np.array_equal(eighth_level_beats(slow), slow)
+
+
+def test_two_four_with_one_extra_beat_is_not_compound():
+    # 0.84 s 박의 2/4 곡에서 박 하나가 더 찍혀 0.28 s 간격이 한 번 생긴 경우 (PR #117 리뷰)
+    q = np.arange(101) * 0.84
+    beats = np.insert(q, 51, q[50] + 0.28)
+    onsets = np.arange(200) * 0.42
+    assert np.array_equal(eighth_level_beats(beats), beats)
+    assert not detect_compound(beats, onsets, q[::2])[0]
+    out, r = align_pretty_midi(make_midi([(60, t, t + 0.2) for t in onsets]), beats, q[::2])
+    ts = out.time_signature_changes[0]
+    assert not r.compound and (ts.numerator, ts.denominator) == (2, 4)
+
+
+def test_two_four_with_a_run_of_subdivided_beats_is_not_compound():
+    # 0.84 s 박의 2/4 곡에서 Beat This!가 가운데 6마디만 0.28 s마다 찍은 경우 (PR #117 재리뷰).
+    # 짧은 간격이 18개 이어져도, 나머지 0.84 s 박 사이의 음은 1/2 자리(0.42 s)에 오므로 나누지 않는다.
+    q = np.arange(121) * 0.84
+    beats = np.concatenate((q[:40], 40 * 0.84 + np.arange(19) * 0.28, q[47:]))
+    downbeats = q[::2]
+    onsets = np.arange(0, q[-1], 0.42)
+    assert np.array_equal(eighth_level_beats(beats, onsets), beats)
+    assert not detect_compound(beats, onsets, downbeats)[0]
+    out, r = align_pretty_midi(make_midi([(60, t, t + 0.2) for t in onsets]), beats, downbeats)
+    ts = out.time_signature_changes[0]
+    assert not r.compound and (ts.numerator, ts.denominator) == (2, 4)
+
+
+def test_one_chord_on_a_triplet_position_is_not_compound():
+    # 정박 음 + 1/3 자리의 8음 화음 한 번 (PR #117 2차 재리뷰). 화음은 한 번의 시작이므로 근거 하나다.
+    q = np.arange(121) * 0.84
+    beats = np.concatenate((q[:40], 40 * 0.84 + np.arange(19) * 0.28, q[47:]))
+    onsets = np.r_[q[:-1], np.repeat(q[20] + 0.28, 8)]
+    assert np.array_equal(eighth_level_beats(beats, onsets), beats)
+    assert not detect_compound(beats, onsets, q[::2])[0]
+    notes = [(60, t, t + 0.2) for t in q[:-1]] + [(60 + k, q[20] + 0.28, q[20] + 0.5) for k in range(8)]
+    out, r = align_pretty_midi(make_midi(notes), beats, q[::2])
+    ts = out.time_signature_changes[0]
+    assert not r.compound and (ts.numerator, ts.denominator) == (2, 4)
+
+
+def test_triplet_evidence_must_span_several_long_gaps():
+    q = np.arange(121) * 0.84
+    beats = np.concatenate((q[:40], 40 * 0.84 + np.arange(19) * 0.28, q[47:]))
+    def with_triplets_in(gaps):
+        # 고른 긴 간격마다 1/3·2/3 자리 음 (화음 시각이 조금씩 어긋나도 한 번으로 센다)
+        extra = [q[g] + f * 0.84 + j * 0.01 for g in gaps for f in (1 / 3, 2 / 3) for j in range(3)]
+        return np.sort(np.r_[q[:-1], extra])
+    assert np.array_equal(eighth_level_beats(beats, with_triplets_in([10, 20, 60])), beats)   # 6개, 간격 3곳
+    many = with_triplets_in([10, 20, 60, 70, 80])                                          # 10개, 간격 5곳
+    assert len(eighth_level_beats(beats, many)) > len(beats)
+
+
+def test_eighth_level_beats_needs_onsets_between_the_long_beats():
+    beats, _, onsets = _mixed_level_song()
+    assert len(eighth_level_beats(beats, onsets)) == len(beats) + 2 * 30
+    # 박 위에만 음이 있으면 3등분할 근거가 없다
+    on_beats = [t for t in beats]
+    assert np.array_equal(eighth_level_beats(beats, on_beats), beats)
+
+
+def test_four_four_with_short_triple_gaps_is_not_compound():
+    simple = np.arange(0, 100) * 0.3
+    holes = np.delete(simple, [21, 22, 41, 42, 61, 62])
+    assert detect_compound(holes, [k * 0.15 for k in range(190)], simple[::4])[0] is False
 
 
 def test_eighth_note_beats_become_six_eight():
