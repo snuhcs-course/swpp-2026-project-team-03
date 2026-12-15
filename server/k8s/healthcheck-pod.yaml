@@ -1,0 +1,70 @@
+# gpu05 (ferrari): health check of the public address https://team3.swpp-2026-b.snu.ac.kr/health (Beta plan I4).
+# Runs on gpu05, not gpu22, so it can still alert when gpu22 is down as a whole. CPU only, stays up.
+# Code: ConfigMap rocky-healthcheck (healthcheck.py), mounted at /app. Log: /data/logs/healthcheck/YYYY-MM-DD.log
+# Duty roster: its own ConfigMap rocky-healthcheck-duty (duty.json), mounted at /duty and read at each alert,
+#   so a code update never touches it. The filled roster (Slack member IDs) is kept outside the repository
+#   (e.g. ~/rocky-pod-logs/duty.json); server/ops/duty.example.json is only the template.
+# Slack webhook: Secret rocky-slack-webhook, key "url" (create it first). Never commit the URL.
+#
+# From the repository root (zsh):
+#   (gpu05) read -rs "URL?Webhook URL: "; kubectl create secret generic rocky-slack-webhook --from-literal=url="$URL"; unset URL
+#   (gpu05) kubectl create configmap rocky-healthcheck --from-file=server/ops/healthcheck.py
+#   (gpu05) kubectl create configmap rocky-healthcheck-duty --from-file=duty.json=$HOME/rocky-pod-logs/duty.json
+#   (gpu05) kubectl apply -f server/k8s/healthcheck-pod.yaml
+#   (gpu05) kubectl logs -f rocky-healthcheck
+# Later:
+#   roster changed (no restart; picked up within about a minute):
+#   (gpu05) kubectl create configmap rocky-healthcheck-duty --from-file=duty.json=$HOME/rocky-pod-logs/duty.json --dry-run=client -o yaml | kubectl apply -f -
+#   code changed (then restart the Pod):
+#   (gpu05) kubectl create configmap rocky-healthcheck --from-file=server/ops/healthcheck.py --dry-run=client -o yaml | kubectl apply -f -
+#   (gpu05) kubectl delete pod rocky-healthcheck && kubectl apply -f server/k8s/healthcheck-pod.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: rocky-healthcheck
+  labels:
+    app: rocky-healthcheck
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: ferrari
+    node-restriction.kubernetes.io/nodegroup: undergraduate
+  restartPolicy: Always
+  containers:
+    - name: healthcheck
+      image: python:3.12-slim
+      command: ["python", "-u", "/app/healthcheck.py"]
+      env:
+        - name: HEALTH_INTERVAL
+          value: "300"
+        - name: HEALTH_FAIL_LIMIT
+          value: "2"
+        - name: SLACK_WEBHOOK_URL
+          valueFrom:
+            secretKeyRef:
+              name: rocky-slack-webhook
+              key: url
+      resources:
+        limits:
+          cpu: "100m"
+          memory: 128Mi
+        requests:
+          cpu: "0"
+          memory: "0"
+      volumeMounts:
+        - name: data
+          mountPath: /data
+        - name: code
+          mountPath: /app
+        - name: duty
+          mountPath: /duty
+  volumes:
+    - name: code
+      configMap:
+        name: rocky-healthcheck
+    - name: duty
+      configMap:
+        name: rocky-healthcheck-duty
+        optional: true   # without it, alerts ask whoever sees them first
+    - name: data
+      persistentVolumeClaim:
+        claimName: muscriptor-data
