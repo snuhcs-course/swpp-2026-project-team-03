@@ -1,5 +1,10 @@
 # ROCKY pipeline
 
+> **Historical setup and benchmark notes.** This file preserves earlier pipeline
+> documentation, including obsolete demo, branch and classifier descriptions.
+> Use the [current pipeline guide](README.md) and repository `main` for the final
+> integrated source. Do not apply historical deployment commands unchanged.
+
 ## Unified GPU workflow (Iteration 3, in progress)
 
 > **SGS course rule:** Active deployment manifests under `sgs/` use

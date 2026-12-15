@@ -1,8 +1,9 @@
 # ROCKY for iPhone
 
 The iOS target uses SwiftUI, PDFKit, AVFoundation and the shared RockyKit framework.
-Use the Android app branch `app/my-band` as the integration base. The repository's
-`main` branch currently contains a different project layout.
+Use the repository's `main` branch as the complete integration base. It contains
+the Android/iOS clients, shared core, API and music-processing modules. Historical
+component revisions are listed in [source integration](../docs/SOURCE_INTEGRATION.md).
 
 ## Mac build key
 
