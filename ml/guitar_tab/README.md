@@ -1,9 +1,9 @@
-# guitar_tab — skyline 리드/리듬 분리 + TAB (비교 기준선)
+# guitar_tab — 기타 리드/리듬 분리 + 기타·베이스 TAB
 
 MuScriptor는 기타 두 대를 한 파트로 합쳐 채보하는 경우가 많아서, 그대로 TAB으로 바꾸면 손이 닿지 않는 운지가 나옵니다.
 이 스크립트는 기타 파트가 두 대인지 판단해서, 두 대면 리드와 리듬으로 나누고 한 대면 그대로 두고, 각 파트를 칠 수 있는 TAB으로 만듭니다.
 
-**비교 기준선(baseline)입니다.** 팀의 guitar-guitar 분리 모듈을 대신하지 않고, 그 결과를 같은 지표로 비교하기 위한 출발점입니다.
+**통합 파이프라인에서 쓰는 모듈입니다.** 처음에는 비교 기준선(baseline)으로 만들었지만, 지금은 `ml/pipeline/unified.py`가 이 모듈로 기타 리드/리듬 분리, 반복 구간 보정(`repeat_fix.py`), 기타·베이스 TAB을 만듭니다. 원곡 기타가 몇 대인지는 파이프라인의 기타 대수 모델이 먼저 정하고([GUITAR_COUNT_MODELS.md](../pipeline/GUITAR_COUNT_MODELS.md)), 아래 규칙(`decide_split`)은 모델을 쓸 수 없을 때와 이 스크립트를 따로 실행할 때 씁니다.
 
 ```
 beat_align 출력 MIDI ─▶ 조율 결정 ─▶ 두 대인가? ─┬─ 예 ─▶ skyline 분리 ─▶ 화음 줄이기 ─▶ tuttut 운지 ─▶ .gp5 / .txt / .mid
@@ -92,7 +92,7 @@ tuttut는 0.0.7(2026-11-04 배포)을 씁니다. 0.0.6은 옛 numpy·networkx·m
 0.0.7은 같은 음을 B·1번·D 줄 4~6프렛에 둡니다. 이 파트에서 12프렛 이상인 음은 40%에서 14%로 줄었습니다.
 개방현을 고르는 경향은 두 버전이 비슷해서 `refine_positions`는 그대로 필요합니다.
 
-서면 인터뷰에서 운지·연주 문제가 지적된 구간의 인터뷰 당시 TAB(`main`, tuttut 0.0.6)과 #17 적용 후 TAB(운지 보정, 베이스 개방현 비용, 박 단위 분할, tuttut 0.0.7)을 위아래로 놓은 비교: [`results/interview-tab-before-after-20261111.pdf`](results/interview-tab-before-after-20261111.pdf). PDF 머리말의 곡 이름은 팀 약칭입니다: 스차오마 = Sweet Child O' Mine(Guns N' Roses), 적재 = 우연을 믿어요(적재).
+서면 인터뷰에서 운지·연주 문제가 지적된 구간의 인터뷰 당시 TAB(`main`, tuttut 0.0.6)과 #17 적용 후 TAB(운지 보정, 베이스 개방현 비용, 박 단위 분할, tuttut 0.0.7)을 위아래로 놓은 비교: [`results/interview-tab-before-after-20261111.pdf`](https://github.com/snuhcs-course/swpp-2026-project-team-03/blob/ml/guitar-tab/ml/guitar_tab/results/interview-tab-before-after-20261111.pdf) (`ml/guitar-tab` 브랜치; 곡별 결과물은 `main`에 넣지 않았습니다). PDF 머리말의 곡 이름은 팀 약칭입니다: 스차오마 = Sweet Child O' Mine(Guns N' Roses), 적재 = 우연을 믿어요(적재).
 
 지적된 구간이 모두 고쳐진 것은 아닙니다. 아래는 두 TAB의 숫자를 비교한 것이고, 연주자가 다시 확인한 결과는 아닙니다.
 

@@ -4,9 +4,18 @@ MuScriptor가 쓴 MIDI는 템포가 기본값 120 BPM이고 박자표가 없어�
 이 모듈은 [Beat This!](https://github.com/CPJKU/beat_this)로 원곡의 박·다운비트를 찾고, 모든 음표를 그 박 위로 옮겨 **템포 하나 + 박자 하나**의 MIDI로 다시 씁니다. 박자는 다운비트 사이의 박 수로 정합니다.
 
 ```
-Song ─┬─ Demucs ─ MuScriptor ─┐
-      └─ Beat This! ──────────┴─▶ beat_align ─▶ MIDI-GPT / Render
+song.wav
+  └─▶ BS-RoFormer (6 stems)
+        ├─ drums · bass · guitar · piano+other ─▶ MuScriptor ─▶ note gate ─▶ stems_merged.mid ─┐
+        └─ no_vocals.wav ─▶ Beat This! ─▶ beats.json (beats, downbeats) ───────────────────────┤
+                                                                                               ▼
+          beat_align: drum_sync ─▶ meter (beats per bar) ─▶ notes onto the beat grid ─▶ aligned.mid
+          (when beat_fix is installed, experiments/beat-fix/run_song.py runs this step)
+                                                                                               │
+          guitar/bass TAB · keyboard arrangement · MIDI-GPT · PDF/MP3  ◀───────────────────────┘
 ```
+
+(통합 파이프라인 `ml/pipeline/unified.py` 기준. 아래 드럼 보정 설명의 측정값은 분리 모델이 Demucs이던 2026-10에 잰 것입니다.)
 
 ## 동작
 

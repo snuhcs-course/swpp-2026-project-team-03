@@ -1,5 +1,9 @@
 # ROCKY 서버 SGS 배포·시연 안내 (처음 하는 사람용)
 
+> **Historical (2026-11).** Written for the USB / laptop-agent setup used before the public gateway (2026-11-18) and the in-cluster runner. The current setup is in [README.md](README.md) and
+> [deploy/README.md](deploy/README.md). Do not run these steps unchanged.
+
+
 ```
 폰1 ─USB─ 노트북1(재욱, 계정 gpu05) ─port-forward─ 워크스페이스 1의 rocky-api ─ GPU(ferrari)
 폰2 ─USB─ 노트북2(채연, 계정 gpu22) ─port-forward─ 워크스페이스 2의 rocky-api ─ GPU(ford)
