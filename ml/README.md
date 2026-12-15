@@ -12,6 +12,7 @@ is required to inspect these modules.
 | [guitar_tab](guitar_tab/README.md) | Guitar split/repeat correction, fingering, bass TAB and playability |
 | [midigpt](midigpt/README.md) | Adapter generating requested missing parts |
 | [gp5_to_pdf](gp5_to_pdf/README.md) | Local alphaTab TAB rendering |
+| [../eval](../eval/README.md), [eval](eval/) | Evaluation sets, scoring scripts and logs (no audio, not part of the app) |
 
 The pipeline's `--modules-root` runtime contains `beat_align`, `beat_fix`,
 `guitar_tab` and `midigpt`. `beat_fix` comes from `experiments/beat-fix`; see the

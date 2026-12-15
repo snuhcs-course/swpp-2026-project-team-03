@@ -1,0 +1,67 @@
+# RWC-P 89-song run of the current pipeline on gpu05 (2026-12-05). Writes only to /work/rwc-iter5 (rocky-work PVC).
+# kubectl create configmap rocky-rwc-iter5 --from-file=$HOME/rocky-ctest/rwc-iter5/run_iter5.py --from-file=$HOME/rocky-ctest/rwc-iter5/songs89.txt
+# kubectl apply -f ~/rocky-ctest/rwc-iter5/rwc-iter5-pod.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: rocky-rwc-iter5-20261205
+spec:
+  restartPolicy: Never
+  nodeSelector:
+    kubernetes.io/hostname: ferrari
+    node-restriction.kubernetes.io/nodegroup: undergraduate
+  containers:
+  - name: exp
+    image: ghcr.io/astral-sh/uv:python3.13-bookworm-slim
+    command: ["/bin/bash", "-lc"]
+    args:
+    - |
+      set -euo pipefail
+      export HF_HOME=/data/cache/hf TORCH_HOME=/data/cache/torch
+      export UV_CACHE_DIR=/scratch/uv-cache UV_PYTHON_INSTALL_DIR=/data/cache/python XDG_CACHE_HOME=/scratch/xdg
+      export PYTHONDONTWRITEBYTECODE=1
+      PY=/data/rocky-unified/.venv/bin/python
+      # Packages the app env lacks go to /scratch only (the app's .venv is not changed).
+      missing=$($PY - <<'PYEOF'
+      import importlib.util
+      mods = {"scipy": "scipy==1.16.3", "sklearn": "scikit-learn==1.9.1", "joblib": "joblib==1.5.2",
+              "threadpoolctl": "threadpoolctl==3.6.0", "narwhals": "narwhals", "remotezip": "remotezip",
+              "requests": "requests", "tabulate": "tabulate", "urllib3": "urllib3", "idna": "idna",
+              "certifi": "certifi", "charset_normalizer": "charset-normalizer", "mido": "mido"}
+      print(" ".join(p for m, p in mods.items() if importlib.util.find_spec(m) is None))
+      PYEOF
+      )
+      echo "installing into /scratch/pylib: ${missing:-nothing}"
+      if [ -n "$missing" ]; then uv pip install -q --python $PY --target /scratch/pylib --no-deps $missing; fi
+      export PYTHONPATH=/scratch/pylib
+      $PY -c "import scipy.signal, sklearn, joblib, remotezip, mido, torch; print('imports ok, cuda', torch.cuda.is_available())"
+      ls -d /data/rocky-unified/.venv-guitar-tab /data/rocky-unified/ml/midigpt /data/bsrofo/models /data/cache/torch/hub/checkpoints/beat_this-final0.ckpt
+      nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || true
+      df -h /work | tail -1
+      mkdir -p /work/rwc-iter5
+      PARALLEL=4 $PY /experiment/run_iter5.py /experiment/songs89.txt
+    resources:
+      limits:
+        cpu: "8"
+        memory: 32Gi
+        ephemeral-storage: 10Gi
+        nvidia.com/gpu: "1"
+      requests:
+        cpu: "0"
+        memory: "0"
+        ephemeral-storage: "0"
+        nvidia.com/gpu: "1"
+    volumeMounts:
+    - {mountPath: /data, name: data}
+    - {mountPath: /work, name: work}
+    - {mountPath: /scratch, name: scratch}
+    - {mountPath: /experiment, name: scripts, readOnly: true}
+  volumes:
+  - name: data
+    persistentVolumeClaim: {claimName: muscriptor-data}
+  - name: work
+    persistentVolumeClaim: {claimName: rocky-work}
+  - name: scratch
+    emptyDir: {sizeLimit: 8Gi}
+  - name: scripts
+    configMap: {name: rocky-rwc-iter5}

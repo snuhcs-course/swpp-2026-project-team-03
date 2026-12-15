@@ -1,0 +1,42 @@
+# CPU-only chord scoring of the RWC-P 89 run (2026-12-05). Reads /data and /work/rwc-iter5/runs, writes /work/rwc-iter5/scores.
+# kubectl create configmap rocky-rwc-chords --from-file=$HOME/rocky-ctest/rwc-iter5/score_chords.py --from-file=$HOME/rocky-ctest/rwc-iter5/songs89.txt
+# kubectl apply -f ~/rocky-ctest/rwc-iter5/rwc-score-pod.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: rocky-rwc-chords-20261205
+spec:
+  restartPolicy: Never
+  nodeSelector:
+    kubernetes.io/hostname: ferrari
+    node-restriction.kubernetes.io/nodegroup: undergraduate
+  containers:
+  - name: score
+    image: ghcr.io/astral-sh/uv:python3.13-bookworm-slim
+    command: ["/bin/bash", "-lc"]
+    args:
+    - |
+      set -euo pipefail
+      export UV_CACHE_DIR=/scratch/uv-cache UV_PYTHON_INSTALL_DIR=/data/cache/python XDG_CACHE_HOME=/scratch/xdg PYTHONDONTWRITEBYTECODE=1
+      PY=/data/rocky-unified/.venv/bin/python
+      uv pip install -q --python $PY --target /scratch/pylib --no-deps mir_eval==0.8.2 scipy==1.16.3 decorator
+      export PYTHONPATH=/scratch/pylib
+      $PY -c "import mir_eval, scipy, pretty_midi; from muscriptor.tokenizer.mt3 import get_group_program_map; print('imports ok')"
+      $PY /experiment/score_chords.py
+    resources:
+      requests: {cpu: "0", memory: "0", ephemeral-storage: "0"}
+      limits: {cpu: "4", memory: 8Gi, ephemeral-storage: 4Gi}
+    volumeMounts:
+    - {mountPath: /data, name: data, readOnly: true}
+    - {mountPath: /work, name: work}
+    - {mountPath: /scratch, name: scratch}
+    - {mountPath: /experiment, name: scripts, readOnly: true}
+  volumes:
+  - name: data
+    persistentVolumeClaim: {claimName: muscriptor-data}
+  - name: work
+    persistentVolumeClaim: {claimName: rocky-work}
+  - name: scratch
+    emptyDir: {sizeLimit: 3Gi}
+  - name: scripts
+    configMap: {name: rocky-rwc-chords}

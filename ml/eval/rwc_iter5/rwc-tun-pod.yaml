@@ -1,0 +1,35 @@
+# CPU-only: out-of-range notes by TAB tuning, RWC-P 89 (2026-12-06). Read-only on /data and /work.
+# kubectl create configmap rocky-rwc-tun --from-file=$HOME/rocky-ctest/rwc-iter5/oor_tuning.py --from-file=$HOME/rocky-ctest/rwc-iter5/songs89.txt
+# kubectl apply -f ~/rocky-ctest/rwc-iter5/rwc-tun-pod.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: rocky-rwc-tun-20261206
+spec:
+  restartPolicy: Never
+  nodeSelector:
+    kubernetes.io/hostname: ferrari
+    node-restriction.kubernetes.io/nodegroup: undergraduate
+  containers:
+  - name: oor
+    image: ghcr.io/astral-sh/uv:python3.13-bookworm-slim
+    command: ["/bin/bash", "-lc"]
+    args:
+    - |
+      set -euo pipefail
+      export PYTHONDONTWRITEBYTECODE=1
+      /data/rocky-unified/.venv/bin/python /experiment/oor_tuning.py
+    resources:
+      requests: {cpu: "0", memory: "0", ephemeral-storage: "0"}
+      limits: {cpu: "2", memory: 4Gi, ephemeral-storage: 1Gi}
+    volumeMounts:
+    - {mountPath: /data, name: data, readOnly: true}
+    - {mountPath: /work, name: work, readOnly: true}
+    - {mountPath: /experiment, name: scripts, readOnly: true}
+  volumes:
+  - name: data
+    persistentVolumeClaim: {claimName: muscriptor-data}
+  - name: work
+    persistentVolumeClaim: {claimName: rocky-work}
+  - name: scripts
+    configMap: {name: rocky-rwc-tun}

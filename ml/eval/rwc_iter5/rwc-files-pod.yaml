@@ -1,0 +1,23 @@
+# Tiny pod that only mounts /work so files can be copied out with kubectl cp (2026-12-06). Exits after 20 min.
+# kubectl apply -f ~/rocky-ctest/rwc-iter5/rwc-files-pod.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: rocky-rwc-files-20261206
+spec:
+  restartPolicy: Never
+  nodeSelector:
+    kubernetes.io/hostname: ferrari
+    node-restriction.kubernetes.io/nodegroup: undergraduate
+  containers:
+  - name: files
+    image: ghcr.io/astral-sh/uv:python3.13-bookworm-slim
+    command: ["/bin/bash", "-c", "ls -la /work/rwc-iter5/piano-read/RWC_P007; sleep 1200"]
+    resources:
+      requests: {cpu: "0", memory: "0", ephemeral-storage: "0"}
+      limits: {cpu: "1", memory: 1Gi, ephemeral-storage: 1Gi}
+    volumeMounts:
+    - {mountPath: /work, name: work, readOnly: true}
+  volumes:
+  - name: work
+    persistentVolumeClaim: {claimName: rocky-work}

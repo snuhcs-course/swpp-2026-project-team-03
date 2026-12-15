@@ -55,6 +55,14 @@ Open follow-up PR bases are retained so their authors can rebase deliberately.
 The stable `final-source-2026-12-15` tag identifies this source integration once
 merged. It identifies source for review, not the beta APK or a commercial release.
 
+## Commits after the tag
+
+`main` may move past `final-source-2026-12-15` with documentation and evaluation material
+only: historical notes are marked, module guides are updated, and evaluation files are added
+— the evaluation set and its scripts (`eval/`, from `ml/eval-set` at `7618d93`) and the
+Iteration 5 evaluation scripts and logs (`ml/eval/rwc_iter5/`, `ml/eval/f6_gpu/`). These add
+no runtime source; the tag still identifies the validated source.
+
 ## Verification and rollback
 
 Validation commands and their environment are recorded in

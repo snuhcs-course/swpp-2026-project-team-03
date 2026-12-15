@@ -1,0 +1,105 @@
+/data/rocky-unified/.venv/lib/python3.11/site-packages/pretty_midi/pretty_midi.py:122: RuntimeWarning: Tempo, Key or Time signature change events found on non-zero tracks.  This is not a valid type 0 or type 1 MIDI file.  Tempo, Key or Time Signature may be wrong.
+  warnings.warn(
+=== OOR COMPARE ===
+{
+ "summary": {
+  "base": {
+   "guitar": {
+    "out": 210,
+    "notes": 245216,
+    "below": 190,
+    "above": 20,
+    "share": 0.00086,
+    "songs_with_any": 19
+   },
+   "bass": {
+    "out": 2814,
+    "notes": 65444,
+    "below": 1813,
+    "above": 1001,
+    "share": 0.043,
+    "songs_with_any": 38
+   },
+   "keyboard": {
+    "out": 0,
+    "notes": 39497,
+    "below": 0,
+    "above": 0,
+    "share": 0.0,
+    "songs_with_any": 0
+   },
+   "all": {
+    "out": 3024,
+    "notes": 350157,
+    "share": 0.00864
+   }
+  },
+  "stems": {
+   "guitar": {
+    "out": 306,
+    "notes": 213435,
+    "below": 306,
+    "above": 0,
+    "share": 0.00143,
+    "songs_with_any": 14
+   },
+   "bass": {
+    "out": 2747,
+    "notes": 84790,
+    "below": 2059,
+    "above": 688,
+    "share": 0.0324,
+    "songs_with_any": 37
+   },
+   "keyboard": {
+    "out": 0,
+    "notes": 130586,
+    "below": 0,
+    "above": 0,
+    "share": 0.0,
+    "songs_with_any": 0
+   },
+   "all": {
+    "out": 3053,
+    "notes": 428811,
+    "share": 0.00712
+   }
+  },
+  "final": {
+   "guitar": {
+    "out": 636,
+    "notes": 239376,
+    "below": 636,
+    "above": 0,
+    "share": 0.00266,
+    "songs_with_any": 9
+   },
+   "bass": {
+    "out": 66,
+    "notes": 60265,
+    "below": 66,
+    "above": 0,
+    "share": 0.0011,
+    "songs_with_any": 2
+   },
+   "keyboard": {
+    "out": 0,
+    "notes": 160937,
+    "below": 0,
+    "above": 0,
+    "share": 0.0,
+    "songs_with_any": 0
+   },
+   "all": {
+    "out": 702,
+    "notes": 460578,
+    "share": 0.00152
+   }
+  }
+ },
+ "missing": {
+  "base": [],
+  "stems": [],
+  "final": []
+ }
+}

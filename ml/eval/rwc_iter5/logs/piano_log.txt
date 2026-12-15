@@ -1,0 +1,956 @@
+MuseScore3 3.2.3
+python ok
+convert </work/rwc-iter5/piano-read/RWC_P002/piano.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P004/piano.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P003/piano.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P001/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P002/old.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P004/old.mscx>
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P003/old.mscx>
+... success!
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P001/old.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P002/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P002/new_hands.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P004/new_hands.mid>...
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P004/new_hands.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P003/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P003/new_hands.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P001/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P001/new_hands.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P005/piano.mid>...
+[1/89] RWC_P001 1.2s gen=False penalty 11.547 -> 2.093 clef 36->0 multivoice 84->0 ledger3 150->4 kept 0.9901
+[2/89] RWC_P002 0.8s gen=False penalty 8.984 -> 1.975 clef 19->0 multivoice 76->0 ledger3 112->28 kept 0.9684
+[3/89] RWC_P003 1.0s gen=False penalty 14.224 -> 3.006 clef 83->2 multivoice 103->0 ledger3 112->17 kept 0.9979
+[4/89] RWC_P004 0.9s gen=False penalty 12.919 -> 1.736 clef 90->0 multivoice 90->0 ledger3 91->9 kept 0.9946
+	to </work/rwc-iter5/piano-read/RWC_P005/old.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P006/piano.mid>...
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P006/old.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P007/piano.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P008/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P008/old.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P007/old.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P005/new_hands.mid>...
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P005/new_hands.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P006/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P006/new_hands.mscx>
+... success!
+[5/89] RWC_P005 1.2s gen=False penalty 10.69 -> 1.62 clef 108->2 multivoice 90->0 ledger3 135->12 kept 0.9994
+convert </work/rwc-iter5/piano-read/RWC_P008/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P008/new_hands.mscx>
+... success!
+[6/89] RWC_P006 1.2s gen=False penalty 11.421 -> 2.76 clef 57->2 multivoice 86->0 ledger3 135->29 kept 0.9764
+convert </work/rwc-iter5/piano-read/RWC_P007/new_hands.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P009/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P007/new_hands.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P009/old.mscx>
+... success!
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P010/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P010/old.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P011/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P011/old.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P009/new_hands.mid>...
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P009/new_hands.mscx>
+... success!
+[7/89] RWC_P007 1.7s gen=False penalty 19.404 -> 1.587 clef 279->1 multivoice 206->0 ledger3 207->8 kept 0.9944
+[8/89] RWC_P008 1.1s gen=False penalty 4.477 -> 1.288 clef 27->0 multivoice 52->0 ledger3 22->0 kept 1.0
+[9/89] RWC_P009 0.7s gen=False penalty 6.23 -> 0.773 clef 36->0 multivoice 40->0 ledger3 37->1 kept 1.0
+convert </work/rwc-iter5/piano-read/RWC_P011/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P011/new_hands.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P010/new_hands.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P012/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P012/old.mscx>
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P010/new_hands.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P013/piano.mid>...
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P013/old.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P012/new_hands.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P014/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P012/new_hands.mscx>
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P014/old.mscx>
+[10/89] RWC_P010 1.2s gen=False penalty 8.254 -> 2.378 clef 44->0 multivoice 73->0 ledger3 68->14 kept 0.9965
+[11/89] RWC_P011 0.6s gen=False penalty 2.112 -> 0.119 clef 17->0 multivoice 28->0 ledger3 11->0 kept 0.9927
+... success!
+[12/89] RWC_P012 0.7s gen=False penalty 3.513 -> 0.205 clef 32->0 multivoice 53->0 ledger3 26->0 kept 1.0
+convert </work/rwc-iter5/piano-read/RWC_P013/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P013/new_hands.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P015/piano.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P014/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P014/new_hands.mscx>
+[13/89] RWC_P013 1.0s gen=False penalty 9.362 -> 1.32 clef 46->0 multivoice 75->0 ledger3 72->3 kept 0.9988
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P015/old.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P016/piano.mid>...
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P016/old.mscx>
+[14/89] RWC_P014 1.1s gen=False penalty 11.199 -> 2.962 clef 97->0 multivoice 61->0 ledger3 35->11 kept 1.0
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P017/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P017/old.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P015/new_hands.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P018/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P018/old.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P015/new_hands.mscx>
+... success!
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P016/new_hands.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P017/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P017/new_hands.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P016/new_hands.mscx>
+... success!
+... success!
+[15/89] RWC_P015 1.4s gen=False penalty 10.751 -> 1.522 clef 99->0 multivoice 39->0 ledger3 97->9 kept 0.9983
+convert </work/rwc-iter5/piano-read/RWC_P018/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P018/new_hands.mscx>
+... success!
+[16/89] RWC_P016 1.5s gen=False penalty 14.25 -> 3.3 clef 134->0 multivoice 108->0 ledger3 149->24 kept 0.9715
+[17/89] RWC_P017 1.0s gen=False penalty 8.671 -> 1.44 clef 54->0 multivoice 99->0 ledger3 48->9 kept 0.995
+convert </work/rwc-iter5/piano-read/RWC_P020/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P020/old.mscx>
+[18/89] RWC_P018 1.1s gen=False penalty 10.771 -> 2.336 clef 82->0 multivoice 127->0 ledger3 93->10 kept 0.9958
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P019/piano.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P021/piano.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P022/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P021/old.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P020/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P022/old.mscx>
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P020/new_hands.mscx>
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P019/old.mscx>
+... success!
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P022/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P022/new_hands.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P021/new_hands.mid>...
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P021/new_hands.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P023/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P023/old.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P019/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P019/new_hands.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P024/piano.mid>...
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P025/piano.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P023/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P024/old.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P025/old.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P023/new_hands.mscx>
+... success!
+... success!
+... success!
+[19/89] RWC_P019 2.2s gen=False penalty 18.508 -> 4.733 clef 64->10 multivoice 163->0 ledger3 386->87 kept 0.9928
+[20/89] RWC_P020 1.0s gen=False penalty 5.489 -> 1.262 clef 24->2 multivoice 77->0 ledger3 58->7 kept 0.9893
+[21/89] RWC_P021 1.4s gen=False penalty 12.998 -> 2.266 clef 134->0 multivoice 74->0 ledger3 152->26 kept 0.9966
+[22/89] RWC_P022 1.0s gen=False penalty 8.578 -> 0.834 clef 66->0 multivoice 76->0 ledger3 96->2 kept 1.0
+[23/89] RWC_P023 1.2s gen=False penalty 15.094 -> 2.425 clef 204->0 multivoice 71->0 ledger3 157->32 kept 0.9866
+convert </work/rwc-iter5/piano-read/RWC_P025/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P025/new_hands.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P026/piano.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P024/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P026/old.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P027/piano.mid>...
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P027/old.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P024/new_hands.mscx>
+... success!
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P026/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P026/new_hands.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P027/new_hands.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P028/piano.mid>...
+[24/89] RWC_P024 1.6s gen=False penalty 16.438 -> 1.673 clef 124->0 multivoice 172->0 ledger3 162->5 kept 0.9895
+[25/89] RWC_P025 1.0s gen=False penalty 7.656 -> 1.601 clef 51->0 multivoice 78->0 ledger3 46->11 kept 0.9915
+[26/89] RWC_P026 0.7s gen=True penalty 1.034 -> 0.423 clef 7->0 multivoice 10->0 ledger3 0->0 kept 0.9973
+	to </work/rwc-iter5/piano-read/RWC_P027/new_hands.mscx>
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P028/old.mscx>
+... success!
+[27/89] RWC_P027 0.9s gen=False penalty 5.642 -> 1.26 clef 82->0 multivoice 81->0 ledger3 63->5 kept 0.9938
+convert </work/rwc-iter5/piano-read/RWC_P029/piano.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P030/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P030/old.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P029/old.mscx>
+... success!
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P031/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P031/old.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P028/new_hands.mid>...
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P028/new_hands.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P030/new_hands.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P029/new_hands.mid>...
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P030/new_hands.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P029/new_hands.mscx>
+... success!
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P031/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P031/new_hands.mscx>
+... success!
+[28/89] RWC_P028 1.3s gen=False penalty 19.177 -> 2.368 clef 196->0 multivoice 157->0 ledger3 117->6 kept 0.9956
+[29/89] RWC_P029 1.0s gen=False penalty 11.461 -> 1.167 clef 102->0 multivoice 92->0 ledger3 69->0 kept 0.9839
+[30/89] RWC_P030 0.9s gen=False penalty 11.795 -> 1.599 clef 59->4 multivoice 23->0 ledger3 178->10 kept 0.9347
+[31/89] RWC_P031 0.9s gen=False penalty 5.829 -> 0.776 clef 82->0 multivoice 31->0 ledger3 77->0 kept 0.9969
+convert </work/rwc-iter5/piano-read/RWC_P032/piano.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P034/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P032/old.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P033/piano.mid>...
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P034/old.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P033/old.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P035/piano.mid>...
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P035/old.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P032/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P032/new_hands.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P034/new_hands.mid>...
+[32/89] RWC_P032 0.8s gen=True penalty 2.211 -> 0.36 clef 13->2 multivoice 42->0 ledger3 3->0 kept 0.9982
+convert </work/rwc-iter5/piano-read/RWC_P033/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P034/new_hands.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P035/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P033/new_hands.mscx>
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P035/new_hands.mscx>
+... success!
+... success!
+[33/89] RWC_P033 1.1s gen=False penalty 4.312 -> 2.081 clef 49->0 multivoice 38->0 ledger3 17->6 kept 0.9988
+[34/89] RWC_P034 1.0s gen=False penalty 6.462 -> 1.636 clef 50->0 multivoice 83->0 ledger3 44->1 kept 0.9992
+[35/89] RWC_P035 0.9s gen=False penalty 1.969 -> 1.375 clef 7->0 multivoice 17->0 ledger3 0->0 kept 1.0
+convert </work/rwc-iter5/piano-read/RWC_P036/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P036/old.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P037/piano.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P038/piano.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P039/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P037/old.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P038/old.mscx>
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P039/old.mscx>
+... success!
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P036/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P036/new_hands.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P037/new_hands.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P038/new_hands.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P039/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P037/new_hands.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P038/new_hands.mscx>
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P039/new_hands.mscx>
+... success!
+... success!
+[36/89] RWC_P036 1.1s gen=False penalty 1.934 -> 1.067 clef 9->4 multivoice 17->0 ledger3 12->8 kept 1.0
+[37/89] RWC_P037 0.9s gen=False penalty 0.99 -> 0.533 clef 5->2 multivoice 12->0 ledger3 12->1 kept 0.998
+[38/89] RWC_P038 1.0s gen=False penalty 6.218 -> 1.588 clef 51->0 multivoice 51->0 ledger3 61->2 kept 0.9962
+[39/89] RWC_P039 0.9s gen=False penalty 9.16 -> 1.586 clef 43->0 multivoice 86->0 ledger3 64->15 kept 0.9849
+convert </work/rwc-iter5/piano-read/RWC_P040/piano.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P041/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P041/old.mscx>
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P040/old.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P043/piano.mid>...
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P042/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P043/old.mscx>
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P042/old.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P041/new_hands.mid>...
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P041/new_hands.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P040/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P040/new_hands.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P043/new_hands.mid>...
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P043/new_hands.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P042/new_hands.mid>...
+[40/89] RWC_P040 1.0s gen=False penalty 10.449 -> 1.451 clef 80->0 multivoice 96->0 ledger3 124->12 kept 0.996
+[41/89] RWC_P041 0.6s gen=False penalty 2.542 -> 0.385 clef 12->0 multivoice 0->0 ledger3 64->0 kept 1.0
+	to </work/rwc-iter5/piano-read/RWC_P042/new_hands.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P044/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P044/old.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P045/piano.mid>...
+[42/89] RWC_P042 1.2s gen=False penalty 12.891 -> 1.887 clef 97->0 multivoice 127->0 ledger3 191->24 kept 0.9931
+[43/89] RWC_P043 1.0s gen=False penalty 8.027 -> 1.386 clef 122->2 multivoice 83->0 ledger3 83->10 kept 0.9914
+	to </work/rwc-iter5/piano-read/RWC_P045/old.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P046/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P046/old.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P045/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P045/new_hands.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P047/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P047/old.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P044/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P044/new_hands.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P046/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P046/new_hands.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P047/new_hands.mid>...
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P048/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P047/new_hands.mscx>
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P048/old.mscx>
+[44/89] RWC_P044 1.4s gen=False penalty 12.15 -> 1.751 clef 167->0 multivoice 97->0 ledger3 106->3 kept 0.9936
+[45/89] RWC_P045 0.7s gen=False penalty 3.394 -> 0.612 clef 20->0 multivoice 23->0 ledger3 13->0 kept 1.0
+... success!
+[46/89] RWC_P046 1.1s gen=False penalty 6.126 -> 1.29 clef 37->0 multivoice 93->0 ledger3 26->3 kept 0.9956
+[47/89] RWC_P047 0.9s gen=False penalty 7.53 -> 1.528 clef 61->0 multivoice 62->0 ledger3 32->1 kept 1.0
+convert </work/rwc-iter5/piano-read/RWC_P050/piano.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P048/new_hands.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P051/piano.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P049/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P050/old.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P048/new_hands.mscx>
+... success!
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P051/old.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P049/old.mscx>
+... success!
+... success!
+[48/89] RWC_P048 1.1s gen=False penalty 12.879 -> 0.872 clef 102->0 multivoice 121->0 ledger3 81->0 kept 0.9952
+convert </work/rwc-iter5/piano-read/RWC_P050/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P050/new_hands.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P051/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P051/new_hands.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P049/new_hands.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P052/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P049/new_hands.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P052/old.mscx>
+... success!
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P053/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P053/old.mscx>
+[49/89] RWC_P049 1.5s gen=False penalty 16.779 -> 3.797 clef 133->2 multivoice 113->0 ledger3 181->47 kept 0.9873
+[50/89] RWC_P050 1.0s gen=False penalty 3.572 -> 0.999 clef 66->4 multivoice 49->0 ledger3 38->11 kept 0.9989
+[51/89] RWC_P051 1.1s gen=False penalty 7.741 -> 0.722 clef 102->0 multivoice 146->0 ledger3 52->0 kept 0.9994
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P054/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P054/old.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P052/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P052/new_hands.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P055/piano.mid>...
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P053/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P055/old.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P053/new_hands.mscx>
+... success!
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P054/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P054/new_hands.mscx>
+... success!
+[52/89] RWC_P052 1.4s gen=False penalty 12.832 -> 2.45 clef 96->0 multivoice 123->0 ledger3 160->17 kept 0.9838
+[53/89] RWC_P053 1.1s gen=False penalty 4.003 -> 0.649 clef 37->0 multivoice 51->0 ledger3 10->2 kept 0.9847
+convert </work/rwc-iter5/piano-read/RWC_P055/new_hands.mid>...
+[54/89] RWC_P054 1.1s gen=False penalty 11.425 -> 1.975 clef 70->1 multivoice 114->0 ledger3 114->14 kept 0.9919
+	to </work/rwc-iter5/piano-read/RWC_P055/new_hands.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P057/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P057/old.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P056/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P056/old.mscx>
+[55/89] RWC_P055 1.0s gen=False penalty 12.173 -> 0.42 clef 96->0 multivoice 74->0 ledger3 72->0 kept 0.9932
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P058/piano.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P057/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P057/new_hands.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P056/new_hands.mid>...
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P058/old.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P056/new_hands.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P059/piano.mid>...
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P059/old.mscx>
+... success!
+... success!
+[56/89] RWC_P056 0.8s gen=True penalty 8.15 -> 0.275 clef 17->0 multivoice 162->0 ledger3 0->0 kept 1.0
+[57/89] RWC_P057 0.8s gen=False penalty 17.961 -> 1.823 clef 114->0 multivoice 112->0 ledger3 119->13 kept 0.996
+convert </work/rwc-iter5/piano-read/RWC_P060/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P060/old.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P059/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P059/new_hands.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P061/piano.mid>...
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P061/old.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P058/new_hands.mid>...
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P060/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P060/new_hands.mscx>
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P058/new_hands.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P062/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P062/old.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P061/new_hands.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P063/piano.mid>...
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P061/new_hands.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P063/old.mscx>
+... success!
+... success!
+[58/89] RWC_P058 1.7s gen=False penalty 17.657 -> 2.646 clef 161->0 multivoice 102->0 ledger3 174->0 kept 0.9909
+[59/89] RWC_P059 0.9s gen=False penalty 11.477 -> 1.4 clef 72->0 multivoice 102->0 ledger3 38->0 kept 0.984
+[60/89] RWC_P060 0.6s ValueError: expected two single-staff hand parts, found [1]
+[61/89] RWC_P061 1.1s gen=False penalty 3.686 -> 1.52 clef 8->4 multivoice 45->0 ledger3 17->6 kept 0.9969
+convert </work/rwc-iter5/piano-read/RWC_P062/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P062/new_hands.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P063/new_hands.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P064/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P063/new_hands.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P064/old.mscx>
+... success!
+[62/89] RWC_P062 0.8s gen=False penalty 14.095 -> 1.769 clef 35->0 multivoice 90->0 ledger3 64->7 kept 0.9909
+convert </work/rwc-iter5/piano-read/RWC_P065/piano.mid>...
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P065/old.mscx>
+... success!
+[63/89] RWC_P063 1.0s gen=False penalty 6.346 -> 1.642 clef 18->0 multivoice 123->0 ledger3 25->19 kept 0.9975
+convert </work/rwc-iter5/piano-read/RWC_P066/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P066/old.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P065/new_hands.mid>...
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P064/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P065/new_hands.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P067/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P064/new_hands.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P067/old.mscx>
+... success!
+... success!
+[64/89] RWC_P064 1.0s gen=False penalty 6.098 -> 1.87 clef 54->0 multivoice 76->0 ledger3 19->0 kept 0.9955
+[65/89] RWC_P065 0.7s gen=False penalty 7.246 -> 0.822 clef 41->0 multivoice 74->0 ledger3 23->1 kept 1.0
+convert </work/rwc-iter5/piano-read/RWC_P066/new_hands.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P067/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P066/new_hands.mscx>
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P067/new_hands.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P068/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P068/old.mscx>
+[66/89] RWC_P066 0.9s gen=False penalty 5.649 -> 1.224 clef 38->3 multivoice 60->0 ledger3 30->4 kept 0.992
+[67/89] RWC_P067 0.7s gen=False penalty 6.301 -> 1.581 clef 40->0 multivoice 78->0 ledger3 34->21 kept 0.9875
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P069/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P069/old.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P070/piano.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P081/piano.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P068/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P070/old.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P081/old.mscx>
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P068/new_hands.mscx>
+... success!
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P069/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P069/new_hands.mscx>
+[68/89] RWC_P068 1.0s gen=False penalty 8.008 -> 1.113 clef 60->2 multivoice 116->0 ledger3 42->2 kept 0.9988
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P081/new_hands.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P070/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P081/new_hands.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P070/new_hands.mscx>
+... success!
+... success!
+[69/89] RWC_P069 1.1s gen=False penalty 16.679 -> 1.43 clef 89->0 multivoice 120->0 ledger3 167->3 kept 0.9718
+[70/89] RWC_P070 1.0s gen=False penalty 7.042 -> 1.51 clef 40->0 multivoice 79->0 ledger3 39->0 kept 0.9992
+convert </work/rwc-iter5/piano-read/RWC_P082/piano.mid>...
+[71/89] RWC_P081 1.0s gen=False penalty 15.628 -> 3.121 clef 85->0 multivoice 76->0 ledger3 154->20 kept 0.9894
+	to </work/rwc-iter5/piano-read/RWC_P082/old.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P083/piano.mid>...
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P083/old.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P085/piano.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P084/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P085/old.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P084/old.mscx>
+... success!
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P082/new_hands.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P083/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P082/new_hands.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P083/new_hands.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P085/new_hands.mid>...
+... success!
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P085/new_hands.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P084/new_hands.mid>...
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P084/new_hands.mscx>
+... success!
+[72/89] RWC_P082 1.3s gen=False penalty 10.576 -> 1.615 clef 84->0 multivoice 105->0 ledger3 111->1 kept 0.9825
+[73/89] RWC_P083 1.0s gen=False penalty 9.986 -> 3.171 clef 126->0 multivoice 58->0 ledger3 91->36 kept 0.9878
+[74/89] RWC_P084 1.0s gen=False penalty 5.991 -> 0.734 clef 70->0 multivoice 73->0 ledger3 93->2 kept 0.9863
+[75/89] RWC_P085 0.9s gen=False penalty 9.76 -> 1.004 clef 60->0 multivoice 75->0 ledger3 78->7 kept 0.9958
+convert </work/rwc-iter5/piano-read/RWC_P087/piano.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P086/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P087/old.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P086/old.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P088/piano.mid>...
+... success!
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P088/old.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P089/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P089/old.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P088/new_hands.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P087/new_hands.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P086/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P088/new_hands.mscx>
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P087/new_hands.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P086/new_hands.mscx>
+... success!
+... success!
+[76/89] RWC_P086 0.9s gen=False penalty 9.692 -> 2.601 clef 99->0 multivoice 40->0 ledger3 59->5 kept 1.0
+[77/89] RWC_P087 0.9s gen=False penalty 8.241 -> 0.996 clef 83->0 multivoice 103->0 ledger3 31->6 kept 0.9942
+[78/89] RWC_P088 0.7s gen=False penalty 3.078 -> 0.949 clef 31->0 multivoice 14->0 ledger3 41->3 kept 0.9956
+convert </work/rwc-iter5/piano-read/RWC_P089/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P089/new_hands.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P090/piano.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P091/piano.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P092/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P090/old.mscx>
+[79/89] RWC_P089 1.2s gen=False penalty 10.287 -> 2.3 clef 27->4 multivoice 143->0 ledger3 73->10 kept 0.9905
+	to </work/rwc-iter5/piano-read/RWC_P091/old.mscx>
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P092/old.mscx>
+... success!
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P093/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P093/old.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P090/new_hands.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P091/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P090/new_hands.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P091/new_hands.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P092/new_hands.mid>...
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P093/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P093/new_hands.mscx>
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P092/new_hands.mscx>
+... success!
+[80/89] RWC_P090 1.3s gen=False penalty 12.015 -> 2.072 clef 106->0 multivoice 146->0 ledger3 156->18 kept 0.985
+[81/89] RWC_P091 1.3s gen=False penalty 7.893 -> 4.472 clef 18->2 multivoice 86->0 ledger3 36->48 kept 0.9961
+[82/89] RWC_P092 1.4s gen=False penalty 12.416 -> 2.784 clef 109->0 multivoice 108->0 ledger3 124->13 kept 0.9967
+[83/89] RWC_P093 0.7s gen=True penalty 5.702 -> 0.268 clef 3->0 multivoice 129->0 ledger3 2->0 kept 0.9987
+convert </work/rwc-iter5/piano-read/RWC_P094/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P094/old.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P095/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P095/old.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P094/new_hands.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P096/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P094/new_hands.mscx>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P097/piano.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P097/old.mscx>
+[84/89] RWC_P094 0.6s gen=False penalty 1.928 -> 0.583 clef 16->0 multivoice 9->0 ledger3 3->0 kept 1.0
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P096/old.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P095/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P095/new_hands.mscx>
+... success!
+... success!
+[85/89] RWC_P095 0.8s gen=True penalty 3.647 -> 1.835 clef 6->0 multivoice 56->0 ledger3 9->0 kept 0.9965
+convert </work/rwc-iter5/piano-read/RWC_P098/piano.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P097/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P098/old.mscx>
+	to </work/rwc-iter5/piano-read/RWC_P097/new_hands.mscx>
+... success!
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P100/piano.mid>...
+convert </work/rwc-iter5/piano-read/RWC_P096/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P100/old.mscx>
+... success!
+	to </work/rwc-iter5/piano-read/RWC_P096/new_hands.mscx>
+convert </work/rwc-iter5/piano-read/RWC_P098/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P098/new_hands.mscx>
+... success!
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P100/new_hands.mid>...
+	to </work/rwc-iter5/piano-read/RWC_P100/new_hands.mscx>
+... success!
+[86/89] RWC_P096 1.6s gen=False penalty 17.756 -> 4.381 clef 202->0 multivoice 158->0 ledger3 198->34 kept 0.9981
+[87/89] RWC_P097 1.0s gen=False penalty 11.183 -> 1.116 clef 70->0 multivoice 108->0 ledger3 69->3 kept 0.984
+[88/89] RWC_P098 0.9s gen=False penalty 6.68 -> 1.72 clef 95->0 multivoice 26->0 ledger3 28->0 kept 0.9966
+[89/89] RWC_P100 1.0s gen=False penalty 12.059 -> 2.518 clef 123->0 multivoice 76->0 ledger3 91->2 kept 1.0
+pipeline code: /work/rwc-iter5/code/pipeline/swpp-2026-project-team-03-7f71cef51b3e4534d1b7fbea4abf46ef6e3b8848/ml/pipeline
+=== PIANO READ SUMMARY ===
+{
+ "all": {
+  "songs": 88,
+  "old": {
+   "mean_penalty": 9.172,
+   "totals": {
+    "measures": 9988,
+    "staves": 176,
+    "notes": 181127,
+    "clef_changes": 6260,
+    "multi_voice_measures": 7241,
+    "voice_rests": 10065,
+    "ledger_heavy": 22788,
+    "ledger_extreme": 6959,
+    "wide_chords": 1019,
+    "short_notes": 0,
+    "tuplets": 213,
+    "ties": 20409,
+    "rests": 24222,
+    "ottavas": 0
+   },
+   "per_measure": {
+    "clef_changes": 0.6268,
+    "multi_voice_measures": 0.725,
+    "voice_rests": 1.0077,
+    "ledger_heavy": 2.2815,
+    "ledger_extreme": 0.6967,
+    "wide_chords": 0.102,
+    "short_notes": 0.0,
+    "tuplets": 0.0213,
+    "ties": 2.0434,
+    "rests": 2.4251,
+    "ottavas": 0.0
+   },
+   "mean_staves": 2.0,
+   "songs_with_clef_change": 88,
+   "songs_with_multi_voice": 87
+  },
+  "new": {
+   "mean_penalty": 1.66,
+   "totals": {
+    "measures": 9988,
+    "staves": 176,
+    "notes": 172784,
+    "clef_changes": 55,
+    "multi_voice_measures": 0,
+    "voice_rests": 0,
+    "ledger_heavy": 13619,
+    "ledger_extreme": 840,
+    "wide_chords": 628,
+    "short_notes": 0,
+    "tuplets": 0,
+    "ties": 14449,
+    "rests": 9038,
+    "ottavas": 438
+   },
+   "per_measure": {
+    "clef_changes": 0.0055,
+    "multi_voice_measures": 0.0,
+    "voice_rests": 0.0,
+    "ledger_heavy": 1.3635,
+    "ledger_extreme": 0.0841,
+    "wide_chords": 0.0629,
+    "short_notes": 0.0,
+    "tuplets": 0.0,
+    "ties": 1.4466,
+    "rests": 0.9049,
+    "ottavas": 0.0439
+   },
+   "mean_staves": 2.0,
+   "songs_with_clef_change": 19,
+   "songs_with_multi_voice": 0
+  },
+  "new_penalty_lower": 88,
+  "new_penalty_higher": 0,
+  "mean_rhythm_kept": 0.9929,
+  "min_rhythm_kept": 0.9347
+ },
+ "transcribed": {
+  "songs": 83,
+  "old": {
+   "mean_penalty": 9.475,
+   "totals": {
+    "measures": 9365,
+    "staves": 166,
+    "notes": 175619,
+    "clef_changes": 6214,
+    "multi_voice_measures": 6842,
+    "voice_rests": 9485,
+    "ledger_heavy": 21860,
+    "ledger_extreme": 6945,
+    "wide_chords": 1012,
+    "short_notes": 0,
+    "tuplets": 213,
+    "ties": 19990,
+    "rests": 23187,
+    "ottavas": 0
+   },
+   "per_measure": {
+    "clef_changes": 0.6635,
+    "multi_voice_measures": 0.7306,
+    "voice_rests": 1.0128,
+    "ledger_heavy": 2.3342,
+    "ledger_extreme": 0.7416,
+    "wide_chords": 0.1081,
+    "short_notes": 0.0,
+    "tuplets": 0.0227,
+    "ties": 2.1345,
+    "rests": 2.4759,
+    "ottavas": 0.0
+   },
+   "mean_staves": 2.0,
+   "songs_with_clef_change": 83,
+   "songs_with_multi_voice": 82
+  },
+  "new": {
+   "mean_penalty": 1.722,
+   "totals": {
+    "measures": 9365,
+    "staves": 166,
+    "notes": 167670,
+    "clef_changes": 53,
+    "multi_voice_measures": 0,
+    "voice_rests": 0,
+    "ledger_heavy": 12781,
+    "ledger_extreme": 840,
+    "wide_chords": 628,
+    "short_notes": 0,
+    "tuplets": 0,
+    "ties": 14412,
+    "rests": 8713,
+    "ottavas": 438
+   },
+   "per_measure": {
+    "clef_changes": 0.0057,
+    "multi_voice_measures": 0.0,
+    "voice_rests": 0.0,
+    "ledger_heavy": 1.3648,
+    "ledger_extreme": 0.0897,
+    "wide_chords": 0.0671,
+    "short_notes": 0.0,
+    "tuplets": 0.0,
+    "ties": 1.5389,
+    "rests": 0.9304,
+    "ottavas": 0.0468
+   },
+   "mean_staves": 2.0,
+   "songs_with_clef_change": 18,
+   "songs_with_multi_voice": 0
+  },
+  "new_penalty_lower": 83,
+  "new_penalty_higher": 0,
+  "mean_rhythm_kept": 0.9926,
+  "min_rhythm_kept": 0.9347
+ },
+ "generated": {
+  "songs": 5,
+  "old": {
+   "mean_penalty": 4.149,
+   "totals": {
+    "measures": 623,
+    "staves": 10,
+    "notes": 5508,
+    "clef_changes": 46,
+    "multi_voice_measures": 399,
+    "voice_rests": 580,
+    "ledger_heavy": 928,
+    "ledger_extreme": 14,
+    "wide_chords": 7,
+    "short_notes": 0,
+    "tuplets": 0,
+    "ties": 419,
+    "rests": 1035,
+    "ottavas": 0
+   },
+   "per_measure": {
+    "clef_changes": 0.0738,
+    "multi_voice_measures": 0.6404,
+    "voice_rests": 0.931,
+    "ledger_heavy": 1.4896,
+    "ledger_extreme": 0.0225,
+    "wide_chords": 0.0112,
+    "short_notes": 0.0,
+    "tuplets": 0.0,
+    "ties": 0.6726,
+    "rests": 1.6613,
+    "ottavas": 0.0
+   },
+   "mean_staves": 2.0,
+   "songs_with_clef_change": 5,
+   "songs_with_multi_voice": 5
+  },
+  "new": {
+   "mean_penalty": 0.632,
+   "totals": {
+    "measures": 623,
+    "staves": 10,
+    "notes": 5114,
+    "clef_changes": 2,
+    "multi_voice_measures": 0,
+    "voice_rests": 0,
+    "ledger_heavy": 838,
+    "ledger_extreme": 0,
+    "wide_chords": 0,
+    "short_notes": 0,
+    "tuplets": 0,
+    "ties": 37,
+    "rests": 325,
+    "ottavas": 0
+   },
+   "per_measure": {
+    "clef_changes": 0.0032,
+    "multi_voice_measures": 0.0,
+    "voice_rests": 0.0,
+    "ledger_heavy": 1.3451,
+    "ledger_extreme": 0.0,
+    "wide_chords": 0.0,
+    "short_notes": 0.0,
+    "tuplets": 0.0,
+    "ties": 0.0594,
+    "rests": 0.5217,
+    "ottavas": 0.0
+   },
+   "mean_staves": 2.0,
+   "songs_with_clef_change": 1,
+   "songs_with_multi_voice": 0
+  },
+  "new_penalty_lower": 5,
+  "new_penalty_higher": 0,
+  "mean_rhythm_kept": 0.9981,
+  "min_rhythm_kept": 0.9965
+ },
+ "skipped": [],
+ "errors": [
+  [
+   "RWC_P060",
+   "ValueError: expected two single-staff hand parts, found [1]"
+  ]
+ ]
+}
+=== PER_SONG ===
+{"song": "RWC_P001", "gen": false, "old": {"penalty": 11.547, "measures": 115, "staves": 2, "notes": 2811, "clef_changes": 36, "multi_voice_measures": 84, "voice_rests": 116, "ledger_heavy": 375, "ledger_extreme": 150, "wide_chords": 51, "short_notes": 0, "tuplets": 17, "ties": 397, "rests": 326, "ottavas": 0}, "new": {"penalty": 2.093, "measures": 115, "staves": 2, "notes": 2601, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 153, "ledger_extreme": 4, "wide_chords": 25, "short_notes": 0, "tuplets": 0, "ties": 240, "rests": 140, "ottavas": 7}, "kept": 0.9901}
+{"song": "RWC_P002", "gen": false, "old": {"penalty": 8.984, "measures": 91, "staves": 2, "notes": 1182, "clef_changes": 19, "multi_voice_measures": 76, "voice_rests": 39, "ledger_heavy": 328, "ledger_extreme": 112, "wide_chords": 11, "short_notes": 0, "tuplets": 2, "ties": 75, "rests": 186, "ottavas": 0}, "new": {"penalty": 1.975, "measures": 91, "staves": 2, "notes": 1094, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 159, "ledger_extreme": 28, "wide_chords": 1, "short_notes": 0, "tuplets": 0, "ties": 24, "rests": 53, "ottavas": 14}, "kept": 0.9684}
+{"song": "RWC_P003", "gen": false, "old": {"penalty": 14.224, "measures": 85, "staves": 2, "notes": 2040, "clef_changes": 83, "multi_voice_measures": 103, "voice_rests": 102, "ledger_heavy": 326, "ledger_extreme": 112, "wide_chords": 13, "short_notes": 0, "tuplets": 0, "ties": 230, "rests": 302, "ottavas": 0}, "new": {"penalty": 3.006, "measures": 85, "staves": 2, "notes": 1950, "clef_changes": 2, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 226, "ledger_extreme": 17, "wide_chords": 16, "short_notes": 0, "tuplets": 0, "ties": 179, "rests": 63, "ottavas": 7}, "kept": 0.9979}
+{"song": "RWC_P004", "gen": false, "old": {"penalty": 12.919, "measures": 85, "staves": 2, "notes": 1439, "clef_changes": 90, "multi_voice_measures": 90, "voice_rests": 94, "ledger_heavy": 222, "ledger_extreme": 91, "wide_chords": 21, "short_notes": 0, "tuplets": 0, "ties": 220, "rests": 281, "ottavas": 0}, "new": {"penalty": 1.736, "measures": 85, "staves": 2, "notes": 1332, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 101, "ledger_extreme": 9, "wide_chords": 7, "short_notes": 0, "tuplets": 0, "ties": 125, "rests": 79, "ottavas": 10}, "kept": 0.9946}
+{"song": "RWC_P005", "gen": false, "old": {"penalty": 10.69, "measures": 125, "staves": 2, "notes": 2603, "clef_changes": 108, "multi_voice_measures": 90, "voice_rests": 99, "ledger_heavy": 323, "ledger_extreme": 135, "wide_chords": 14, "short_notes": 0, "tuplets": 0, "ties": 256, "rests": 314, "ottavas": 0}, "new": {"penalty": 1.62, "measures": 125, "staves": 2, "notes": 2485, "clef_changes": 2, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 138, "ledger_extreme": 12, "wide_chords": 16, "short_notes": 0, "tuplets": 0, "ties": 156, "rests": 80, "ottavas": 5}, "kept": 0.9994}
+{"song": "RWC_P006", "gen": false, "old": {"penalty": 11.421, "measures": 102, "staves": 2, "notes": 2698, "clef_changes": 57, "multi_voice_measures": 86, "voice_rests": 66, "ledger_heavy": 380, "ledger_extreme": 135, "wide_chords": 33, "short_notes": 0, "tuplets": 0, "ties": 191, "rests": 252, "ottavas": 0}, "new": {"penalty": 2.76, "measures": 102, "staves": 2, "notes": 2540, "clef_changes": 2, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 174, "ledger_extreme": 29, "wide_chords": 16, "short_notes": 0, "tuplets": 0, "ties": 119, "rests": 164, "ottavas": 4}, "kept": 0.9764}
+{"song": "RWC_P007", "gen": false, "old": {"penalty": 19.404, "measures": 147, "staves": 2, "notes": 3842, "clef_changes": 279, "multi_voice_measures": 206, "voice_rests": 414, "ledger_heavy": 416, "ledger_extreme": 207, "wide_chords": 18, "short_notes": 0, "tuplets": 0, "ties": 458, "rests": 762, "ottavas": 0}, "new": {"penalty": 1.587, "measures": 147, "staves": 2, "notes": 3667, "clef_changes": 1, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 160, "ledger_extreme": 8, "wide_chords": 9, "short_notes": 0, "tuplets": 0, "ties": 311, "rests": 95, "ottavas": 5}, "kept": 0.9944}
+{"song": "RWC_P008", "gen": false, "old": {"penalty": 4.477, "measures": 99, "staves": 2, "notes": 2352, "clef_changes": 27, "multi_voice_measures": 52, "voice_rests": 39, "ledger_heavy": 234, "ledger_extreme": 22, "wide_chords": 1, "short_notes": 0, "tuplets": 0, "ties": 106, "rests": 86, "ottavas": 0}, "new": {"penalty": 1.288, "measures": 99, "staves": 2, "notes": 2272, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 252, "ledger_extreme": 0, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 47, "rests": 42, "ottavas": 0}, "kept": 1.0}
+{"song": "RWC_P009", "gen": false, "old": {"penalty": 6.23, "measures": 79, "staves": 2, "notes": 1109, "clef_changes": 36, "multi_voice_measures": 40, "voice_rests": 47, "ledger_heavy": 122, "ledger_extreme": 37, "wide_chords": 8, "short_notes": 0, "tuplets": 28, "ties": 72, "rests": 106, "ottavas": 0}, "new": {"penalty": 0.773, "measures": 79, "staves": 2, "notes": 1050, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 71, "ledger_extreme": 1, "wide_chords": 1, "short_notes": 0, "tuplets": 0, "ties": 23, "rests": 66, "ottavas": 2}, "kept": 1.0}
+{"song": "RWC_P010", "gen": false, "old": {"penalty": 8.254, "measures": 108, "staves": 2, "notes": 2766, "clef_changes": 44, "multi_voice_measures": 73, "voice_rests": 102, "ledger_heavy": 202, "ledger_extreme": 68, "wide_chords": 6, "short_notes": 0, "tuplets": 4, "ties": 463, "rests": 239, "ottavas": 0}, "new": {"penalty": 2.378, "measures": 108, "staves": 2, "notes": 2668, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 123, "ledger_extreme": 14, "wide_chords": 2, "short_notes": 0, "tuplets": 0, "ties": 389, "rests": 133, "ottavas": 10}, "kept": 0.9965}
+{"song": "RWC_P011", "gen": false, "old": {"penalty": 2.112, "measures": 99, "staves": 2, "notes": 516, "clef_changes": 17, "multi_voice_measures": 28, "voice_rests": 23, "ledger_heavy": 33, "ledger_extreme": 11, "wide_chords": 4, "short_notes": 0, "tuplets": 0, "ties": 23, "rests": 60, "ottavas": 0}, "new": {"penalty": 0.119, "measures": 99, "staves": 2, "notes": 510, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 10, "ledger_extreme": 0, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 20, "rests": 6, "ottavas": 0}, "kept": 0.9927}
+{"song": "RWC_P012", "gen": false, "old": {"penalty": 3.513, "measures": 100, "staves": 2, "notes": 780, "clef_changes": 32, "multi_voice_measures": 53, "voice_rests": 21, "ledger_heavy": 35, "ledger_extreme": 26, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 22, "rests": 99, "ottavas": 0}, "new": {"penalty": 0.205, "measures": 100, "staves": 2, "notes": 813, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 1, "ledger_extreme": 0, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 55, "rests": 12, "ottavas": 0}, "kept": 1.0}
+{"song": "RWC_P013", "gen": false, "old": {"penalty": 9.362, "measures": 93, "staves": 2, "notes": 2058, "clef_changes": 46, "multi_voice_measures": 75, "voice_rests": 154, "ledger_heavy": 234, "ledger_extreme": 72, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 47, "rests": 350, "ottavas": 0}, "new": {"penalty": 1.32, "measures": 93, "staves": 2, "notes": 2109, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 59, "ledger_extreme": 3, "wide_chords": 4, "short_notes": 0, "tuplets": 0, "ties": 100, "rests": 174, "ottavas": 0}, "kept": 0.9988}
+{"song": "RWC_P014", "gen": false, "old": {"penalty": 11.199, "measures": 84, "staves": 2, "notes": 2276, "clef_changes": 97, "multi_voice_measures": 61, "voice_rests": 111, "ledger_heavy": 272, "ledger_extreme": 35, "wide_chords": 5, "short_notes": 0, "tuplets": 0, "ties": 346, "rests": 297, "ottavas": 0}, "new": {"penalty": 2.962, "measures": 84, "staves": 2, "notes": 2216, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 125, "ledger_extreme": 11, "wide_chords": 25, "short_notes": 0, "tuplets": 0, "ties": 302, "rests": 84, "ottavas": 0}, "kept": 1.0}
+{"song": "RWC_P015", "gen": false, "old": {"penalty": 10.751, "measures": 87, "staves": 2, "notes": 3334, "clef_changes": 99, "multi_voice_measures": 39, "voice_rests": 46, "ledger_heavy": 254, "ledger_extreme": 97, "wide_chords": 16, "short_notes": 0, "tuplets": 0, "ties": 137, "rests": 162, "ottavas": 0}, "new": {"penalty": 1.522, "measures": 87, "staves": 2, "notes": 3295, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 82, "ledger_extreme": 9, "wide_chords": 6, "short_notes": 0, "tuplets": 0, "ties": 113, "rests": 89, "ottavas": 0}, "kept": 0.9983}
+{"song": "RWC_P016", "gen": false, "old": {"penalty": 14.25, "measures": 131, "staves": 2, "notes": 3719, "clef_changes": 134, "multi_voice_measures": 108, "voice_rests": 189, "ledger_heavy": 713, "ledger_extreme": 149, "wide_chords": 31, "short_notes": 0, "tuplets": 0, "ties": 477, "rests": 408, "ottavas": 0}, "new": {"penalty": 3.3, "measures": 131, "staves": 2, "notes": 3443, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 492, "ledger_extreme": 24, "wide_chords": 12, "short_notes": 0, "tuplets": 0, "ties": 310, "rests": 130, "ottavas": 15}, "kept": 0.9715}
+{"song": "RWC_P017", "gen": false, "old": {"penalty": 8.671, "measures": 96, "staves": 2, "notes": 1838, "clef_changes": 54, "multi_voice_measures": 99, "voice_rests": 100, "ledger_heavy": 174, "ledger_extreme": 48, "wide_chords": 5, "short_notes": 0, "tuplets": 0, "ties": 234, "rests": 262, "ottavas": 0}, "new": {"penalty": 1.44, "measures": 96, "staves": 2, "notes": 1759, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 76, "ledger_extreme": 9, "wide_chords": 8, "short_notes": 0, "tuplets": 0, "ties": 169, "rests": 42, "ottavas": 3}, "kept": 0.995}
+{"song": "RWC_P018", "gen": false, "old": {"penalty": 10.771, "measures": 117, "staves": 2, "notes": 2153, "clef_changes": 82, "multi_voice_measures": 127, "voice_rests": 175, "ledger_heavy": 310, "ledger_extreme": 93, "wide_chords": 5, "short_notes": 0, "tuplets": 0, "ties": 212, "rests": 362, "ottavas": 0}, "new": {"penalty": 2.336, "measures": 117, "staves": 2, "notes": 2103, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 348, "ledger_extreme": 10, "wide_chords": 9, "short_notes": 0, "tuplets": 0, "ties": 184, "rests": 88, "ottavas": 9}, "kept": 0.9958}
+{"song": "RWC_P019", "gen": false, "old": {"penalty": 18.508, "measures": 154, "staves": 2, "notes": 5945, "clef_changes": 64, "multi_voice_measures": 163, "voice_rests": 395, "ledger_heavy": 787, "ledger_extreme": 386, "wide_chords": 69, "short_notes": 0, "tuplets": 0, "ties": 462, "rests": 626, "ottavas": 0}, "new": {"penalty": 4.733, "measures": 154, "staves": 2, "notes": 5506, "clef_changes": 10, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 520, "ledger_extreme": 87, "wide_chords": 65, "short_notes": 0, "tuplets": 0, "ties": 96, "rests": 162, "ottavas": 45}, "kept": 0.9928}
+{"song": "RWC_P020", "gen": false, "old": {"penalty": 5.489, "measures": 132, "staves": 2, "notes": 1861, "clef_changes": 24, "multi_voice_measures": 77, "voice_rests": 92, "ledger_heavy": 283, "ledger_extreme": 58, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 209, "rests": 189, "ottavas": 0}, "new": {"penalty": 1.262, "measures": 132, "staves": 2, "notes": 1787, "clef_changes": 2, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 122, "ledger_extreme": 7, "wide_chords": 8, "short_notes": 0, "tuplets": 0, "ties": 164, "rests": 82, "ottavas": 2}, "kept": 0.9893}
+{"song": "RWC_P021", "gen": false, "old": {"penalty": 12.998, "measures": 109, "staves": 2, "notes": 3036, "clef_changes": 134, "multi_voice_measures": 74, "voice_rests": 85, "ledger_heavy": 417, "ledger_extreme": 152, "wide_chords": 21, "short_notes": 0, "tuplets": 0, "ties": 174, "rests": 216, "ottavas": 0}, "new": {"penalty": 2.266, "measures": 109, "staves": 2, "notes": 2978, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 226, "ledger_extreme": 26, "wide_chords": 3, "short_notes": 0, "tuplets": 0, "ties": 134, "rests": 78, "ottavas": 18}, "kept": 0.9966}
+{"song": "RWC_P022", "gen": false, "old": {"penalty": 8.578, "measures": 116, "staves": 2, "notes": 1888, "clef_changes": 66, "multi_voice_measures": 76, "voice_rests": 95, "ledger_heavy": 216, "ledger_extreme": 96, "wide_chords": 14, "short_notes": 0, "tuplets": 6, "ties": 177, "rests": 295, "ottavas": 0}, "new": {"penalty": 0.834, "measures": 116, "staves": 2, "notes": 1804, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 57, "ledger_extreme": 2, "wide_chords": 4, "short_notes": 0, "tuplets": 0, "ties": 101, "rests": 92, "ottavas": 4}, "kept": 1.0}
+{"song": "RWC_P023", "gen": false, "old": {"penalty": 15.094, "measures": 108, "staves": 2, "notes": 2748, "clef_changes": 204, "multi_voice_measures": 71, "voice_rests": 109, "ledger_heavy": 362, "ledger_extreme": 157, "wide_chords": 2, "short_notes": 0, "tuplets": 0, "ties": 215, "rests": 276, "ottavas": 0}, "new": {"penalty": 2.425, "measures": 108, "staves": 2, "notes": 2688, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 107, "ledger_extreme": 32, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 197, "rests": 205, "ottavas": 5}, "kept": 0.9866}
+{"song": "RWC_P024", "gen": false, "old": {"penalty": 16.438, "measures": 128, "staves": 2, "notes": 3993, "clef_changes": 124, "multi_voice_measures": 172, "voice_rests": 307, "ledger_heavy": 378, "ledger_extreme": 162, "wide_chords": 64, "short_notes": 0, "tuplets": 2, "ties": 481, "rests": 565, "ottavas": 0}, "new": {"penalty": 1.673, "measures": 128, "staves": 2, "notes": 3603, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 262, "ledger_extreme": 5, "wide_chords": 7, "short_notes": 0, "tuplets": 0, "ties": 136, "rests": 132, "ottavas": 0}, "kept": 0.9895}
+{"song": "RWC_P025", "gen": false, "old": {"penalty": 7.656, "measures": 108, "staves": 2, "notes": 2096, "clef_changes": 51, "multi_voice_measures": 78, "voice_rests": 80, "ledger_heavy": 186, "ledger_extreme": 46, "wide_chords": 17, "short_notes": 0, "tuplets": 0, "ties": 234, "rests": 404, "ottavas": 0}, "new": {"penalty": 1.601, "measures": 108, "staves": 2, "notes": 1968, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 73, "ledger_extreme": 11, "wide_chords": 2, "short_notes": 0, "tuplets": 0, "ties": 127, "rests": 222, "ottavas": 4}, "kept": 0.9915}
+{"song": "RWC_P026", "gen": true, "old": {"penalty": 1.034, "measures": 135, "staves": 2, "notes": 802, "clef_changes": 7, "multi_voice_measures": 10, "voice_rests": 10, "ledger_heavy": 127, "ledger_extreme": 0, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 14, "rests": 112, "ottavas": 0}, "new": {"penalty": 0.423, "measures": 135, "staves": 2, "notes": 786, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 1, "ledger_extreme": 0, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 0, "rests": 189, "ottavas": 0}, "kept": 0.9973}
+{"song": "RWC_P027", "gen": false, "old": {"penalty": 5.642, "measures": 162, "staves": 2, "notes": 1608, "clef_changes": 82, "multi_voice_measures": 81, "voice_rests": 68, "ledger_heavy": 247, "ledger_extreme": 63, "wide_chords": 7, "short_notes": 0, "tuplets": 0, "ties": 214, "rests": 240, "ottavas": 0}, "new": {"penalty": 1.26, "measures": 162, "staves": 2, "notes": 1564, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 263, "ledger_extreme": 5, "wide_chords": 1, "short_notes": 0, "tuplets": 0, "ties": 182, "rests": 86, "ottavas": 3}, "kept": 0.9938}
+{"song": "RWC_P028", "gen": false, "old": {"penalty": 19.177, "measures": 111, "staves": 2, "notes": 2885, "clef_changes": 196, "multi_voice_measures": 157, "voice_rests": 277, "ledger_heavy": 518, "ledger_extreme": 117, "wide_chords": 37, "short_notes": 0, "tuplets": 0, "ties": 562, "rests": 496, "ottavas": 0}, "new": {"penalty": 2.368, "measures": 111, "staves": 2, "notes": 2584, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 272, "ledger_extreme": 6, "wide_chords": 1, "short_notes": 0, "tuplets": 0, "ties": 280, "rests": 160, "ottavas": 4}, "kept": 0.9956}
+{"song": "RWC_P029", "gen": false, "old": {"penalty": 11.461, "measures": 90, "staves": 2, "notes": 2140, "clef_changes": 102, "multi_voice_measures": 92, "voice_rests": 78, "ledger_heavy": 223, "ledger_extreme": 69, "wide_chords": 10, "short_notes": 0, "tuplets": 12, "ties": 231, "rests": 220, "ottavas": 0}, "new": {"penalty": 1.167, "measures": 90, "staves": 2, "notes": 2021, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 47, "ledger_extreme": 0, "wide_chords": 1, "short_notes": 0, "tuplets": 0, "ties": 149, "rests": 130, "ottavas": 1}, "kept": 0.9839}
+{"song": "RWC_P030", "gen": false, "old": {"penalty": 11.795, "measures": 84, "staves": 2, "notes": 1778, "clef_changes": 59, "multi_voice_measures": 23, "voice_rests": 24, "ledger_heavy": 402, "ledger_extreme": 178, "wide_chords": 8, "short_notes": 0, "tuplets": 0, "ties": 32, "rests": 78, "ottavas": 0}, "new": {"penalty": 1.599, "measures": 84, "staves": 2, "notes": 1671, "clef_changes": 4, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 139, "ledger_extreme": 10, "wide_chords": 2, "short_notes": 0, "tuplets": 0, "ties": 11, "rests": 83, "ottavas": 9}, "kept": 0.9347}
+{"song": "RWC_P031", "gen": false, "old": {"penalty": 5.829, "measures": 133, "staves": 2, "notes": 1447, "clef_changes": 82, "multi_voice_measures": 31, "voice_rests": 42, "ledger_heavy": 214, "ledger_extreme": 77, "wide_chords": 12, "short_notes": 0, "tuplets": 0, "ties": 131, "rests": 151, "ottavas": 0}, "new": {"penalty": 0.776, "measures": 133, "staves": 2, "notes": 1396, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 95, "ledger_extreme": 0, "wide_chords": 1, "short_notes": 0, "tuplets": 0, "ties": 85, "rests": 119, "ottavas": 4}, "kept": 0.9969}
+{"song": "RWC_P032", "gen": true, "old": {"penalty": 2.211, "measures": 132, "staves": 2, "notes": 1216, "clef_changes": 13, "multi_voice_measures": 42, "voice_rests": 86, "ledger_heavy": 37, "ledger_extreme": 3, "wide_chords": 4, "short_notes": 0, "tuplets": 0, "ties": 59, "rests": 111, "ottavas": 0}, "new": {"penalty": 0.36, "measures": 132, "staves": 2, "notes": 1167, "clef_changes": 2, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 82, "ledger_extreme": 0, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 12, "rests": 17, "ottavas": 0}, "kept": 0.9982}
+{"song": "RWC_P033", "gen": false, "old": {"penalty": 4.312, "measures": 124, "staves": 2, "notes": 2317, "clef_changes": 49, "multi_voice_measures": 38, "voice_rests": 28, "ledger_heavy": 257, "ledger_extreme": 17, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 300, "rests": 133, "ottavas": 0}, "new": {"penalty": 2.081, "measures": 124, "staves": 2, "notes": 2299, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 291, "ledger_extreme": 6, "wide_chords": 4, "short_notes": 0, "tuplets": 0, "ties": 290, "rests": 92, "ottavas": 2}, "kept": 0.9988}
+{"song": "RWC_P034", "gen": false, "old": {"penalty": 6.462, "measures": 140, "staves": 2, "notes": 2100, "clef_changes": 50, "multi_voice_measures": 83, "voice_rests": 116, "ledger_heavy": 172, "ledger_extreme": 44, "wide_chords": 5, "short_notes": 0, "tuplets": 0, "ties": 562, "rests": 311, "ottavas": 0}, "new": {"penalty": 1.636, "measures": 140, "staves": 2, "notes": 2053, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 98, "ledger_extreme": 1, "wide_chords": 3, "short_notes": 0, "tuplets": 0, "ties": 516, "rests": 87, "ottavas": 0}, "kept": 0.9992}
+{"song": "RWC_P035", "gen": false, "old": {"penalty": 1.969, "measures": 132, "staves": 2, "notes": 1525, "clef_changes": 7, "multi_voice_measures": 17, "voice_rests": 15, "ledger_heavy": 186, "ledger_extreme": 0, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 308, "rests": 77, "ottavas": 0}, "new": {"penalty": 1.375, "measures": 132, "staves": 2, "notes": 1519, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 153, "ledger_extreme": 0, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 302, "rests": 99, "ottavas": 0}, "kept": 1.0}
+{"song": "RWC_P036", "gen": false, "old": {"penalty": 1.934, "measures": 173, "staves": 2, "notes": 1839, "clef_changes": 9, "multi_voice_measures": 17, "voice_rests": 25, "ledger_heavy": 134, "ledger_extreme": 12, "wide_chords": 0, "short_notes": 0, "tuplets": 8, "ties": 295, "rests": 208, "ottavas": 0}, "new": {"penalty": 1.067, "measures": 173, "staves": 2, "notes": 1820, "clef_changes": 4, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 107, "ledger_extreme": 8, "wide_chords": 2, "short_notes": 0, "tuplets": 0, "ties": 278, "rests": 58, "ottavas": 2}, "kept": 1.0}
+{"song": "RWC_P037", "gen": false, "old": {"penalty": 0.99, "measures": 239, "staves": 2, "notes": 1396, "clef_changes": 5, "multi_voice_measures": 12, "voice_rests": 10, "ledger_heavy": 39, "ledger_extreme": 12, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 263, "rests": 190, "ottavas": 0}, "new": {"penalty": 0.533, "measures": 239, "staves": 2, "notes": 1393, "clef_changes": 2, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 19, "ledger_extreme": 1, "wide_chords": 2, "short_notes": 0, "tuplets": 0, "ties": 264, "rests": 89, "ottavas": 2}, "kept": 0.998}
+{"song": "RWC_P038", "gen": false, "old": {"penalty": 6.218, "measures": 131, "staves": 2, "notes": 1789, "clef_changes": 51, "multi_voice_measures": 51, "voice_rests": 80, "ledger_heavy": 103, "ledger_extreme": 61, "wide_chords": 9, "short_notes": 0, "tuplets": 4, "ties": 524, "rests": 254, "ottavas": 0}, "new": {"penalty": 1.588, "measures": 131, "staves": 2, "notes": 1766, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 25, "ledger_extreme": 2, "wide_chords": 4, "short_notes": 0, "tuplets": 0, "ties": 513, "rests": 97, "ottavas": 2}, "kept": 0.9962}
+{"song": "RWC_P039", "gen": false, "old": {"penalty": 9.16, "measures": 86, "staves": 2, "notes": 1829, "clef_changes": 43, "multi_voice_measures": 86, "voice_rests": 73, "ledger_heavy": 257, "ledger_extreme": 64, "wide_chords": 11, "short_notes": 0, "tuplets": 1, "ties": 172, "rests": 148, "ottavas": 0}, "new": {"penalty": 1.586, "measures": 86, "staves": 2, "notes": 1716, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 109, "ledger_extreme": 15, "wide_chords": 5, "short_notes": 0, "tuplets": 0, "ties": 95, "rests": 21, "ottavas": 6}, "kept": 0.9849}
+{"song": "RWC_P040", "gen": false, "old": {"penalty": 10.449, "measures": 112, "staves": 2, "notes": 2103, "clef_changes": 80, "multi_voice_measures": 96, "voice_rests": 117, "ledger_heavy": 336, "ledger_extreme": 124, "wide_chords": 6, "short_notes": 0, "tuplets": 0, "ties": 99, "rests": 244, "ottavas": 0}, "new": {"penalty": 1.451, "measures": 112, "staves": 2, "notes": 1981, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 203, "ledger_extreme": 12, "wide_chords": 10, "short_notes": 0, "tuplets": 0, "ties": 30, "rests": 41, "ottavas": 8}, "kept": 0.996}
+{"song": "RWC_P041", "gen": false, "old": {"penalty": 2.542, "measures": 122, "staves": 2, "notes": 351, "clef_changes": 12, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 92, "ledger_extreme": 64, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 19, "rests": 132, "ottavas": 0}, "new": {"penalty": 0.385, "measures": 122, "staves": 2, "notes": 351, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 21, "ledger_extreme": 0, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 19, "rests": 93, "ottavas": 10}, "kept": 1.0}
+{"song": "RWC_P042", "gen": false, "old": {"penalty": 12.891, "measures": 127, "staves": 2, "notes": 2426, "clef_changes": 97, "multi_voice_measures": 127, "voice_rests": 122, "ledger_heavy": 411, "ledger_extreme": 191, "wide_chords": 13, "short_notes": 0, "tuplets": 4, "ties": 328, "rests": 348, "ottavas": 0}, "new": {"penalty": 1.887, "measures": 127, "staves": 2, "notes": 2265, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 136, "ledger_extreme": 24, "wide_chords": 3, "short_notes": 0, "tuplets": 0, "ties": 189, "rests": 135, "ottavas": 20}, "kept": 0.9931}
+{"song": "RWC_P043", "gen": false, "old": {"penalty": 8.027, "measures": 135, "staves": 2, "notes": 1657, "clef_changes": 122, "multi_voice_measures": 83, "voice_rests": 96, "ledger_heavy": 198, "ledger_extreme": 83, "wide_chords": 11, "short_notes": 0, "tuplets": 2, "ties": 125, "rests": 220, "ottavas": 0}, "new": {"penalty": 1.386, "measures": 135, "staves": 2, "notes": 1555, "clef_changes": 2, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 91, "ledger_extreme": 10, "wide_chords": 22, "short_notes": 0, "tuplets": 0, "ties": 40, "rests": 179, "ottavas": 10}, "kept": 0.9914}
+{"song": "RWC_P044", "gen": false, "old": {"penalty": 12.15, "measures": 125, "staves": 2, "notes": 3285, "clef_changes": 167, "multi_voice_measures": 97, "voice_rests": 137, "ledger_heavy": 232, "ledger_extreme": 106, "wide_chords": 16, "short_notes": 0, "tuplets": 0, "ties": 468, "rests": 345, "ottavas": 0}, "new": {"penalty": 1.751, "measures": 125, "staves": 2, "notes": 3099, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 58, "ledger_extreme": 3, "wide_chords": 3, "short_notes": 0, "tuplets": 0, "ties": 304, "rests": 295, "ottavas": 2}, "kept": 0.9936}
+{"song": "RWC_P045", "gen": false, "old": {"penalty": 3.394, "measures": 66, "staves": 2, "notes": 687, "clef_changes": 20, "multi_voice_measures": 23, "voice_rests": 23, "ledger_heavy": 73, "ledger_extreme": 13, "wide_chords": 1, "short_notes": 0, "tuplets": 2, "ties": 6, "rests": 70, "ottavas": 0}, "new": {"penalty": 0.612, "measures": 66, "staves": 2, "notes": 677, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 41, "ledger_extreme": 0, "wide_chords": 7, "short_notes": 0, "tuplets": 0, "ties": 0, "rests": 30, "ottavas": 2}, "kept": 1.0}
+{"song": "RWC_P046", "gen": false, "old": {"penalty": 6.126, "measures": 136, "staves": 2, "notes": 2155, "clef_changes": 37, "multi_voice_measures": 93, "voice_rests": 139, "ledger_heavy": 172, "ledger_extreme": 26, "wide_chords": 9, "short_notes": 0, "tuplets": 2, "ties": 436, "rests": 332, "ottavas": 0}, "new": {"penalty": 1.29, "measures": 136, "staves": 2, "notes": 2104, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 60, "ledger_extreme": 3, "wide_chords": 4, "short_notes": 0, "tuplets": 0, "ties": 392, "rests": 51, "ottavas": 3}, "kept": 0.9956}
+{"song": "RWC_P047", "gen": false, "old": {"penalty": 7.53, "measures": 81, "staves": 2, "notes": 1519, "clef_changes": 61, "multi_voice_measures": 62, "voice_rests": 54, "ledger_heavy": 199, "ledger_extreme": 32, "wide_chords": 5, "short_notes": 0, "tuplets": 0, "ties": 67, "rests": 144, "ottavas": 0}, "new": {"penalty": 1.528, "measures": 81, "staves": 2, "notes": 1482, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 207, "ledger_extreme": 1, "wide_chords": 1, "short_notes": 0, "tuplets": 0, "ties": 33, "rests": 87, "ottavas": 0}, "kept": 1.0}
+{"song": "RWC_P048", "gen": false, "old": {"penalty": 12.879, "measures": 97, "staves": 2, "notes": 2210, "clef_changes": 102, "multi_voice_measures": 121, "voice_rests": 166, "ledger_heavy": 216, "ledger_extreme": 81, "wide_chords": 17, "short_notes": 0, "tuplets": 0, "ties": 226, "rests": 347, "ottavas": 0}, "new": {"penalty": 0.872, "measures": 97, "staves": 2, "notes": 2025, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 46, "ledger_extreme": 0, "wide_chords": 7, "short_notes": 0, "tuplets": 0, "ties": 65, "rests": 109, "ottavas": 0}, "kept": 0.9952}
+{"song": "RWC_P049", "gen": false, "old": {"penalty": 16.779, "measures": 113, "staves": 2, "notes": 3455, "clef_changes": 133, "multi_voice_measures": 113, "voice_rests": 217, "ledger_heavy": 513, "ledger_extreme": 181, "wide_chords": 29, "short_notes": 0, "tuplets": 0, "ties": 403, "rests": 423, "ottavas": 0}, "new": {"penalty": 3.797, "measures": 113, "staves": 2, "notes": 3270, "clef_changes": 2, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 333, "ledger_extreme": 47, "wide_chords": 17, "short_notes": 0, "tuplets": 0, "ties": 284, "rests": 79, "ottavas": 12}, "kept": 0.9873}
+{"song": "RWC_P050", "gen": false, "old": {"penalty": 3.572, "measures": 181, "staves": 2, "notes": 1437, "clef_changes": 66, "multi_voice_measures": 49, "voice_rests": 65, "ledger_heavy": 148, "ledger_extreme": 38, "wide_chords": 2, "short_notes": 0, "tuplets": 0, "ties": 106, "rests": 255, "ottavas": 0}, "new": {"penalty": 0.999, "measures": 181, "staves": 2, "notes": 1410, "clef_changes": 4, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 83, "ledger_extreme": 11, "wide_chords": 10, "short_notes": 0, "tuplets": 0, "ties": 89, "rests": 183, "ottavas": 2}, "kept": 0.9989}
+{"song": "RWC_P051", "gen": false, "old": {"penalty": 7.741, "measures": 155, "staves": 2, "notes": 2085, "clef_changes": 102, "multi_voice_measures": 146, "voice_rests": 184, "ledger_heavy": 192, "ledger_extreme": 52, "wide_chords": 15, "short_notes": 0, "tuplets": 0, "ties": 138, "rests": 379, "ottavas": 0}, "new": {"penalty": 0.722, "measures": 155, "staves": 2, "notes": 2104, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 54, "ledger_extreme": 0, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 160, "rests": 141, "ottavas": 0}, "kept": 0.9994}
+{"song": "RWC_P052", "gen": false, "old": {"penalty": 12.832, "measures": 130, "staves": 2, "notes": 3217, "clef_changes": 96, "multi_voice_measures": 123, "voice_rests": 175, "ledger_heavy": 684, "ledger_extreme": 160, "wide_chords": 20, "short_notes": 0, "tuplets": 0, "ties": 172, "rests": 380, "ottavas": 0}, "new": {"penalty": 2.45, "measures": 130, "staves": 2, "notes": 3044, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 499, "ledger_extreme": 17, "wide_chords": 4, "short_notes": 0, "tuplets": 0, "ties": 67, "rests": 96, "ottavas": 22}, "kept": 0.9838}
+{"song": "RWC_P053", "gen": false, "old": {"penalty": 4.003, "measures": 117, "staves": 2, "notes": 2122, "clef_changes": 37, "multi_voice_measures": 51, "voice_rests": 80, "ledger_heavy": 216, "ledger_extreme": 10, "wide_chords": 2, "short_notes": 0, "tuplets": 0, "ties": 28, "rests": 155, "ottavas": 0}, "new": {"penalty": 0.649, "measures": 117, "staves": 2, "notes": 2041, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 105, "ledger_extreme": 2, "wide_chords": 9, "short_notes": 0, "tuplets": 0, "ties": 15, "rests": 18, "ottavas": 0}, "kept": 0.9847}
+{"song": "RWC_P054", "gen": false, "old": {"penalty": 11.425, "measures": 114, "staves": 2, "notes": 1957, "clef_changes": 70, "multi_voice_measures": 114, "voice_rests": 158, "ledger_heavy": 326, "ledger_extreme": 114, "wide_chords": 23, "short_notes": 0, "tuplets": 0, "ties": 332, "rests": 295, "ottavas": 0}, "new": {"penalty": 1.975, "measures": 114, "staves": 2, "notes": 1820, "clef_changes": 1, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 190, "ledger_extreme": 14, "wide_chords": 3, "short_notes": 0, "tuplets": 0, "ties": 213, "rests": 79, "ottavas": 21}, "kept": 0.9919}
+{"song": "RWC_P055", "gen": false, "old": {"penalty": 12.173, "measures": 75, "staves": 2, "notes": 2011, "clef_changes": 96, "multi_voice_measures": 74, "voice_rests": 86, "ledger_heavy": 168, "ledger_extreme": 72, "wide_chords": 8, "short_notes": 0, "tuplets": 0, "ties": 112, "rests": 194, "ottavas": 0}, "new": {"penalty": 0.42, "measures": 75, "staves": 2, "notes": 1920, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 22, "ledger_extreme": 0, "wide_chords": 1, "short_notes": 0, "tuplets": 0, "ties": 48, "rests": 21, "ottavas": 0}, "kept": 0.9932}
+{"song": "RWC_P056", "gen": true, "old": {"penalty": 8.15, "measures": 100, "staves": 2, "notes": 1237, "clef_changes": 17, "multi_voice_measures": 162, "voice_rests": 231, "ledger_heavy": 95, "ledger_extreme": 0, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 139, "rests": 431, "ottavas": 0}, "new": {"penalty": 0.275, "measures": 100, "staves": 2, "notes": 1103, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 20, "ledger_extreme": 0, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 5, "rests": 60, "ottavas": 0}, "kept": 1.0}
+{"song": "RWC_P057", "gen": false, "old": {"penalty": 17.961, "measures": 74, "staves": 2, "notes": 1360, "clef_changes": 114, "multi_voice_measures": 112, "voice_rests": 154, "ledger_heavy": 244, "ledger_extreme": 119, "wide_chords": 12, "short_notes": 0, "tuplets": 0, "ties": 121, "rests": 314, "ottavas": 0}, "new": {"penalty": 1.823, "measures": 74, "staves": 2, "notes": 1326, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 78, "ledger_extreme": 13, "wide_chords": 7, "short_notes": 0, "tuplets": 0, "ties": 141, "rests": 23, "ottavas": 3}, "kept": 0.996}
+{"song": "RWC_P058", "gen": false, "old": {"penalty": 17.657, "measures": 109, "staves": 2, "notes": 4151, "clef_changes": 161, "multi_voice_measures": 102, "voice_rests": 178, "ledger_heavy": 476, "ledger_extreme": 174, "wide_chords": 56, "short_notes": 0, "tuplets": 0, "ties": 427, "rests": 357, "ottavas": 0}, "new": {"penalty": 2.646, "measures": 109, "staves": 2, "notes": 3878, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 281, "ledger_extreme": 0, "wide_chords": 39, "short_notes": 0, "tuplets": 0, "ties": 246, "rests": 79, "ottavas": 1}, "kept": 0.9909}
+{"song": "RWC_P059", "gen": false, "old": {"penalty": 11.477, "measures": 82, "staves": 2, "notes": 1628, "clef_changes": 72, "multi_voice_measures": 102, "voice_rests": 125, "ledger_heavy": 181, "ledger_extreme": 38, "wide_chords": 13, "short_notes": 0, "tuplets": 13, "ties": 274, "rests": 295, "ottavas": 0}, "new": {"penalty": 1.4, "measures": 82, "staves": 2, "notes": 1496, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 97, "ledger_extreme": 0, "wide_chords": 2, "short_notes": 0, "tuplets": 0, "ties": 169, "rests": 71, "ottavas": 0}, "kept": 0.984}
+{"song": "RWC_P061", "gen": false, "old": {"penalty": 3.686, "measures": 138, "staves": 2, "notes": 2361, "clef_changes": 8, "multi_voice_measures": 45, "voice_rests": 95, "ledger_heavy": 84, "ledger_extreme": 17, "wide_chords": 3, "short_notes": 0, "tuplets": 0, "ties": 237, "rests": 460, "ottavas": 0}, "new": {"penalty": 1.52, "measures": 138, "staves": 2, "notes": 2284, "clef_changes": 4, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 93, "ledger_extreme": 6, "wide_chords": 3, "short_notes": 0, "tuplets": 0, "ties": 169, "rests": 278, "ottavas": 5}, "kept": 0.9969}
+{"song": "RWC_P062", "gen": false, "old": {"penalty": 14.095, "measures": 64, "staves": 2, "notes": 1504, "clef_changes": 35, "multi_voice_measures": 90, "voice_rests": 146, "ledger_heavy": 234, "ledger_extreme": 64, "wide_chords": 11, "short_notes": 0, "tuplets": 0, "ties": 225, "rests": 320, "ottavas": 0}, "new": {"penalty": 1.769, "measures": 64, "staves": 2, "notes": 1367, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 52, "ledger_extreme": 7, "wide_chords": 6, "short_notes": 0, "tuplets": 0, "ties": 115, "rests": 68, "ottavas": 9}, "kept": 0.9909}
+{"song": "RWC_P063", "gen": false, "old": {"penalty": 6.346, "measures": 128, "staves": 2, "notes": 1767, "clef_changes": 18, "multi_voice_measures": 123, "voice_rests": 174, "ledger_heavy": 240, "ledger_extreme": 25, "wide_chords": 1, "short_notes": 0, "tuplets": 0, "ties": 194, "rests": 357, "ottavas": 0}, "new": {"penalty": 1.642, "measures": 128, "staves": 2, "notes": 1692, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 162, "ledger_extreme": 19, "wide_chords": 8, "short_notes": 0, "tuplets": 0, "ties": 128, "rests": 100, "ottavas": 8}, "kept": 0.9975}
+{"song": "RWC_P064", "gen": false, "old": {"penalty": 6.098, "measures": 121, "staves": 2, "notes": 1932, "clef_changes": 54, "multi_voice_measures": 76, "voice_rests": 82, "ledger_heavy": 202, "ledger_extreme": 19, "wide_chords": 2, "short_notes": 0, "tuplets": 2, "ties": 470, "rests": 190, "ottavas": 0}, "new": {"penalty": 1.87, "measures": 121, "staves": 2, "notes": 1923, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 166, "ledger_extreme": 0, "wide_chords": 6, "short_notes": 0, "tuplets": 0, "ties": 473, "rests": 20, "ottavas": 0}, "kept": 0.9955}
+{"song": "RWC_P065", "gen": false, "old": {"penalty": 7.246, "measures": 72, "staves": 2, "notes": 1094, "clef_changes": 41, "multi_voice_measures": 74, "voice_rests": 79, "ledger_heavy": 88, "ledger_extreme": 23, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 26, "rests": 199, "ottavas": 0}, "new": {"penalty": 0.822, "measures": 72, "staves": 2, "notes": 1083, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 30, "ledger_extreme": 1, "wide_chords": 10, "short_notes": 0, "tuplets": 0, "ties": 17, "rests": 57, "ottavas": 4}, "kept": 1.0}
+{"song": "RWC_P066", "gen": false, "old": {"penalty": 5.649, "measures": 99, "staves": 2, "notes": 1569, "clef_changes": 38, "multi_voice_measures": 60, "voice_rests": 86, "ledger_heavy": 171, "ledger_extreme": 30, "wide_chords": 1, "short_notes": 0, "tuplets": 0, "ties": 52, "rests": 211, "ottavas": 0}, "new": {"penalty": 1.224, "measures": 99, "staves": 2, "notes": 1517, "clef_changes": 3, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 138, "ledger_extreme": 4, "wide_chords": 8, "short_notes": 0, "tuplets": 0, "ties": 23, "rests": 72, "ottavas": 1}, "kept": 0.992}
+{"song": "RWC_P067", "gen": false, "old": {"penalty": 6.301, "measures": 90, "staves": 2, "notes": 1186, "clef_changes": 40, "multi_voice_measures": 78, "voice_rests": 64, "ledger_heavy": 150, "ledger_extreme": 34, "wide_chords": 3, "short_notes": 0, "tuplets": 0, "ties": 48, "rests": 149, "ottavas": 0}, "new": {"penalty": 1.581, "measures": 90, "staves": 2, "notes": 1136, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 127, "ledger_extreme": 21, "wide_chords": 2, "short_notes": 0, "tuplets": 0, "ties": 15, "rests": 65, "ottavas": 1}, "kept": 0.9875}
+{"song": "RWC_P068", "gen": false, "old": {"penalty": 8.008, "measures": 111, "staves": 2, "notes": 1953, "clef_changes": 60, "multi_voice_measures": 116, "voice_rests": 128, "ledger_heavy": 204, "ledger_extreme": 42, "wide_chords": 9, "short_notes": 0, "tuplets": 0, "ties": 149, "rests": 262, "ottavas": 0}, "new": {"penalty": 1.113, "measures": 111, "staves": 2, "notes": 1872, "clef_changes": 2, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 79, "ledger_extreme": 2, "wide_chords": 14, "short_notes": 0, "tuplets": 0, "ties": 77, "rests": 96, "ottavas": 0}, "kept": 0.9988}
+{"song": "RWC_P069", "gen": false, "old": {"penalty": 16.679, "measures": 92, "staves": 2, "notes": 2169, "clef_changes": 89, "multi_voice_measures": 120, "voice_rests": 152, "ledger_heavy": 355, "ledger_extreme": 167, "wide_chords": 27, "short_notes": 0, "tuplets": 0, "ties": 300, "rests": 295, "ottavas": 0}, "new": {"penalty": 1.43, "measures": 92, "staves": 2, "notes": 1894, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 118, "ledger_extreme": 3, "wide_chords": 5, "short_notes": 0, "tuplets": 0, "ties": 151, "rests": 57, "ottavas": 6}, "kept": 0.9718}
+{"song": "RWC_P070", "gen": false, "old": {"penalty": 7.042, "measures": 102, "staves": 2, "notes": 1780, "clef_changes": 40, "multi_voice_measures": 79, "voice_rests": 118, "ledger_heavy": 201, "ledger_extreme": 39, "wide_chords": 2, "short_notes": 0, "tuplets": 0, "ties": 131, "rests": 272, "ottavas": 0}, "new": {"penalty": 1.51, "measures": 102, "staves": 2, "notes": 1752, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 214, "ledger_extreme": 0, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 109, "rests": 119, "ottavas": 0}, "kept": 0.9992}
+{"song": "RWC_P081", "gen": false, "old": {"penalty": 15.628, "measures": 85, "staves": 2, "notes": 1883, "clef_changes": 85, "multi_voice_measures": 76, "voice_rests": 103, "ledger_heavy": 343, "ledger_extreme": 154, "wide_chords": 13, "short_notes": 0, "tuplets": 0, "ties": 395, "rests": 249, "ottavas": 0}, "new": {"penalty": 3.121, "measures": 85, "staves": 2, "notes": 1820, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 159, "ledger_extreme": 20, "wide_chords": 4, "short_notes": 0, "tuplets": 0, "ties": 351, "rests": 73, "ottavas": 13}, "kept": 0.9894}
+{"song": "RWC_P082", "gen": false, "old": {"penalty": 10.576, "measures": 120, "staves": 2, "notes": 3289, "clef_changes": 84, "multi_voice_measures": 105, "voice_rests": 105, "ledger_heavy": 405, "ledger_extreme": 111, "wide_chords": 14, "short_notes": 0, "tuplets": 0, "ties": 390, "rests": 207, "ottavas": 0}, "new": {"penalty": 1.615, "measures": 120, "staves": 2, "notes": 3063, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 196, "ledger_extreme": 1, "wide_chords": 9, "short_notes": 0, "tuplets": 0, "ties": 291, "rests": 22, "ottavas": 1}, "kept": 0.9825}
+{"song": "RWC_P083", "gen": false, "old": {"penalty": 9.986, "measures": 126, "staves": 2, "notes": 1952, "clef_changes": 126, "multi_voice_measures": 58, "voice_rests": 116, "ledger_heavy": 275, "ledger_extreme": 91, "wide_chords": 12, "short_notes": 0, "tuplets": 15, "ties": 293, "rests": 461, "ottavas": 0}, "new": {"penalty": 3.171, "measures": 126, "staves": 2, "notes": 1868, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 215, "ledger_extreme": 36, "wide_chords": 13, "short_notes": 0, "tuplets": 0, "ties": 241, "rests": 349, "ottavas": 5}, "kept": 0.9878}
+{"song": "RWC_P084", "gen": false, "old": {"penalty": 5.991, "measures": 158, "staves": 2, "notes": 1829, "clef_changes": 70, "multi_voice_measures": 73, "voice_rests": 81, "ledger_heavy": 238, "ledger_extreme": 93, "wide_chords": 3, "short_notes": 0, "tuplets": 0, "ties": 113, "rests": 318, "ottavas": 0}, "new": {"penalty": 0.734, "measures": 158, "staves": 2, "notes": 1676, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 98, "ledger_extreme": 2, "wide_chords": 1, "short_notes": 0, "tuplets": 0, "ties": 71, "rests": 145, "ottavas": 8}, "kept": 0.9863}
+{"song": "RWC_P085", "gen": false, "old": {"penalty": 9.76, "measures": 85, "staves": 2, "notes": 1492, "clef_changes": 60, "multi_voice_measures": 75, "voice_rests": 75, "ledger_heavy": 152, "ledger_extreme": 78, "wide_chords": 10, "short_notes": 0, "tuplets": 12, "ties": 142, "rests": 184, "ottavas": 0}, "new": {"penalty": 1.004, "measures": 85, "staves": 2, "notes": 1415, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 47, "ledger_extreme": 7, "wide_chords": 3, "short_notes": 0, "tuplets": 0, "ties": 80, "rests": 40, "ottavas": 7}, "kept": 0.9958}
+{"song": "RWC_P086", "gen": false, "old": {"penalty": 9.692, "measures": 84, "staves": 2, "notes": 1322, "clef_changes": 99, "multi_voice_measures": 40, "voice_rests": 60, "ledger_heavy": 186, "ledger_extreme": 59, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 221, "rests": 198, "ottavas": 0}, "new": {"penalty": 2.601, "measures": 84, "staves": 2, "notes": 1360, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 183, "ledger_extreme": 5, "wide_chords": 6, "short_notes": 0, "tuplets": 0, "ties": 260, "rests": 126, "ottavas": 5}, "kept": 1.0}
+{"song": "RWC_P087", "gen": false, "old": {"penalty": 8.241, "measures": 108, "staves": 2, "notes": 1483, "clef_changes": 83, "multi_voice_measures": 103, "voice_rests": 129, "ledger_heavy": 125, "ledger_extreme": 31, "wide_chords": 14, "short_notes": 0, "tuplets": 0, "ties": 189, "rests": 261, "ottavas": 0}, "new": {"penalty": 0.996, "measures": 108, "staves": 2, "notes": 1394, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 40, "ledger_extreme": 6, "wide_chords": 2, "short_notes": 0, "tuplets": 0, "ties": 110, "rests": 122, "ottavas": 0}, "kept": 0.9942}
+{"song": "RWC_P088", "gen": false, "old": {"penalty": 3.078, "measures": 121, "staves": 2, "notes": 916, "clef_changes": 31, "multi_voice_measures": 14, "voice_rests": 16, "ledger_heavy": 75, "ledger_extreme": 41, "wide_chords": 1, "short_notes": 0, "tuplets": 0, "ties": 101, "rests": 167, "ottavas": 0}, "new": {"penalty": 0.949, "measures": 121, "staves": 2, "notes": 898, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 67, "ledger_extreme": 3, "wide_chords": 2, "short_notes": 0, "tuplets": 0, "ties": 101, "rests": 149, "ottavas": 0}, "kept": 0.9956}
+{"song": "RWC_P089", "gen": false, "old": {"penalty": 10.287, "measures": 122, "staves": 2, "notes": 2662, "clef_changes": 27, "multi_voice_measures": 143, "voice_rests": 188, "ledger_heavy": 214, "ledger_extreme": 73, "wide_chords": 27, "short_notes": 0, "tuplets": 60, "ties": 449, "rests": 489, "ottavas": 0}, "new": {"penalty": 2.3, "measures": 122, "staves": 2, "notes": 2384, "clef_changes": 4, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 126, "ledger_extreme": 10, "wide_chords": 32, "short_notes": 0, "tuplets": 0, "ties": 203, "rests": 201, "ottavas": 6}, "kept": 0.9905}
+{"song": "RWC_P090", "gen": false, "old": {"penalty": 12.015, "measures": 147, "staves": 2, "notes": 2713, "clef_changes": 106, "multi_voice_measures": 146, "voice_rests": 220, "ledger_heavy": 494, "ledger_extreme": 156, "wide_chords": 19, "short_notes": 0, "tuplets": 1, "ties": 336, "rests": 436, "ottavas": 0}, "new": {"penalty": 2.072, "measures": 147, "staves": 2, "notes": 2524, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 318, "ledger_extreme": 18, "wide_chords": 9, "short_notes": 0, "tuplets": 0, "ties": 231, "rests": 92, "ottavas": 17}, "kept": 0.985}
+{"song": "RWC_P091", "gen": false, "old": {"penalty": 7.893, "measures": 114, "staves": 2, "notes": 2992, "clef_changes": 18, "multi_voice_measures": 86, "voice_rests": 220, "ledger_heavy": 128, "ledger_extreme": 36, "wide_chords": 6, "short_notes": 0, "tuplets": 6, "ties": 539, "rests": 383, "ottavas": 0}, "new": {"penalty": 4.472, "measures": 114, "staves": 2, "notes": 2883, "clef_changes": 2, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 242, "ledger_extreme": 48, "wide_chords": 39, "short_notes": 0, "tuplets": 0, "ties": 441, "rests": 174, "ottavas": 1}, "kept": 0.9961}
+{"song": "RWC_P092", "gen": false, "old": {"penalty": 12.416, "measures": 121, "staves": 2, "notes": 3059, "clef_changes": 109, "multi_voice_measures": 108, "voice_rests": 167, "ledger_heavy": 430, "ledger_extreme": 124, "wide_chords": 12, "short_notes": 0, "tuplets": 2, "ties": 363, "rests": 378, "ottavas": 0}, "new": {"penalty": 2.784, "measures": 121, "staves": 2, "notes": 3037, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 329, "ledger_extreme": 13, "wide_chords": 6, "short_notes": 0, "tuplets": 0, "ties": 360, "rests": 151, "ottavas": 2}, "kept": 0.9967}
+{"song": "RWC_P093", "gen": true, "old": {"penalty": 5.702, "measures": 97, "staves": 2, "notes": 1025, "clef_changes": 3, "multi_voice_measures": 129, "voice_rests": 137, "ledger_heavy": 93, "ledger_extreme": 2, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 139, "rests": 214, "ottavas": 0}, "new": {"penalty": 0.268, "measures": 97, "staves": 2, "notes": 899, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 17, "ledger_extreme": 0, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 14, "rests": 50, "ottavas": 0}, "kept": 0.9987}
+{"song": "RWC_P094", "gen": false, "old": {"penalty": 1.928, "measures": 71, "staves": 2, "notes": 587, "clef_changes": 16, "multi_voice_measures": 9, "voice_rests": 10, "ledger_heavy": 42, "ledger_extreme": 3, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 45, "rests": 72, "ottavas": 0}, "new": {"penalty": 0.583, "measures": 71, "staves": 2, "notes": 586, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 21, "ledger_extreme": 0, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 44, "rests": 66, "ottavas": 0}, "kept": 1.0}
+{"song": "RWC_P095", "gen": true, "old": {"penalty": 3.647, "measures": 159, "staves": 2, "notes": 1228, "clef_changes": 6, "multi_voice_measures": 56, "voice_rests": 116, "ledger_heavy": 576, "ledger_extreme": 9, "wide_chords": 3, "short_notes": 0, "tuplets": 0, "ties": 68, "rests": 167, "ottavas": 0}, "new": {"penalty": 1.835, "measures": 159, "staves": 2, "notes": 1159, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 718, "ledger_extreme": 0, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 6, "rests": 9, "ottavas": 0}, "kept": 0.9965}
+{"song": "RWC_P096", "gen": false, "old": {"penalty": 17.756, "measures": 149, "staves": 2, "notes": 3709, "clef_changes": 202, "multi_voice_measures": 158, "voice_rests": 377, "ledger_heavy": 626, "ledger_extreme": 198, "wide_chords": 24, "short_notes": 0, "tuplets": 1, "ties": 739, "rests": 772, "ottavas": 0}, "new": {"penalty": 4.381, "measures": 149, "staves": 2, "notes": 3570, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 651, "ledger_extreme": 34, "wide_chords": 15, "short_notes": 0, "tuplets": 0, "ties": 625, "rests": 231, "ottavas": 7}, "kept": 0.9981}
+{"song": "RWC_P097", "gen": false, "old": {"penalty": 11.183, "measures": 94, "staves": 2, "notes": 1834, "clef_changes": 70, "multi_voice_measures": 108, "voice_rests": 146, "ledger_heavy": 317, "ledger_extreme": 69, "wide_chords": 7, "short_notes": 0, "tuplets": 0, "ties": 148, "rests": 290, "ottavas": 0}, "new": {"penalty": 1.116, "measures": 94, "staves": 2, "notes": 1731, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 97, "ledger_extreme": 3, "wide_chords": 0, "short_notes": 0, "tuplets": 0, "ties": 78, "rests": 94, "ottavas": 11}, "kept": 0.984}
+{"song": "RWC_P098", "gen": false, "old": {"penalty": 6.68, "measures": 93, "staves": 2, "notes": 1461, "clef_changes": 95, "multi_voice_measures": 26, "voice_rests": 36, "ledger_heavy": 198, "ledger_extreme": 28, "wide_chords": 4, "short_notes": 0, "tuplets": 2, "ties": 156, "rests": 94, "ottavas": 0}, "new": {"penalty": 1.72, "measures": 93, "staves": 2, "notes": 1455, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 150, "ledger_extreme": 0, "wide_chords": 2, "short_notes": 0, "tuplets": 0, "ties": 154, "rests": 166, "ottavas": 0}, "kept": 0.9966}
+{"song": "RWC_P100", "gen": false, "old": {"penalty": 12.059, "measures": 96, "staves": 2, "notes": 1569, "clef_changes": 123, "multi_voice_measures": 76, "voice_rests": 100, "ledger_heavy": 272, "ledger_extreme": 91, "wide_chords": 1, "short_notes": 0, "tuplets": 5, "ties": 140, "rests": 353, "ottavas": 0}, "new": {"penalty": 2.518, "measures": 96, "staves": 2, "notes": 1595, "clef_changes": 0, "multi_voice_measures": 0, "voice_rests": 0, "ledger_heavy": 323, "ledger_extreme": 2, "wide_chords": 2, "short_notes": 0, "tuplets": 0, "ties": 204, "rests": 136, "ottavas": 1}, "kept": 1.0}

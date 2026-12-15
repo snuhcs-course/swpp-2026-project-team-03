@@ -1,0 +1,42 @@
+# CPU-only: piano score readability on the RWC-P 89 run (2026-12-06), MuseScore 3 from /data/cache/pdf-debs
+# (same image and install as the app's PDF Pod). Reads /data and /work/rwc-iter5/runs and ml;
+# writes /work/rwc-iter5/piano-read and /work/rwc-iter5/scores/piano_read.json.
+# kubectl create configmap rocky-rwc-piano --from-file=$HOME/rocky-ctest/rwc-iter5/piano_read.py --from-file=$HOME/rocky-ctest/rwc-iter5/mscx_metrics.py --from-file=$HOME/rocky-ctest/rwc-iter5/songs89.txt
+# kubectl apply -f ~/rocky-ctest/rwc-iter5/rwc-piano-pod.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: rocky-rwc-piano-20261206
+spec:
+  restartPolicy: Never
+  nodeSelector:
+    kubernetes.io/hostname: ferrari
+    node-restriction.kubernetes.io/nodegroup: undergraduate
+  containers:
+  - name: piano
+    image: mcr.microsoft.com/playwright:v1.62.1-noble
+    command: ["/bin/bash", "-lc"]
+    args:
+    - |
+      set -euo pipefail
+      export DEBIAN_FRONTEND=noninteractive QT_QPA_PLATFORM=offscreen PYTHONDONTWRITEBYTECODE=1
+      export XDG_RUNTIME_DIR=/tmp/rocky-qt-runtime; mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
+      dpkg -i /data/cache/pdf-debs/*.deb > /tmp/dpkg.log 2>&1 || { tail -30 /tmp/dpkg.log; exit 1; }
+      musescore3 --version 2>&1 | tail -1
+      PY=/data/rocky-unified/.venv/bin/python
+      $PY -c "import pretty_midi; print('python ok')"
+      $PY /experiment/piano_read.py
+    resources:
+      requests: {cpu: "0", memory: "0", ephemeral-storage: "0"}
+      limits: {cpu: "4", memory: 8Gi, ephemeral-storage: 4Gi}
+    volumeMounts:
+    - {mountPath: /data, name: data, readOnly: true}
+    - {mountPath: /work, name: work}
+    - {mountPath: /experiment, name: scripts, readOnly: true}
+  volumes:
+  - name: data
+    persistentVolumeClaim: {claimName: muscriptor-data}
+  - name: work
+    persistentVolumeClaim: {claimName: rocky-work}
+  - name: scripts
+    configMap: {name: rocky-rwc-piano}

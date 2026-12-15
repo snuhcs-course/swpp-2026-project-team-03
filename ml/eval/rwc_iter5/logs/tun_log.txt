@@ -1,0 +1,93 @@
+/data/rocky-unified/.venv/lib/python3.11/site-packages/pretty_midi/pretty_midi.py:122: RuntimeWarning: Tempo, Key or Time signature change events found on non-zero tracks.  This is not a valid type 0 or type 1 MIDI file.  Tempo, Key or Time Signature may be wrong.
+  warnings.warn(
+=== OOR BY TUNING ===
+{
+ "summary": {
+  "base": {
+   "guitar": {
+    "out": 301,
+    "notes": 245216,
+    "share": 0.00123
+   },
+   "bass": {
+    "out": 3399,
+    "notes": 65444,
+    "share": 0.05194
+   },
+   "keyboard": {
+    "out": 0,
+    "notes": 39497,
+    "share": 0.0
+   },
+   "all": {
+    "out": 3700,
+    "notes": 350157,
+    "share": 0.01057
+   }
+  },
+  "final": {
+   "guitar": {
+    "out": 0,
+    "notes": 239376,
+    "share": 0.0
+   },
+   "bass": {
+    "out": 0,
+    "notes": 60265,
+    "share": 0.0
+   },
+   "keyboard": {
+    "out": 0,
+    "notes": 160937,
+    "share": 0.0
+   },
+   "all": {
+    "out": 0,
+    "notes": 460578,
+    "share": 0.0
+   }
+  }
+ },
+ "ranges": {
+  "standard": [
+   40,
+   84
+  ],
+  "half_step_down": [
+   39,
+   83
+  ],
+  "drop_d": [
+   38,
+   84
+  ],
+  "bass_standard": [
+   28,
+   63
+  ],
+  "bass_half_step_down": [
+   27,
+   62
+  ],
+  "bass_drop_d": [
+   26,
+   63
+  ],
+  "bass5_standard": [
+   23,
+   63
+  ]
+ },
+ "tracks_by_tuning": {
+  "guitar:guitar:standard": 129,
+  "bass:bass:bass_standard": 86,
+  "guitar:guitar_generated:standard": 33,
+  "guitar:guitar_generated:drop_d": 6,
+  "guitar:guitar:half_step_down": 1,
+  "guitar:guitar_generated:half_step_down": 1,
+  "bass:bass:bass_half_step_down": 1,
+  "guitar:guitar:drop_d": 4,
+  "bass:bass:bass_drop_d": 2
+ },
+ "final_outside_details": []
+}

@@ -1,0 +1,74 @@
+/data/rocky-unified/.venv/lib/python3.11/site-packages/pretty_midi/pretty_midi.py:122: RuntimeWarning: Tempo, Key or Time signature change events found on non-zero tracks.  This is not a valid type 0 or type 1 MIDI file.  Tempo, Key or Time Signature may be wrong.
+  warnings.warn(
+=== GUITAR BELOW E2 ===
+{
+ "totals": {
+  "base": 190,
+  "stems": 306,
+  "aligned": 306,
+  "final": 636,
+  "ref_guitar_below_E2": 4108,
+  "final_low_songs": 9,
+  "tuning_in_low_songs:bass_standard": 6,
+  "tuning_in_low_songs:standard": 6,
+  "tuning_in_low_songs:drop_d": 8,
+  "tuning_in_low_songs:bass_half_step_down": 1,
+  "tuning_in_low_songs:half_step_down": 2,
+  "tuning_in_low_songs:bass_drop_d": 2
+ },
+ "final_low_pitches": {
+  "38": 491,
+  "39": 145
+ },
+ "final_low_match_in_reference": {
+  "guitar": 73,
+  "none": 479,
+  "bass": 78,
+  "keyboard": 1,
+  "bass (other octave)": 5
+ }
+}
+=== PER SONG ===
+{"song": "RWC_P001", "base": 27, "stems": 1, "aligned": 1, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard"}, "ref_guitar_below_E2": 13, "ref_guitar_min": 38, "final_low_match": {}}
+{"song": "RWC_P002", "base": 0, "stems": 0, "aligned": 0, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard", "guitar_generated/tuning.json": "standard"}, "ref_guitar_below_E2": 663, "ref_guitar_min": 27, "final_low_match": {}}
+{"song": "RWC_P004", "base": 3, "stems": 0, "aligned": 0, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard", "guitar_generated/tuning.json": "standard"}, "ref_guitar_below_E2": 0, "ref_guitar_min": 53, "final_low_match": {}}
+{"song": "RWC_P005", "base": 1, "stems": 0, "aligned": 0, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard"}, "ref_guitar_below_E2": 31, "ref_guitar_min": 39, "final_low_match": {}}
+{"song": "RWC_P006", "base": 0, "stems": 0, "aligned": 0, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard"}, "ref_guitar_below_E2": 8, "ref_guitar_min": 38, "final_low_match": {}}
+{"song": "RWC_P007", "base": 5, "stems": 7, "aligned": 7, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard", "guitar_generated/tuning.json": "standard"}, "ref_guitar_below_E2": 122, "ref_guitar_min": 37, "final_low_match": {}}
+{"song": "RWC_P015", "base": 2, "stems": 0, "aligned": 0, "final": 102, "final_tracks": {"Guitar 2 (AI generated)": 102}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard", "guitar_generated/tuning.json": "drop_d"}, "ref_guitar_below_E2": 76, "ref_guitar_min": 38, "final_low_match": {"guitar": 2, "none": 85, "bass": 15}}
+{"song": "RWC_P016", "base": 0, "stems": 0, "aligned": 0, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard", "guitar_generated/tuning.json": "standard"}, "ref_guitar_below_E2": 4, "ref_guitar_min": 28, "final_low_match": {}}
+{"song": "RWC_P019", "base": 0, "stems": 0, "aligned": 0, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard"}, "ref_guitar_below_E2": 431, "ref_guitar_min": 28, "final_low_match": {}}
+{"song": "RWC_P021", "base": 0, "stems": 0, "aligned": 0, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard"}, "ref_guitar_below_E2": 18, "ref_guitar_min": 35, "final_low_match": {}}
+{"song": "RWC_P024", "base": 12, "stems": 11, "aligned": 11, "final": 33, "final_tracks": {"Guitar": 1, "Guitar 2 (AI generated)": 32}, "tunings": {"bass/tuning.json": "bass_half_step_down", "guitar/tuning.json": "half_step_down", "guitar_generated/tuning.json": "half_step_down"}, "ref_guitar_below_E2": 0, "ref_guitar_min": null, "final_low_match": {"keyboard": 1, "none": 30, "bass": 1, "bass (other octave)": 1}}
+{"song": "RWC_P027", "base": 0, "stems": 0, "aligned": 0, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard", "guitar_generated/tuning.json": "standard"}, "ref_guitar_below_E2": 387, "ref_guitar_min": 36, "final_low_match": {}}
+{"song": "RWC_P030", "base": 9, "stems": 0, "aligned": 0, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard", "guitar_generated/tuning.json": "standard"}, "ref_guitar_below_E2": 0, "ref_guitar_min": 60, "final_low_match": {}}
+{"song": "RWC_P031", "base": 0, "stems": 0, "aligned": 0, "final": 42, "final_tracks": {"Guitar 2 (AI generated)": 42}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard", "guitar_generated/tuning.json": "drop_d"}, "ref_guitar_below_E2": 0, "ref_guitar_min": 45, "final_low_match": {"bass": 9, "none": 33}}
+{"song": "RWC_P032", "base": 0, "stems": 2, "aligned": 2, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard"}, "ref_guitar_below_E2": 0, "ref_guitar_min": 42, "final_low_match": {}}
+{"song": "RWC_P033", "base": 0, "stems": 0, "aligned": 0, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard"}, "ref_guitar_below_E2": 80, "ref_guitar_min": 36, "final_low_match": {}}
+{"song": "RWC_P034", "base": 0, "stems": 205, "aligned": 205, "final": 203, "final_tracks": {"Guitar 1 (lead)": 80, "Guitar 2 (rhythm)": 123}, "tunings": {"bass/tuning.json": "bass_drop_d", "guitar/tuning.json": "drop_d"}, "ref_guitar_below_E2": 87, "ref_guitar_min": 38, "final_low_match": {"guitar": 71, "none": 120, "bass": 12}}
+{"song": "RWC_P036", "base": 0, "stems": 10, "aligned": 10, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard"}, "ref_guitar_below_E2": 0, "ref_guitar_min": 43, "final_low_match": {}}
+{"song": "RWC_P038", "base": 0, "stems": 3, "aligned": 3, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard"}, "ref_guitar_below_E2": 0, "ref_guitar_min": 40, "final_low_match": {}}
+{"song": "RWC_P039", "base": 0, "stems": 3, "aligned": 3, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard"}, "ref_guitar_below_E2": 0, "ref_guitar_min": 40, "final_low_match": {}}
+{"song": "RWC_P040", "base": 0, "stems": 3, "aligned": 3, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard"}, "ref_guitar_below_E2": 5, "ref_guitar_min": 36, "final_low_match": {}}
+{"song": "RWC_P041", "base": 54, "stems": 0, "aligned": 0, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard", "guitar_generated/tuning.json": "standard"}, "ref_guitar_below_E2": 0, "ref_guitar_min": 40, "final_low_match": {}}
+{"song": "RWC_P042", "base": 0, "stems": 0, "aligned": 0, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard", "guitar_generated/tuning.json": "standard"}, "ref_guitar_below_E2": 2, "ref_guitar_min": 36, "final_low_match": {}}
+{"song": "RWC_P043", "base": 0, "stems": 0, "aligned": 0, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard", "guitar_generated/tuning.json": "standard"}, "ref_guitar_below_E2": 16, "ref_guitar_min": 38, "final_low_match": {}}
+{"song": "RWC_P044", "base": 0, "stems": 1, "aligned": 1, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard"}, "ref_guitar_below_E2": 2, "ref_guitar_min": 39, "final_low_match": {}}
+{"song": "RWC_P048", "base": 3, "stems": 0, "aligned": 0, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard", "guitar_generated/tuning.json": "standard"}, "ref_guitar_below_E2": 435, "ref_guitar_min": 35, "final_low_match": {}}
+{"song": "RWC_P049", "base": 0, "stems": 0, "aligned": 0, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard"}, "ref_guitar_below_E2": 374, "ref_guitar_min": 35, "final_low_match": {}}
+{"song": "RWC_P050", "base": 0, "stems": 0, "aligned": 0, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard", "guitar_generated/tuning.json": "standard"}, "ref_guitar_below_E2": 3, "ref_guitar_min": 38, "final_low_match": {}}
+{"song": "RWC_P052", "base": 0, "stems": 1, "aligned": 1, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard"}, "ref_guitar_below_E2": 0, "ref_guitar_min": 40, "final_low_match": {}}
+{"song": "RWC_P055", "base": 0, "stems": 3, "aligned": 3, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard"}, "ref_guitar_below_E2": 0, "ref_guitar_min": 40, "final_low_match": {}}
+{"song": "RWC_P057", "base": 31, "stems": 0, "aligned": 0, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard"}, "ref_guitar_below_E2": 0, "ref_guitar_min": null, "final_low_match": {}}
+{"song": "RWC_P060", "base": 0, "stems": 0, "aligned": 0, "final": 50, "final_tracks": {"Guitar 2 (AI generated)": 50}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard", "guitar_generated/tuning.json": "drop_d"}, "ref_guitar_below_E2": 0, "ref_guitar_min": 45, "final_low_match": {"bass": 14, "none": 36}}
+{"song": "RWC_P063", "base": 0, "stems": 5, "aligned": 5, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard", "guitar_generated/tuning.json": "standard"}, "ref_guitar_below_E2": 0, "ref_guitar_min": 43, "final_low_match": {}}
+{"song": "RWC_P064", "base": 1, "stems": 0, "aligned": 0, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard"}, "ref_guitar_below_E2": 0, "ref_guitar_min": 40, "final_low_match": {}}
+{"song": "RWC_P066", "base": 0, "stems": 0, "aligned": 0, "final": 8, "final_tracks": {"Guitar 2 (AI generated)": 8}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard", "guitar_generated/tuning.json": "drop_d"}, "ref_guitar_below_E2": 0, "ref_guitar_min": 40, "final_low_match": {"none": 8}}
+{"song": "RWC_P070", "base": 0, "stems": 0, "aligned": 0, "final": 143, "final_tracks": {"Guitar 2 (AI generated)": 143}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard", "guitar_generated/tuning.json": "drop_d"}, "ref_guitar_below_E2": 12, "ref_guitar_min": 38, "final_low_match": {"none": 115, "bass": 24, "bass (other octave)": 4}}
+{"song": "RWC_P083", "base": 0, "stems": 0, "aligned": 0, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard", "guitar_generated/tuning.json": "standard"}, "ref_guitar_below_E2": 2, "ref_guitar_min": 37, "final_low_match": {}}
+{"song": "RWC_P085", "base": 0, "stems": 0, "aligned": 0, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard", "guitar_generated/tuning.json": "standard"}, "ref_guitar_below_E2": 72, "ref_guitar_min": 39, "final_low_match": {}}
+{"song": "RWC_P092", "base": 0, "stems": 0, "aligned": 0, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard", "guitar_generated/tuning.json": "standard"}, "ref_guitar_below_E2": 1204, "ref_guitar_min": 35, "final_low_match": {}}
+{"song": "RWC_P094", "base": 0, "stems": 0, "aligned": 0, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard"}, "ref_guitar_below_E2": 61, "ref_guitar_min": 37, "final_low_match": {}}
+{"song": "RWC_P095", "base": 39, "stems": 51, "aligned": 51, "final": 39, "final_tracks": {"Guitar 2 (rhythm)": 39}, "tunings": {"bass/tuning.json": "bass_drop_d", "guitar/tuning.json": "drop_d"}, "ref_guitar_below_E2": 0, "ref_guitar_min": 40, "final_low_match": {"none": 39}}
+{"song": "RWC_P097", "base": 3, "stems": 0, "aligned": 0, "final": 0, "final_tracks": {}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard"}, "ref_guitar_below_E2": 0, "ref_guitar_min": 43, "final_low_match": {}}
+{"song": "RWC_P098", "base": 0, "stems": 0, "aligned": 0, "final": 16, "final_tracks": {"Guitar 2 (AI generated)": 16}, "tunings": {"bass/tuning.json": "bass_standard", "guitar/tuning.json": "standard", "guitar_generated/tuning.json": "drop_d"}, "ref_guitar_below_E2": 0, "ref_guitar_min": 54, "final_low_match": {"none": 13, "bass": 3}}
