@@ -60,7 +60,8 @@ merged. It identifies source for review, not the beta APK or a commercial releas
 `main` may move past `final-source-2026-12-15` with documentation and evaluation material
 only: historical notes are marked, module guides are updated, and evaluation files are added
 — the evaluation set and its scripts (`eval/`, from `ml/eval-set` at `7618d93`) and the
-Iteration 5 evaluation scripts and logs (`ml/eval/rwc_iter5/`, `ml/eval/f6_gpu/`). These add
+Iteration 5 evaluation scripts and logs (`ml/eval/rwc_iter5/`, `ml/eval/f6_gpu/`), and the
+MIDI-GPT Iteration 1 evaluation results (`ml/midigpt/results/`). These add
 no runtime source; the tag still identifies the validated source.
 
 ## Verification and rollback
