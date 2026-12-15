@@ -107,6 +107,34 @@ def test_lead_is_monophonic():
     assert lead[0].end == pytest.approx(0.5)
 
 
+def test_two_notes_over_a_held_rhythm_chord_are_a_lead_double_stop():
+    # power chord held for a bar, then A#4 + C#5 struck together above it (Sweet Child O Mine bar 110)
+    notes = [N(39, 0.0, 2.0), N(46, 0.0, 2.0), N(51, 0.0, 2.0), N(70, 0.0, 0.25),
+             N(70, 0.5, 0.75), N(73, 0.5, 0.75)]
+    lead, rhythm, st = split_and_clean(notes, "half_step_down")
+    assert sorted(n.pitch for n in lead if n.start == 0.5) == [70, 73]
+    assert sorted(n.pitch for n in rhythm) == [39, 46, 51]
+    assert st["lead_double_stops"] == 1
+    assert all(n.end > n.start for n in lead)      # double-stop notes are not cut against each other
+
+
+def test_a_power_chord_moved_up_over_a_barely_overlapping_chord_stays_in_the_rhythm():
+    # E5 rings 20 ms into a G5 power chord struck higher up the neck: a chord change, not a lead double-stop
+    notes = [N(40, 0.0, 1.02), N(47, 0.0, 1.02), N(52, 0.0, 1.02), N(76, 0.0, 0.5),
+             N(55, 1.0, 2.0), N(62, 1.0, 2.0)]
+    lead, rhythm, st = split_and_clean(notes, "standard")
+    assert st["lead_double_stops"] == 0
+    assert [n.pitch for n in lead if n.start == 1.0] == [62]
+    assert [n.pitch for n in rhythm if n.start == 1.0] == [55]
+
+
+def test_two_notes_without_a_held_rhythm_chord_stay_split():
+    notes = [N(40, 0.0, 0.5), N(70, 1.0, 1.25), N(73, 1.0, 1.25)]
+    lead, rhythm, st = split_and_clean(notes, "standard")
+    assert [n.pitch for n in lead if n.start == 1.0] == [73]
+    assert st["lead_double_stops"] == 0
+
+
 def test_only_guitar_programs_are_used():
     pm = pretty_midi.PrettyMIDI()
     g = pretty_midi.Instrument(program=29)
@@ -165,6 +193,18 @@ def test_gp5_roundtrip_keeps_frets_and_bar_lengths(tmp_path):
     assert tied.type == gp.NoteType.tie and tied.value == 5
 
 
+def test_gp5_follows_meter_changes(tmp_path):
+    # beat_fix intro in its own meter: three 3/4 bars, then 4/4 (흰수염고래)
+    path = tmp_path / "m.gp5"
+    ev = [(0, 12, [(1, 0)]), (36, 16, [(2, 1)]), (52, 20, [(3, 2)])]   # last note crosses a 4/4 barline
+    n = write_gp5(path, "meter song", 89, 3, "standard", [("g", ev)], meters=[(0, 3), (36, 4)])
+    song = gp.parse(str(path))
+    assert [h.timeSignature.numerator for h in song.measureHeaders] == [3, 3, 3, 4, 4, 4]
+    assert n == 6
+    for m in song.tracks[0].measures:
+        assert sum(b.duration.time for b in m.voices[0].beats) == m.length
+
+
 def test_gp5_twelve_eight_bars_are_24_sixteenths(tmp_path):
     path = tmp_path / "c.gp5"
     n = write_gp5(path, "12-8 song", 162, 12, "standard", [("g", [(0, 6, [(1, 0)]), (20, 8, [(2, 1)])])], denominator=8)
@@ -210,8 +250,15 @@ def test_wide_but_playable_is_not_split():
 def test_split_thresholds_are_shares_of_onsets():
     chords = [[40, 47, 52, 84]] * 2 + [[60]] * 18          # 10% unplayable and wide
     assert decide_split(_onsets(chords), "standard")[0]
-    chords = [[40, 47, 52, 84]] * 1 + [[60]] * 19          # 5% unplayable, 5% wide -> wide below 6%
+    chords = [[40, 47, 52, 84]] * 1 + [[60]] * 99          # 1% unplayable and wide -> split
+    assert decide_split(_onsets(chords), "standard")[0]
+    chords = [[40, 47, 52, 84]] * 1 + [[60]] * 100         # just below 1% wide
     assert not decide_split(_onsets(chords), "standard")[0]
+    chords = ([[52, 53, 54, 55, 56, 57, 58]] + [[40, 84]] * 3
+              + [[60]] * 197)                              # unplayable < 0.5%, wide >= 1%
+    split, stats = decide_split(_onsets(chords), "standard")
+    assert stats["unplayable"] < 0.005 <= stats["wide"]
+    assert not split
 
 
 def test_empty_part():
@@ -230,3 +277,23 @@ def test_jump_stats_counts_moves_over_five_frets(tmp_path):
     assert n == 3            # open string (0) events are not positions
     assert big == 1          # 2 -> 14
     assert med == pytest.approx(6.5)
+
+
+def test_repeat_fix_failure_keeps_the_skyline_split(tmp_path, monkeypatch):
+    import json
+
+    import repeat_fix
+    import skyline_tab
+
+    def boom(pm, both):
+        raise ValueError("broken input")
+    monkeypatch.setattr(repeat_fix, "fix_midi", boom)
+    pm = pretty_midi.PrettyMIDI(initial_tempo=120)
+    both = pretty_midi.PrettyMIDI(initial_tempo=120)
+    lead = [pretty_midi.Note(90, 64, 0, 0.5)]
+    rhythm = [pretty_midi.Note(90, 52, 0, 0.5)]
+    out, lead2, rhythm2, summary = skyline_tab.apply_repeat_fix(pm, both, lead, rhythm, (40, 45, 50, 55, 59, 64),
+                                                                tmp_path)
+    assert out is both and lead2 is lead and rhythm2 is rhythm
+    assert summary == {"error": "ValueError: broken input", "bars_changed": 0}
+    assert json.loads((tmp_path / "repeat_fix.json").read_text())["error"] == "ValueError: broken input"

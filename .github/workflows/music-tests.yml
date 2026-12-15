@@ -1,0 +1,36 @@
+name: Music module tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU test dependencies
+        run: >-
+          python -m pip install
+          -r ml/guitar_tab/requirements.txt
+          -r ml/pipeline/requirements-alpha.txt
+          -r ml/pipeline/requirements-keyboard.txt
+          soundfile
+      - name: Beat alignment and correction
+        run: python -m pytest -q ml/beat_align/tests experiments/beat-fix/tests
+      - name: Guitar and bass TAB
+        run: python -m pytest -q ml/guitar_tab/tests
+      - name: Pipeline routing, refinement and publication
+        run: python -m pytest -q ml/pipeline/tests
+      - name: MIDI-GPT input preparation (no model inference)
+        run: python tests/verify_midigpt_prep.py ml/midigpt
