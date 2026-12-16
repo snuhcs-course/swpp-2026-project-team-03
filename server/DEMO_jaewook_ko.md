@@ -1,5 +1,9 @@
 # 11/4 시연 — 재욱·채연 노트북 모두 gpu05
 
+> **Historical (2026-11-04 demo).** Checklist for the Iteration 3 in-class demo on gpu05 with USB phones and laptop agents. The current setup is in [README.md](README.md) and
+> [deploy/README.md](deploy/README.md). Do not run these steps unchanged.
+
+
 ```
 폰1 ─USB─ 재욱 노트북 ─(port-forward)─┐
                                        ├─ gpu05 워크스페이스의 rocky-api ─ GPU 1개(ferrari)

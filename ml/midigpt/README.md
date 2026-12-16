@@ -4,8 +4,7 @@
 
 현재 전체 소스의 진입점은 저장소의 **`main` 브랜치**입니다. 아래 내용은 이
 모듈 자체의 실행 안내이며, 최신 전체 흐름은 [통합 파이프라인](../pipeline/README.md)을
-참고하세요. 곡별 평가 CSV/엑셀은 통합 소스 트리에 포함하지 않았고, 과거 결과는
-원래 컴포넌트 브랜치의 이력에 남아 있습니다.
+참고하세요. Iteration 1 평가 결과(CSV, 엑셀)는 `results/`에 있습니다.
 
 ROCKY 파이프라인에서 **원곡에 없는 악기 파트를 새로 만드는 단계**예요.
 
@@ -26,6 +25,7 @@ generate_missing.py   파이프라인에서 쓰는 진입점: MIDI 한 곡 + 악
 prep_song.py          MIDI를 악기별 파일로 나누기 (악기 번호 기준 분류, 템포 하나로 통일)
 generate_part.py      MIDI-GPT 생성 본체 (폴더 단위, 재시도 로직 포함)
 experiments/          Iteration 1 모델 검증 코드 (BabySlakh 평가, 논문 재현, 데이터 찾기)
+results/              Iteration 1 평가 결과 (CSV, 엑셀)
 docs/notes.md         진행 기록과 결과 해석
 ```
 
@@ -104,7 +104,7 @@ songs/yoru-ni-kakeru.mid,guitar
 ## 알려진 한계 (Iteration 1 평가)
 - 생성된 파트는 원곡보다 음 수가 1/2~1/3 수준이고, 음을 길게 끄는 경향이 있어요.
 - 트랙이 많은 곡에서는 2048토큰 창 때문에 빈 마디가 생겨요. 특히 드럼에서 심해요.
-- 과거 평가 해석은 [`docs/notes.md`](docs/notes.md)에 있어요. 곡별 원자료는 이 통합본에 포함하지 않아요.
+- 자세한 수치는 [`docs/notes.md`](docs/notes.md)와 [`results/`](results/)에 있어요.
 
 ## Iteration 1 실험 다시 돌리기
 ```bash

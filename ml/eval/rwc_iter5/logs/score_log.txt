@@ -1,0 +1,680 @@
+Flag --oidc-use-pkce has been deprecated, use --oidc-pkce-method instead. For the most providers, you don't need to set the flag.
+imports ok
+annotations: 100 beat files, 100 chord files
+/data/rocky-unified/.venv/lib/python3.11/site-packages/pretty_midi/pretty_midi.py:122: RuntimeWarning: Tempo, Key or Time signature change events found on non-zero tracks.  This is not a valid type 0 or type 1 MIDI file.  Tempo, Key or Time Signature may be wrong.
+  warnings.warn(
+RWC_P001 {'base_multi_all': 0.249, 'base_multi_four': 0.33, 'base_keyboard': 0.176, 'base_guitar': 0.278, 'base_bass': 0.838, 'base_drums': 0.507, 'rocky_multi_all': 0.279, 'rocky_multi_four': 0.397, 'rocky_keyboard': 0.29, 'rocky_guitar': 0.591, 'rocky_bass': 0.947, 'rocky_drums': 0.558, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 1045, 'oor_bass': 0, 'notes_bass': 1033, 'oor_keyboard': 0, 'notes_keyboard': 2414, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P002 {'base_multi_all': 0.064, 'base_multi_four': 0.071, 'base_keyboard': 0.273, 'base_guitar': 0.018, 'base_bass': 0.313, 'base_drums': 0.301, 'rocky_multi_all': 0.154, 'rocky_multi_four': 0.179, 'rocky_keyboard': 0.527, 'rocky_guitar': 0.101, 'rocky_bass': 0.469, 'rocky_drums': 0.362, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.994, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 1863, 'oor_bass': 0, 'notes_bass': 459, 'oor_keyboard': 0, 'notes_keyboard': 1107, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P003 {'base_multi_all': 0.164, 'base_multi_four': 0.215, 'base_keyboard': 0.423, 'base_guitar': None, 'base_bass': 0.927, 'base_drums': 0.185, 'rocky_multi_all': 0.233, 'rocky_multi_four': 0.267, 'rocky_keyboard': 0.41, 'rocky_guitar': None, 'rocky_bass': 0.965, 'rocky_drums': 0.199, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.994, 'db_after': 0.994, 'oor_guitar': 0, 'notes_guitar': 470, 'oor_bass': 0, 'notes_bass': 557, 'oor_keyboard': 0, 'notes_keyboard': 1810, 'original_parts': 'bass|drums|piano', 'generated': 'guitar'}
+RWC_P004 {'base_multi_all': 0.136, 'base_multi_four': 0.156, 'base_keyboard': 0.0, 'base_guitar': 0.203, 'base_bass': 0.694, 'base_drums': 0.233, 'rocky_multi_all': 0.188, 'rocky_multi_four': 0.21, 'rocky_keyboard': 0.225, 'rocky_guitar': 0.29, 'rocky_bass': 0.677, 'rocky_drums': 0.286, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 2243, 'oor_bass': 0, 'notes_bass': 518, 'oor_keyboard': 0, 'notes_keyboard': 1219, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P005 {'base_multi_all': 0.225, 'base_multi_four': 0.277, 'base_keyboard': 0.0, 'base_guitar': 0.228, 'base_bass': 0.471, 'base_drums': 0.431, 'rocky_multi_all': 0.265, 'rocky_multi_four': 0.326, 'rocky_keyboard': 0.288, 'rocky_guitar': 0.336, 'rocky_bass': 0.653, 'rocky_drums': 0.441, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 1432, 'oor_bass': 0, 'notes_bass': 1126, 'oor_keyboard': 0, 'notes_keyboard': 2347, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P006 {'base_multi_all': 0.175, 'base_multi_four': 0.202, 'base_keyboard': 0.0, 'base_guitar': 0.228, 'base_bass': 0.906, 'base_drums': 0.612, 'rocky_multi_all': 0.129, 'rocky_multi_four': 0.148, 'rocky_keyboard': 0.66, 'rocky_guitar': 0.386, 'rocky_bass': 0.84, 'rocky_drums': 0.329, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.99, 'db_after': 0.677, 'oor_guitar': 0, 'notes_guitar': 3542, 'oor_bass': 0, 'notes_bass': 635, 'oor_keyboard': 0, 'notes_keyboard': 2507, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P007 {'base_multi_all': 0.204, 'base_multi_four': 0.259, 'base_keyboard': 0.346, 'base_guitar': 0.233, 'base_bass': 0.758, 'base_drums': 0.441, 'rocky_multi_all': 0.256, 'rocky_multi_four': 0.32, 'rocky_keyboard': 0.62, 'rocky_guitar': 0.374, 'rocky_bass': 0.897, 'rocky_drums': 0.476, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.983, 'db_after': 0.983, 'oor_guitar': 0, 'notes_guitar': 2541, 'oor_bass': 0, 'notes_bass': 1325, 'oor_keyboard': 0, 'notes_keyboard': 3384, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P008 {'base_multi_all': 0.36, 'base_multi_four': 0.373, 'base_keyboard': 0.0, 'base_guitar': 0.621, 'base_bass': 0.892, 'base_drums': 0.497, 'rocky_multi_all': 0.497, 'rocky_multi_four': 0.511, 'rocky_keyboard': 0.78, 'rocky_guitar': 0.565, 'rocky_bass': 0.969, 'rocky_drums': 0.594, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.989, 'db_after': 0.989, 'oor_guitar': 0, 'notes_guitar': 3864, 'oor_bass': 0, 'notes_bass': 578, 'oor_keyboard': 0, 'notes_keyboard': 2246, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P009 {'base_multi_all': 0.146, 'base_multi_four': 0.161, 'base_keyboard': 0.016, 'base_guitar': 0.492, 'base_bass': 0.827, 'base_drums': 0.395, 'rocky_multi_all': 0.309, 'rocky_multi_four': 0.341, 'rocky_keyboard': 0.653, 'rocky_guitar': 0.53, 'rocky_bass': 0.705, 'rocky_drums': 0.377, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.957, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 2977, 'oor_bass': 0, 'notes_bass': 576, 'oor_keyboard': 0, 'notes_keyboard': 1037, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P010 {'base_multi_all': 0.119, 'base_multi_four': 0.136, 'base_keyboard': 0.043, 'base_guitar': 0.138, 'base_bass': 0.355, 'base_drums': 0.355, 'rocky_multi_all': 0.151, 'rocky_multi_four': 0.17, 'rocky_keyboard': 0.434, 'rocky_guitar': 0.142, 'rocky_bass': 0.592, 'rocky_drums': 0.375, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.995, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 1760, 'oor_bass': 0, 'notes_bass': 941, 'oor_keyboard': 0, 'notes_keyboard': 2303, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P011 {'base_multi_all': 0.137, 'base_multi_four': 0.164, 'base_keyboard': 0.061, 'base_guitar': 0.128, 'base_bass': 0.457, 'base_drums': 0.491, 'rocky_multi_all': 0.192, 'rocky_multi_four': 0.227, 'rocky_keyboard': 0.216, 'rocky_guitar': 0.298, 'rocky_bass': 0.457, 'rocky_drums': 0.54, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.995, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 1943, 'oor_bass': 0, 'notes_bass': 442, 'oor_keyboard': 0, 'notes_keyboard': 493, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P012 {'base_multi_all': 0.381, 'base_multi_four': 0.397, 'base_keyboard': 0.0, 'base_guitar': 0.486, 'base_bass': 0.691, 'base_drums': 0.729, 'rocky_multi_all': 0.441, 'rocky_multi_four': 0.452, 'rocky_keyboard': 0.921, 'rocky_guitar': 0.516, 'rocky_bass': 0.673, 'rocky_drums': 0.793, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.995, 'db_after': 0.989, 'oor_guitar': 0, 'notes_guitar': 3592, 'oor_bass': 0, 'notes_bass': 859, 'oor_keyboard': 0, 'notes_keyboard': 758, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P013 {'base_multi_all': 0.212, 'base_multi_four': 0.23, 'base_keyboard': 0.621, 'base_guitar': 0.312, 'base_bass': 0.961, 'base_drums': 0.652, 'rocky_multi_all': 0.248, 'rocky_multi_four': 0.259, 'rocky_keyboard': 0.732, 'rocky_guitar': 0.476, 'rocky_bass': 0.972, 'rocky_drums': 0.678, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 1495, 'oor_bass': 0, 'notes_bass': 628, 'oor_keyboard': 0, 'notes_keyboard': 2011, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P014 {'base_multi_all': 0.145, 'base_multi_four': 0.162, 'base_keyboard': 0.089, 'base_guitar': 0.233, 'base_bass': 0.501, 'base_drums': 0.525, 'rocky_multi_all': 0.144, 'rocky_multi_four': 0.153, 'rocky_keyboard': 0.735, 'rocky_guitar': 0.112, 'rocky_bass': 0.445, 'rocky_drums': 0.524, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 4667, 'oor_bass': 0, 'notes_bass': 822, 'oor_keyboard': 0, 'notes_keyboard': 1930, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P015 {'base_multi_all': 0.116, 'base_multi_four': 0.173, 'base_keyboard': None, 'base_guitar': 0.099, 'base_bass': 0.122, 'base_drums': 0.376, 'rocky_multi_all': 0.087, 'rocky_multi_four': 0.128, 'rocky_keyboard': None, 'rocky_guitar': 0.086, 'rocky_bass': 0.18, 'rocky_drums': 0.278, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 102, 'notes_guitar': 1494, 'oor_bass': 0, 'notes_bass': 198, 'oor_keyboard': 0, 'notes_keyboard': 3197, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P016 {'base_multi_all': 0.185, 'base_multi_four': 0.203, 'base_keyboard': 0.352, 'base_guitar': 0.123, 'base_bass': 0.4, 'base_drums': 0.552, 'rocky_multi_all': 0.172, 'rocky_multi_four': 0.192, 'rocky_keyboard': 0.533, 'rocky_guitar': 0.175, 'rocky_bass': 0.363, 'rocky_drums': 0.443, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 3649, 'oor_bass': 0, 'notes_bass': 841, 'oor_keyboard': 0, 'notes_keyboard': 3242, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P017 {'base_multi_all': 0.176, 'base_multi_four': 0.196, 'base_keyboard': 0.0, 'base_guitar': 0.486, 'base_bass': 0.897, 'base_drums': 0.49, 'rocky_multi_all': 0.219, 'rocky_multi_four': 0.245, 'rocky_keyboard': 0.422, 'rocky_guitar': 0.459, 'rocky_bass': 0.71, 'rocky_drums': 0.543, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.989, 'db_after': 0.995, 'oor_guitar': 0, 'notes_guitar': 5399, 'oor_bass': 0, 'notes_bass': 576, 'oor_keyboard': 0, 'notes_keyboard': 1604, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P018 {'base_multi_all': 0.121, 'base_multi_four': 0.129, 'base_keyboard': 0.0, 'base_guitar': 0.47, 'base_bass': 0.925, 'base_drums': 0.347, 'rocky_multi_all': 0.099, 'rocky_multi_four': 0.11, 'rocky_keyboard': 0.53, 'rocky_guitar': 0.469, 'rocky_bass': 0.922, 'rocky_drums': 0.311, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 1837, 'oor_bass': 0, 'notes_bass': 922, 'oor_keyboard': 0, 'notes_keyboard': 1941, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P019 {'base_multi_all': 0.087, 'base_multi_four': 0.127, 'base_keyboard': 0.0, 'base_guitar': 0.117, 'base_bass': 0.655, 'base_drums': 0.297, 'rocky_multi_all': 0.163, 'rocky_multi_four': 0.238, 'rocky_keyboard': 0.686, 'rocky_guitar': 0.127, 'rocky_bass': 0.863, 'rocky_drums': 0.309, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.997, 'db_after': 0.997, 'oor_guitar': 0, 'notes_guitar': 2616, 'oor_bass': 0, 'notes_bass': 1383, 'oor_keyboard': 0, 'notes_keyboard': 5483, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P020 {'base_multi_all': 0.27, 'base_multi_four': 0.324, 'base_keyboard': 0.442, 'base_guitar': 0.153, 'base_bass': 0.871, 'base_drums': 0.526, 'rocky_multi_all': 0.237, 'rocky_multi_four': 0.304, 'rocky_keyboard': 0.513, 'rocky_guitar': 0.533, 'rocky_bass': 0.989, 'rocky_drums': 0.523, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 0.996, 'oor_guitar': 0, 'notes_guitar': 1087, 'oor_bass': 0, 'notes_bass': 462, 'oor_keyboard': 0, 'notes_keyboard': 1652, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P021 {'base_multi_all': 0.181, 'base_multi_four': 0.264, 'base_keyboard': 0.0, 'base_guitar': 0.166, 'base_bass': 0.884, 'base_drums': 0.493, 'rocky_multi_all': 0.128, 'rocky_multi_four': 0.161, 'rocky_keyboard': 0.065, 'rocky_guitar': 0.159, 'rocky_bass': 0.82, 'rocky_drums': 0.39, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.995, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 4109, 'oor_bass': 0, 'notes_bass': 821, 'oor_keyboard': 0, 'notes_keyboard': 2862, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P022 {'base_multi_all': 0.158, 'base_multi_four': 0.197, 'base_keyboard': 0.095, 'base_guitar': 0.057, 'base_bass': 0.512, 'base_drums': 0.297, 'rocky_multi_all': 0.136, 'rocky_multi_four': 0.178, 'rocky_keyboard': 0.193, 'rocky_guitar': 0.238, 'rocky_bass': 0.829, 'rocky_drums': 0.148, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.987, 'db_after': 0.482, 'oor_guitar': 0, 'notes_guitar': 1900, 'oor_bass': 0, 'notes_bass': 672, 'oor_keyboard': 0, 'notes_keyboard': 1711, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P023 {'base_multi_all': 0.174, 'base_multi_four': 0.206, 'base_keyboard': 0.243, 'base_guitar': 0.2, 'base_bass': 0.725, 'base_drums': 0.38, 'rocky_multi_all': 0.234, 'rocky_multi_four': 0.289, 'rocky_keyboard': 0.633, 'rocky_guitar': 0.397, 'rocky_bass': 0.837, 'rocky_drums': 0.519, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.995, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 3064, 'oor_bass': 0, 'notes_bass': 858, 'oor_keyboard': 0, 'notes_keyboard': 2533, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P024 {'base_multi_all': 0.067, 'base_multi_four': 0.09, 'base_keyboard': 0.0, 'base_guitar': None, 'base_bass': 0.598, 'base_drums': 0.187, 'rocky_multi_all': 0.149, 'rocky_multi_four': 0.173, 'rocky_keyboard': 0.699, 'rocky_guitar': None, 'rocky_bass': 0.638, 'rocky_drums': 0.246, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 33, 'notes_guitar': 2052, 'oor_bass': 6, 'notes_bass': 863, 'oor_keyboard': 0, 'notes_keyboard': 3512, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P025 {'base_multi_all': 0.174, 'base_multi_four': 0.215, 'base_keyboard': 0.197, 'base_guitar': 0.334, 'base_bass': 0.72, 'base_drums': 0.399, 'rocky_multi_all': 0.173, 'rocky_multi_four': 0.208, 'rocky_keyboard': 0.413, 'rocky_guitar': 0.661, 'rocky_bass': 0.668, 'rocky_drums': 0.083, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.995, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 3027, 'oor_bass': 0, 'notes_bass': 613, 'oor_keyboard': 0, 'notes_keyboard': 1862, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P026 {'base_multi_all': 0.296, 'base_multi_four': 0.315, 'base_keyboard': None, 'base_guitar': 0.292, 'base_bass': 0.582, 'base_drums': 0.745, 'rocky_multi_all': 0.27, 'rocky_multi_four': 0.28, 'rocky_keyboard': None, 'rocky_guitar': 0.243, 'rocky_bass': 0.449, 'rocky_drums': 0.773, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 1915, 'oor_bass': 0, 'notes_bass': 836, 'oor_keyboard': 0, 'notes_keyboard': 788, 'original_parts': 'bass|drums|guitar', 'generated': 'piano'}
+RWC_P027 {'base_multi_all': 0.141, 'base_multi_four': 0.169, 'base_keyboard': 0.316, 'base_guitar': 0.058, 'base_bass': 0.311, 'base_drums': 0.322, 'rocky_multi_all': 0.134, 'rocky_multi_four': 0.148, 'rocky_keyboard': 0.634, 'rocky_guitar': 0.065, 'rocky_bass': 0.528, 'rocky_drums': 0.24, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.997, 'db_after': 0.997, 'oor_guitar': 0, 'notes_guitar': 1729, 'oor_bass': 0, 'notes_bass': 364, 'oor_keyboard': 0, 'notes_keyboard': 1394, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P028 {'base_multi_all': 0.074, 'base_multi_four': 0.077, 'base_keyboard': 0.004, 'base_guitar': 0.194, 'base_bass': 0.808, 'base_drums': 0.032, 'rocky_multi_all': 0.125, 'rocky_multi_four': 0.138, 'rocky_keyboard': 0.364, 'rocky_guitar': 0.202, 'rocky_bass': 0.875, 'rocky_drums': 0.09, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.995, 'db_after': 0.995, 'oor_guitar': 0, 'notes_guitar': 3142, 'oor_bass': 0, 'notes_bass': 1033, 'oor_keyboard': 0, 'notes_keyboard': 2323, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P029 {'base_multi_all': 0.048, 'base_multi_four': 0.054, 'base_keyboard': 0.0, 'base_guitar': 0.065, 'base_bass': 0.246, 'base_drums': 0.117, 'rocky_multi_all': 0.067, 'rocky_multi_four': 0.073, 'rocky_keyboard': 0.13, 'rocky_guitar': 0.101, 'rocky_bass': 0.326, 'rocky_drums': 0.113, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.994, 'db_after': 0.994, 'oor_guitar': 0, 'notes_guitar': 1911, 'oor_bass': 0, 'notes_bass': 422, 'oor_keyboard': 0, 'notes_keyboard': 1909, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P030 {'base_multi_all': 0.283, 'base_multi_four': 0.387, 'base_keyboard': 0.0, 'base_guitar': 0.114, 'base_bass': 0.578, 'base_drums': 0.747, 'rocky_multi_all': 0.3, 'rocky_multi_four': 0.401, 'rocky_keyboard': 0.835, 'rocky_guitar': 0.378, 'rocky_bass': 0.724, 'rocky_drums': 0.634, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.988, 'db_after': 0.994, 'oor_guitar': 0, 'notes_guitar': 1423, 'oor_bass': 0, 'notes_bass': 130, 'oor_keyboard': 0, 'notes_keyboard': 1746, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P031 {'base_multi_all': 0.129, 'base_multi_four': 0.151, 'base_keyboard': 0.0, 'base_guitar': 0.124, 'base_bass': 0.215, 'base_drums': 0.362, 'rocky_multi_all': 0.119, 'rocky_multi_four': 0.143, 'rocky_keyboard': 0.154, 'rocky_guitar': 0.189, 'rocky_bass': 0.153, 'rocky_drums': 0.294, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.988, 'db_after': 0.992, 'oor_guitar': 42, 'notes_guitar': 2580, 'oor_bass': 0, 'notes_bass': 1030, 'oor_keyboard': 0, 'notes_keyboard': 1316, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P032 {'base_multi_all': 0.446, 'base_multi_four': 0.473, 'base_keyboard': 0.0, 'base_guitar': 0.48, 'base_bass': 0.954, 'base_drums': 0.544, 'rocky_multi_all': 0.395, 'rocky_multi_four': 0.416, 'rocky_keyboard': 0.0, 'rocky_guitar': 0.415, 'rocky_bass': 0.96, 'rocky_drums': 0.435, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.996, 'db_after': 0.996, 'oor_guitar': 0, 'notes_guitar': 2250, 'oor_bass': 0, 'notes_bass': 925, 'oor_keyboard': 0, 'notes_keyboard': 1157, 'original_parts': 'bass|drums|guitar', 'generated': 'piano'}
+RWC_P033 {'base_multi_all': 0.3, 'base_multi_four': 0.325, 'base_keyboard': None, 'base_guitar': 0.298, 'base_bass': 0.835, 'base_drums': 0.597, 'rocky_multi_all': 0.279, 'rocky_multi_four': 0.315, 'rocky_keyboard': None, 'rocky_guitar': 0.392, 'rocky_bass': 0.668, 'rocky_drums': 0.581, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.988, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 1497, 'oor_bass': 0, 'notes_bass': 1001, 'oor_keyboard': 0, 'notes_keyboard': 2017, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P034 {'base_multi_all': 0.181, 'base_multi_four': 0.207, 'base_keyboard': 0.608, 'base_guitar': 0.206, 'base_bass': 0.795, 'base_drums': 0.173, 'rocky_multi_all': 0.255, 'rocky_multi_four': 0.29, 'rocky_keyboard': 0.634, 'rocky_guitar': 0.518, 'rocky_bass': 0.721, 'rocky_drums': 0.199, 'align_method': 'beat_fix', 'meter': '9/8', 'db_before': 0.834, 'db_after': 0.176, 'oor_guitar': 203, 'notes_guitar': 990, 'oor_bass': 0, 'notes_bass': 525, 'oor_keyboard': 0, 'notes_keyboard': 1538, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P035 {'base_multi_all': 0.291, 'base_multi_four': 0.317, 'base_keyboard': 0.0, 'base_guitar': 0.422, 'base_bass': 0.799, 'base_drums': 0.461, 'rocky_multi_all': 0.291, 'rocky_multi_four': 0.335, 'rocky_keyboard': 0.06, 'rocky_guitar': 0.385, 'rocky_bass': 0.688, 'rocky_drums': 0.583, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.984, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 1304, 'oor_bass': 0, 'notes_bass': 729, 'oor_keyboard': 0, 'notes_keyboard': 1217, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P036 {'base_multi_all': 0.224, 'base_multi_four': 0.246, 'base_keyboard': 0.0, 'base_guitar': 0.449, 'base_bass': 0.676, 'base_drums': 0.345, 'rocky_multi_all': 0.227, 'rocky_multi_four': 0.256, 'rocky_keyboard': 0.009, 'rocky_guitar': 0.532, 'rocky_bass': 0.533, 'rocky_drums': 0.347, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.98, 'db_after': 0.991, 'oor_guitar': 0, 'notes_guitar': 4026, 'oor_bass': 0, 'notes_bass': 1030, 'oor_keyboard': 0, 'notes_keyboard': 1544, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P037 {'base_multi_all': 0.319, 'base_multi_four': 0.352, 'base_keyboard': 0.0, 'base_guitar': 0.521, 'base_bass': 0.729, 'base_drums': 0.344, 'rocky_multi_all': 0.339, 'rocky_multi_four': 0.368, 'rocky_keyboard': 0.037, 'rocky_guitar': 0.519, 'rocky_bass': 0.679, 'rocky_drums': 0.406, 'align_method': 'beat_fix', 'meter': '3/4', 'db_before': 0.659, 'db_after': 0.266, 'oor_guitar': 0, 'notes_guitar': 2154, 'oor_bass': 0, 'notes_bass': 1067, 'oor_keyboard': 0, 'notes_keyboard': 1133, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P038 {'base_multi_all': 0.259, 'base_multi_four': 0.279, 'base_keyboard': 0.427, 'base_guitar': 0.305, 'base_bass': 0.746, 'base_drums': 0.586, 'rocky_multi_all': 0.309, 'rocky_multi_four': 0.335, 'rocky_keyboard': 0.56, 'rocky_guitar': 0.478, 'rocky_bass': 0.724, 'rocky_drums': 0.684, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.156, 'db_after': 0.076, 'oor_guitar': 0, 'notes_guitar': 2291, 'oor_bass': 0, 'notes_bass': 965, 'oor_keyboard': 0, 'notes_keyboard': 1265, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P039 {'base_multi_all': 0.13, 'base_multi_four': 0.15, 'base_keyboard': 0.0, 'base_guitar': 0.395, 'base_bass': 0.725, 'base_drums': 0.473, 'rocky_multi_all': 0.156, 'rocky_multi_four': 0.183, 'rocky_keyboard': 0.479, 'rocky_guitar': 0.402, 'rocky_bass': 0.53, 'rocky_drums': 0.499, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.97, 'db_after': 0.976, 'oor_guitar': 0, 'notes_guitar': 3715, 'oor_bass': 0, 'notes_bass': 386, 'oor_keyboard': 0, 'notes_keyboard': 1657, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P040 {'base_multi_all': 0.223, 'base_multi_four': 0.249, 'base_keyboard': 0.546, 'base_guitar': 0.309, 'base_bass': 0.733, 'base_drums': 0.469, 'rocky_multi_all': 0.203, 'rocky_multi_four': 0.236, 'rocky_keyboard': 0.341, 'rocky_guitar': 0.305, 'rocky_bass': 0.485, 'rocky_drums': 0.476, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.995, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 2141, 'oor_bass': 0, 'notes_bass': 654, 'oor_keyboard': 0, 'notes_keyboard': 2004, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P041 {'base_multi_all': 0.32, 'base_multi_four': 0.351, 'base_keyboard': None, 'base_guitar': 0.593, 'base_bass': 0.006, 'base_drums': 0.668, 'rocky_multi_all': 0.329, 'rocky_multi_four': 0.366, 'rocky_keyboard': None, 'rocky_guitar': 0.651, 'rocky_bass': 0.255, 'rocky_drums': 0.733, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 3983, 'oor_bass': 0, 'notes_bass': 987, 'oor_keyboard': 0, 'notes_keyboard': 332, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P042 {'base_multi_all': 0.105, 'base_multi_four': 0.122, 'base_keyboard': 0.083, 'base_guitar': 0.189, 'base_bass': 0.42, 'base_drums': 0.14, 'rocky_multi_all': 0.151, 'rocky_multi_four': 0.176, 'rocky_keyboard': 0.518, 'rocky_guitar': 0.339, 'rocky_bass': 0.412, 'rocky_drums': 0.212, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 4395, 'oor_bass': 0, 'notes_bass': 793, 'oor_keyboard': 0, 'notes_keyboard': 2098, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P043 {'base_multi_all': 0.359, 'base_multi_four': 0.426, 'base_keyboard': 0.017, 'base_guitar': 0.379, 'base_bass': 0.94, 'base_drums': 0.685, 'rocky_multi_all': 0.394, 'rocky_multi_four': 0.475, 'rocky_keyboard': 0.54, 'rocky_guitar': 0.402, 'rocky_bass': 0.976, 'rocky_drums': 0.709, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.982, 'db_after': 0.605, 'oor_guitar': 0, 'notes_guitar': 2242, 'oor_bass': 0, 'notes_bass': 804, 'oor_keyboard': 0, 'notes_keyboard': 1532, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P044 {'base_multi_all': 0.109, 'base_multi_four': 0.127, 'base_keyboard': 0.055, 'base_guitar': 0.196, 'base_bass': 0.511, 'base_drums': 0.209, 'rocky_multi_all': 0.197, 'rocky_multi_four': 0.214, 'rocky_keyboard': 0.581, 'rocky_guitar': 0.26, 'rocky_bass': 0.442, 'rocky_drums': 0.361, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 2124, 'oor_bass': 0, 'notes_bass': 928, 'oor_keyboard': 0, 'notes_keyboard': 2817, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P045 {'base_multi_all': 0.242, 'base_multi_four': 0.266, 'base_keyboard': None, 'base_guitar': 0.422, 'base_bass': 0.789, 'base_drums': 0.489, 'rocky_multi_all': 0.306, 'rocky_multi_four': 0.334, 'rocky_keyboard': None, 'rocky_guitar': 0.503, 'rocky_bass': 0.573, 'rocky_drums': 0.533, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 3280, 'oor_bass': 0, 'notes_bass': 501, 'oor_keyboard': 0, 'notes_keyboard': 681, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P046 {'base_multi_all': 0.064, 'base_multi_four': 0.087, 'base_keyboard': 0.0, 'base_guitar': 0.008, 'base_bass': 0.006, 'base_drums': 0.278, 'rocky_multi_all': 0.309, 'rocky_multi_four': 0.332, 'rocky_keyboard': 0.365, 'rocky_guitar': 0.463, 'rocky_bass': 0.565, 'rocky_drums': 0.466, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 4397, 'oor_bass': 0, 'notes_bass': 681, 'oor_keyboard': 0, 'notes_keyboard': 1719, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P047 {'base_multi_all': 0.138, 'base_multi_four': 0.146, 'base_keyboard': 0.0, 'base_guitar': 0.524, 'base_bass': 0.776, 'base_drums': 0.695, 'rocky_multi_all': 0.155, 'rocky_multi_four': 0.161, 'rocky_keyboard': 0.451, 'rocky_guitar': 0.456, 'rocky_bass': 0.716, 'rocky_drums': 0.741, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 3825, 'oor_bass': 0, 'notes_bass': 439, 'oor_keyboard': 0, 'notes_keyboard': 1452, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P048 {'base_multi_all': 0.027, 'base_multi_four': 0.038, 'base_keyboard': 0.075, 'base_guitar': 0.047, 'base_bass': 0.248, 'base_drums': 0.085, 'rocky_multi_all': 0.076, 'rocky_multi_four': 0.09, 'rocky_keyboard': 0.26, 'rocky_guitar': 0.179, 'rocky_bass': 0.785, 'rocky_drums': 0.164, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.995, 'db_after': 0.995, 'oor_guitar': 0, 'notes_guitar': 2922, 'oor_bass': 0, 'notes_bass': 525, 'oor_keyboard': 0, 'notes_keyboard': 1984, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P049 {'base_multi_all': 0.095, 'base_multi_four': 0.107, 'base_keyboard': 0.246, 'base_guitar': 0.326, 'base_bass': 0.835, 'base_drums': 0.144, 'rocky_multi_all': 0.118, 'rocky_multi_four': 0.133, 'rocky_keyboard': 0.7, 'rocky_guitar': 0.469, 'rocky_bass': 0.888, 'rocky_drums': 0.15, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.995, 'db_after': 0.995, 'oor_guitar': 0, 'notes_guitar': 2580, 'oor_bass': 0, 'notes_bass': 704, 'oor_keyboard': 0, 'notes_keyboard': 3052, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P050 {'base_multi_all': 0.22, 'base_multi_four': 0.286, 'base_keyboard': 0.183, 'base_guitar': 0.321, 'base_bass': 0.618, 'base_drums': 0.641, 'rocky_multi_all': 0.221, 'rocky_multi_four': 0.282, 'rocky_keyboard': 0.594, 'rocky_guitar': 0.35, 'rocky_bass': 0.412, 'rocky_drums': 0.639, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 4461, 'oor_bass': 0, 'notes_bass': 548, 'oor_keyboard': 0, 'notes_keyboard': 1331, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P051 {'base_multi_all': 0.234, 'base_multi_four': 0.25, 'base_keyboard': 0.0, 'base_guitar': 0.485, 'base_bass': 0.835, 'base_drums': 0.735, 'rocky_multi_all': 0.261, 'rocky_multi_four': 0.276, 'rocky_keyboard': 0.581, 'rocky_guitar': 0.476, 'rocky_bass': 0.638, 'rocky_drums': 0.72, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.997, 'db_after': 0.993, 'oor_guitar': 0, 'notes_guitar': 5401, 'oor_bass': 0, 'notes_bass': 763, 'oor_keyboard': 0, 'notes_keyboard': 1947, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P052 {'base_multi_all': 0.14, 'base_multi_four': 0.166, 'base_keyboard': 0.0, 'base_guitar': 0.412, 'base_bass': 0.736, 'base_drums': 0.254, 'rocky_multi_all': 0.196, 'rocky_multi_four': 0.226, 'rocky_keyboard': 0.639, 'rocky_guitar': 0.378, 'rocky_bass': 0.869, 'rocky_drums': 0.275, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 2777, 'oor_bass': 0, 'notes_bass': 625, 'oor_keyboard': 0, 'notes_keyboard': 3045, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P053 {'base_multi_all': 0.083, 'base_multi_four': 0.093, 'base_keyboard': 0.397, 'base_guitar': 0.31, 'base_bass': 0.592, 'base_drums': 0.189, 'rocky_multi_all': 0.105, 'rocky_multi_four': 0.112, 'rocky_keyboard': 0.062, 'rocky_guitar': 0.284, 'rocky_bass': 0.71, 'rocky_drums': 0.259, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.996, 'db_after': 0.991, 'oor_guitar': 0, 'notes_guitar': 5691, 'oor_bass': 0, 'notes_bass': 460, 'oor_keyboard': 0, 'notes_keyboard': 2094, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P054 {'base_multi_all': 0.166, 'base_multi_four': 0.19, 'base_keyboard': 0.107, 'base_guitar': 0.394, 'base_bass': 0.837, 'base_drums': 0.626, 'rocky_multi_all': 0.177, 'rocky_multi_four': 0.199, 'rocky_keyboard': 0.372, 'rocky_guitar': 0.355, 'rocky_bass': 0.909, 'rocky_drums': 0.659, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.995, 'db_after': 0.995, 'oor_guitar': 0, 'notes_guitar': 6398, 'oor_bass': 0, 'notes_bass': 796, 'oor_keyboard': 0, 'notes_keyboard': 1625, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P055 {'base_multi_all': 0.127, 'base_multi_four': 0.137, 'base_keyboard': 0.612, 'base_guitar': 0.399, 'base_bass': 0.656, 'base_drums': 0.612, 'rocky_multi_all': 0.164, 'rocky_multi_four': 0.19, 'rocky_keyboard': 0.713, 'rocky_guitar': 0.433, 'rocky_bass': 0.409, 'rocky_drums': 0.778, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.986, 'db_after': 0.986, 'oor_guitar': 0, 'notes_guitar': 3041, 'oor_bass': 0, 'notes_bass': 418, 'oor_keyboard': 0, 'notes_keyboard': 1899, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P056 {'base_multi_all': 0.113, 'base_multi_four': 0.123, 'base_keyboard': None, 'base_guitar': 0.236, 'base_bass': 0.426, 'base_drums': 0.242, 'rocky_multi_all': 0.112, 'rocky_multi_four': 0.123, 'rocky_keyboard': None, 'rocky_guitar': 0.268, 'rocky_bass': 0.535, 'rocky_drums': 0.154, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 5043, 'oor_bass': 0, 'notes_bass': 540, 'oor_keyboard': 0, 'notes_keyboard': 1098, 'original_parts': 'bass|drums|guitar', 'generated': 'piano'}
+RWC_P057 {'base_multi_all': 0.18, 'base_multi_four': 0.227, 'base_keyboard': 0.0, 'base_guitar': None, 'base_bass': 0.853, 'base_drums': 0.449, 'rocky_multi_all': 0.239, 'rocky_multi_four': 0.301, 'rocky_keyboard': 0.651, 'rocky_guitar': None, 'rocky_bass': 0.757, 'rocky_drums': 0.477, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.933, 'db_after': 0.959, 'oor_guitar': 0, 'notes_guitar': 436, 'oor_bass': 0, 'notes_bass': 382, 'oor_keyboard': 0, 'notes_keyboard': 1239, 'original_parts': 'bass|drums|piano', 'generated': 'guitar'}
+RWC_P058 {'base_multi_all': 0.061, 'base_multi_four': 0.077, 'base_keyboard': 0.38, 'base_guitar': None, 'base_bass': 0.977, 'base_drums': 0.034, 'rocky_multi_all': 0.165, 'rocky_multi_four': 0.202, 'rocky_keyboard': 0.552, 'rocky_guitar': None, 'rocky_bass': 0.971, 'rocky_drums': 0.309, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 1319, 'oor_bass': 0, 'notes_bass': 730, 'oor_keyboard': 0, 'notes_keyboard': 3724, 'original_parts': 'bass|drums|piano', 'generated': 'guitar'}
+RWC_P059 {'base_multi_all': 0.121, 'base_multi_four': 0.13, 'base_keyboard': 0.267, 'base_guitar': 0.27, 'base_bass': 0.731, 'base_drums': 0.229, 'rocky_multi_all': 0.185, 'rocky_multi_four': 0.2, 'rocky_keyboard': 0.421, 'rocky_guitar': 0.188, 'rocky_bass': 0.621, 'rocky_drums': 0.436, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.987, 'db_after': 0.994, 'oor_guitar': 0, 'notes_guitar': 3486, 'oor_bass': 0, 'notes_bass': 261, 'oor_keyboard': 0, 'notes_keyboard': 1354, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P060 {'base_multi_all': 0.222, 'base_multi_four': 0.241, 'base_keyboard': None, 'base_guitar': 0.366, 'base_bass': 0.807, 'base_drums': 0.392, 'rocky_multi_all': 0.185, 'rocky_multi_four': 0.195, 'rocky_keyboard': None, 'rocky_guitar': 0.394, 'rocky_bass': 0.669, 'rocky_drums': 0.208, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 50, 'notes_guitar': 2705, 'oor_bass': 0, 'notes_bass': 522, 'oor_keyboard': 0, 'notes_keyboard': 219, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P061 {'base_multi_all': 0.32, 'base_multi_four': 0.476, 'base_keyboard': None, 'base_guitar': 0.188, 'base_bass': 0.94, 'base_drums': 0.79, 'rocky_multi_all': 0.333, 'rocky_multi_four': 0.456, 'rocky_keyboard': None, 'rocky_guitar': 0.339, 'rocky_bass': 0.79, 'rocky_drums': 0.82, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 2647, 'oor_bass': 0, 'notes_bass': 664, 'oor_keyboard': 0, 'notes_keyboard': 2124, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P062 {'base_multi_all': 0.261, 'base_multi_four': 0.308, 'base_keyboard': 0.175, 'base_guitar': 0.059, 'base_bass': 0.976, 'base_drums': 0.675, 'rocky_multi_all': 0.231, 'rocky_multi_four': 0.281, 'rocky_keyboard': 0.578, 'rocky_guitar': 0.045, 'rocky_bass': 0.957, 'rocky_drums': 0.52, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 2213, 'oor_bass': 0, 'notes_bass': 449, 'oor_keyboard': 0, 'notes_keyboard': 1279, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P063 {'base_multi_all': 0.266, 'base_multi_four': 0.338, 'base_keyboard': None, 'base_guitar': 0.159, 'base_bass': 0.82, 'base_drums': 0.663, 'rocky_multi_all': 0.229, 'rocky_multi_four': 0.303, 'rocky_keyboard': None, 'rocky_guitar': 0.33, 'rocky_bass': 0.808, 'rocky_drums': 0.539, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.992, 'db_after': 0.992, 'oor_guitar': 0, 'notes_guitar': 2446, 'oor_bass': 0, 'notes_bass': 952, 'oor_keyboard': 0, 'notes_keyboard': 1573, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P064 {'base_multi_all': 0.232, 'base_multi_four': 0.248, 'base_keyboard': 0.0, 'base_guitar': 0.358, 'base_bass': 0.589, 'base_drums': 0.464, 'rocky_multi_all': 0.218, 'rocky_multi_four': 0.253, 'rocky_keyboard': 0.176, 'rocky_guitar': 0.284, 'rocky_bass': 0.502, 'rocky_drums': 0.641, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.996, 'db_after': 0.991, 'oor_guitar': 0, 'notes_guitar': 3968, 'oor_bass': 0, 'notes_bass': 498, 'oor_keyboard': 0, 'notes_keyboard': 1462, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P065 {'base_multi_all': 0.229, 'base_multi_four': 0.282, 'base_keyboard': 0.0, 'base_guitar': 0.418, 'base_bass': 0.906, 'base_drums': 0.476, 'rocky_multi_all': 0.265, 'rocky_multi_four': 0.324, 'rocky_keyboard': 0.914, 'rocky_guitar': 0.698, 'rocky_bass': 0.168, 'rocky_drums': 0.48, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.986, 'db_after': 0.986, 'oor_guitar': 0, 'notes_guitar': 1070, 'oor_bass': 0, 'notes_bass': 274, 'oor_keyboard': 0, 'notes_keyboard': 1068, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P066 {'base_multi_all': 0.334, 'base_multi_four': 0.379, 'base_keyboard': 0.726, 'base_guitar': 0.193, 'base_bass': 0.953, 'base_drums': 0.733, 'rocky_multi_all': 0.367, 'rocky_multi_four': 0.44, 'rocky_keyboard': 0.857, 'rocky_guitar': 0.543, 'rocky_bass': 0.646, 'rocky_drums': 0.729, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.96, 'db_after': 0.99, 'oor_guitar': 8, 'notes_guitar': 1312, 'oor_bass': 0, 'notes_bass': 256, 'oor_keyboard': 0, 'notes_keyboard': 1517, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P067 {'base_multi_all': 0.32, 'base_multi_four': 0.419, 'base_keyboard': 0.774, 'base_guitar': 0.156, 'base_bass': 0.862, 'base_drums': 0.633, 'rocky_multi_all': 0.373, 'rocky_multi_four': 0.485, 'rocky_keyboard': 0.82, 'rocky_guitar': 0.298, 'rocky_bass': 0.599, 'rocky_drums': 0.76, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.941, 'db_after': 0.994, 'oor_guitar': 0, 'notes_guitar': 412, 'oor_bass': 0, 'notes_bass': 222, 'oor_keyboard': 0, 'notes_keyboard': 1138, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P068 {'base_multi_all': 0.243, 'base_multi_four': 0.266, 'base_keyboard': 0.57, 'base_guitar': 0.501, 'base_bass': 0.822, 'base_drums': 0.741, 'rocky_multi_all': 0.275, 'rocky_multi_four': 0.316, 'rocky_keyboard': 0.896, 'rocky_guitar': 0.556, 'rocky_bass': 0.658, 'rocky_drums': 0.781, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.956, 'db_after': 0.927, 'oor_guitar': 0, 'notes_guitar': 2793, 'oor_bass': 0, 'notes_bass': 332, 'oor_keyboard': 0, 'notes_keyboard': 1804, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P069 {'base_multi_all': 0.281, 'base_multi_four': 0.33, 'base_keyboard': 0.391, 'base_guitar': 0.174, 'base_bass': 0.891, 'base_drums': 0.478, 'rocky_multi_all': 0.268, 'rocky_multi_four': 0.326, 'rocky_keyboard': 0.335, 'rocky_guitar': 0.371, 'rocky_bass': 0.723, 'rocky_drums': 0.493, 'align_method': 'beat_fix', 'meter': '8/4', 'db_before': 0.942, 'db_after': 0.95, 'oor_guitar': 0, 'notes_guitar': 2309, 'oor_bass': 0, 'notes_bass': 438, 'oor_keyboard': 0, 'notes_keyboard': 1869, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P070 {'base_multi_all': 0.215, 'base_multi_four': 0.24, 'base_keyboard': 0.0, 'base_guitar': 0.549, 'base_bass': 0.756, 'base_drums': 0.804, 'rocky_multi_all': 0.248, 'rocky_multi_four': 0.266, 'rocky_keyboard': 0.416, 'rocky_guitar': 0.352, 'rocky_bass': 0.51, 'rocky_drums': 0.809, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.995, 'db_after': 0.99, 'oor_guitar': 143, 'notes_guitar': 2432, 'oor_bass': 0, 'notes_bass': 630, 'oor_keyboard': 0, 'notes_keyboard': 1649, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P081 {'base_multi_all': 0.116, 'base_multi_four': 0.132, 'base_keyboard': 0.0, 'base_guitar': 0.351, 'base_bass': 0.851, 'base_drums': 0.249, 'rocky_multi_all': 0.289, 'rocky_multi_four': 0.34, 'rocky_keyboard': 0.837, 'rocky_guitar': 0.457, 'rocky_bass': 0.632, 'rocky_drums': 0.403, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.994, 'db_after': 0.994, 'oor_guitar': 0, 'notes_guitar': 2301, 'oor_bass': 0, 'notes_bass': 423, 'oor_keyboard': 0, 'notes_keyboard': 1488, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P082 {'base_multi_all': 0.217, 'base_multi_four': 0.243, 'base_keyboard': 0.0, 'base_guitar': 0.32, 'base_bass': 0.714, 'base_drums': 0.689, 'rocky_multi_all': 0.154, 'rocky_multi_four': 0.181, 'rocky_keyboard': 0.187, 'rocky_guitar': 0.302, 'rocky_bass': 0.658, 'rocky_drums': 0.586, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.996, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 1783, 'oor_bass': 0, 'notes_bass': 405, 'oor_keyboard': 0, 'notes_keyboard': 2899, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P083 {'base_multi_all': 0.116, 'base_multi_four': 0.141, 'base_keyboard': 0.342, 'base_guitar': 0.0, 'base_bass': 0.553, 'base_drums': 0.191, 'rocky_multi_all': 0.222, 'rocky_multi_four': 0.25, 'rocky_keyboard': 0.651, 'rocky_guitar': 0.407, 'rocky_bass': 0.833, 'rocky_drums': 0.434, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 0.0, 'oor_guitar': 0, 'notes_guitar': 1027, 'oor_bass': 0, 'notes_bass': 491, 'oor_keyboard': 0, 'notes_keyboard': 1659, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P084 {'base_multi_all': 0.262, 'base_multi_four': 0.322, 'base_keyboard': 0.046, 'base_guitar': 0.297, 'base_bass': 0.869, 'base_drums': 0.396, 'rocky_multi_all': 0.273, 'rocky_multi_four': 0.337, 'rocky_keyboard': 0.202, 'rocky_guitar': 0.321, 'rocky_bass': 0.857, 'rocky_drums': 0.489, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.994, 'db_after': 0.997, 'oor_guitar': 0, 'notes_guitar': 2009, 'oor_bass': 0, 'notes_bass': 1141, 'oor_keyboard': 0, 'notes_keyboard': 1716, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P085 {'base_multi_all': 0.064, 'base_multi_four': 0.093, 'base_keyboard': 0.273, 'base_guitar': 0.175, 'base_bass': 0.705, 'base_drums': 0.18, 'rocky_multi_all': 0.107, 'rocky_multi_four': 0.138, 'rocky_keyboard': 0.388, 'rocky_guitar': 0.393, 'rocky_bass': 0.938, 'rocky_drums': 0.274, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.994, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 2382, 'oor_bass': 0, 'notes_bass': 588, 'oor_keyboard': 0, 'notes_keyboard': 1350, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P086 {'base_multi_all': 0.194, 'base_multi_four': 0.231, 'base_keyboard': 0.0, 'base_guitar': 0.473, 'base_bass': 0.79, 'base_drums': 0.709, 'rocky_multi_all': 0.227, 'rocky_multi_four': 0.267, 'rocky_keyboard': 0.705, 'rocky_guitar': 0.498, 'rocky_bass': 0.914, 'rocky_drums': 0.517, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.994, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 3662, 'oor_bass': 0, 'notes_bass': 522, 'oor_keyboard': 0, 'notes_keyboard': 1101, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P087 {'base_multi_all': 0.197, 'base_multi_four': 0.205, 'base_keyboard': 0.412, 'base_guitar': 0.217, 'base_bass': 0.875, 'base_drums': 0.328, 'rocky_multi_all': 0.304, 'rocky_multi_four': 0.344, 'rocky_keyboard': 0.829, 'rocky_guitar': 0.297, 'rocky_bass': 0.674, 'rocky_drums': 0.343, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.995, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 1481, 'oor_bass': 0, 'notes_bass': 277, 'oor_keyboard': 0, 'notes_keyboard': 1294, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P088 {'base_multi_all': 0.206, 'base_multi_four': 0.225, 'base_keyboard': 0.0, 'base_guitar': 0.377, 'base_bass': 0.659, 'base_drums': 0.314, 'rocky_multi_all': 0.194, 'rocky_multi_four': 0.217, 'rocky_keyboard': 0.006, 'rocky_guitar': 0.346, 'rocky_bass': 0.615, 'rocky_drums': 0.326, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.971, 'db_after': 0.933, 'oor_guitar': 0, 'notes_guitar': 2117, 'oor_bass': 0, 'notes_bass': 560, 'oor_keyboard': 0, 'notes_keyboard': 815, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P089 {'base_multi_all': 0.11, 'base_multi_four': 0.123, 'base_keyboard': 0.029, 'base_guitar': 0.272, 'base_bass': 0.788, 'base_drums': 0.444, 'rocky_multi_all': 0.133, 'rocky_multi_four': 0.133, 'rocky_keyboard': 0.582, 'rocky_guitar': 0.584, 'rocky_bass': 0.992, 'rocky_drums': 0.468, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.996, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 3308, 'oor_bass': 0, 'notes_bass': 885, 'oor_keyboard': 0, 'notes_keyboard': 2213, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P090 {'base_multi_all': 0.288, 'base_multi_four': 0.326, 'base_keyboard': 0.0, 'base_guitar': 0.531, 'base_bass': 0.838, 'base_drums': 0.693, 'rocky_multi_all': 0.349, 'rocky_multi_four': 0.375, 'rocky_keyboard': 0.485, 'rocky_guitar': 0.492, 'rocky_bass': 0.51, 'rocky_drums': 0.836, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.996, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 4725, 'oor_bass': 0, 'notes_bass': 1008, 'oor_keyboard': 0, 'notes_keyboard': 2377, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P091 {'base_multi_all': 0.225, 'base_multi_four': 0.281, 'base_keyboard': 0.407, 'base_guitar': 0.181, 'base_bass': 0.882, 'base_drums': 0.493, 'rocky_multi_all': 0.226, 'rocky_multi_four': 0.26, 'rocky_keyboard': 0.542, 'rocky_guitar': 0.166, 'rocky_bass': 0.981, 'rocky_drums': 0.397, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.996, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 1688, 'oor_bass': 0, 'notes_bass': 1050, 'oor_keyboard': 0, 'notes_keyboard': 2453, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P092 {'base_multi_all': 0.081, 'base_multi_four': 0.097, 'base_keyboard': 0.23, 'base_guitar': 0.022, 'base_bass': 0.001, 'base_drums': 0.284, 'rocky_multi_all': 0.217, 'rocky_multi_four': 0.24, 'rocky_keyboard': 0.682, 'rocky_guitar': 0.097, 'rocky_bass': 0.0, 'rocky_drums': 0.402, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.996, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 1612, 'oor_bass': 0, 'notes_bass': 907, 'oor_keyboard': 0, 'notes_keyboard': 2696, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P093 {'base_multi_all': 0.087, 'base_multi_four': 0.095, 'base_keyboard': None, 'base_guitar': 0.211, 'base_bass': 0.279, 'base_drums': 0.226, 'rocky_multi_all': 0.091, 'rocky_multi_four': 0.096, 'rocky_keyboard': None, 'rocky_guitar': 0.264, 'rocky_bass': 0.227, 'rocky_drums': 0.234, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 3540, 'oor_bass': 0, 'notes_bass': 680, 'oor_keyboard': 0, 'notes_keyboard': 886, 'original_parts': 'bass|drums|guitar', 'generated': 'piano'}
+RWC_P094 {'base_multi_all': 0.225, 'base_multi_four': 0.254, 'base_keyboard': 0.0, 'base_guitar': 0.47, 'base_bass': 0.91, 'base_drums': 0.448, 'rocky_multi_all': 0.182, 'rocky_multi_four': 0.209, 'rocky_keyboard': 0.159, 'rocky_guitar': 0.379, 'rocky_bass': 0.922, 'rocky_drums': 0.468, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 2321, 'oor_bass': 0, 'notes_bass': 448, 'oor_keyboard': 0, 'notes_keyboard': 542, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P095 {'base_multi_all': 0.179, 'base_multi_four': 0.197, 'base_keyboard': None, 'base_guitar': 0.306, 'base_bass': 0.73, 'base_drums': 0.241, 'rocky_multi_all': 0.2, 'rocky_multi_four': 0.21, 'rocky_keyboard': None, 'rocky_guitar': 0.349, 'rocky_bass': 0.634, 'rocky_drums': 0.291, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.964, 'db_after': 0.983, 'oor_guitar': 39, 'notes_guitar': 2722, 'oor_bass': 60, 'notes_bass': 548, 'oor_keyboard': 0, 'notes_keyboard': 1160, 'original_parts': 'bass|drums|guitar', 'generated': 'piano'}
+RWC_P096 {'base_multi_all': 0.137, 'base_multi_four': 0.17, 'base_keyboard': 0.122, 'base_guitar': None, 'base_bass': 0.574, 'base_drums': 0.338, 'rocky_multi_all': 0.13, 'rocky_multi_four': 0.158, 'rocky_keyboard': 0.337, 'rocky_guitar': None, 'rocky_bass': 0.736, 'rocky_drums': 0.243, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 2230, 'oor_bass': 0, 'notes_bass': 1481, 'oor_keyboard': 0, 'notes_keyboard': 2970, 'original_parts': 'bass|drums|piano', 'generated': 'guitar'}
+RWC_P097 {'base_multi_all': 0.148, 'base_multi_four': 0.171, 'base_keyboard': 0.219, 'base_guitar': 0.237, 'base_bass': 0.595, 'base_drums': 0.483, 'rocky_multi_all': 0.236, 'rocky_multi_four': 0.283, 'rocky_keyboard': 0.487, 'rocky_guitar': 0.334, 'rocky_bass': 0.683, 'rocky_drums': 0.718, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.995, 'db_after': 1.0, 'oor_guitar': 0, 'notes_guitar': 3014, 'oor_bass': 0, 'notes_bass': 672, 'oor_keyboard': 0, 'notes_keyboard': 1686, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+RWC_P098 {'base_multi_all': 0.293, 'base_multi_four': 0.31, 'base_keyboard': 0.0, 'base_guitar': 0.414, 'base_bass': 0.927, 'base_drums': 0.501, 'rocky_multi_all': 0.152, 'rocky_multi_four': 0.159, 'rocky_keyboard': 0.006, 'rocky_guitar': 0.228, 'rocky_bass': 0.597, 'rocky_drums': 0.408, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 1.0, 'db_after': 1.0, 'oor_guitar': 16, 'notes_guitar': 4521, 'oor_bass': 0, 'notes_bass': 696, 'oor_keyboard': 0, 'notes_keyboard': 1305, 'original_parts': 'bass|drums|guitar|piano', 'generated': 'guitar'}
+RWC_P100 {'base_multi_all': 0.233, 'base_multi_four': 0.243, 'base_keyboard': 0.158, 'base_guitar': 0.559, 'base_bass': 0.688, 'base_drums': 0.763, 'rocky_multi_all': 0.309, 'rocky_multi_four': 0.318, 'rocky_keyboard': 0.714, 'rocky_guitar': 0.527, 'rocky_bass': 0.517, 'rocky_drums': 0.756, 'align_method': 'beat_fix', 'meter': '4/4', 'db_before': 0.989, 'db_after': 0.989, 'oor_guitar': 0, 'notes_guitar': 4089, 'oor_bass': 0, 'notes_bass': 556, 'oor_keyboard': 0, 'notes_keyboard': 1429, 'original_parts': 'bass|drums|guitar|piano', 'generated': ''}
+=== SUMMARY ===
+{
+ "all89": {
+  "multi_all": {
+   "muscriptor": [
+    0.1907,
+    89
+   ],
+   "rocky": [
+    0.2202,
+    89
+   ]
+  },
+  "multi_four": {
+   "muscriptor": [
+    0.2218,
+    89
+   ],
+   "rocky": [
+    0.2546,
+    89
+   ]
+  },
+  "keyboard": {
+   "muscriptor": [
+    0.1612,
+    78
+   ],
+   "rocky": [
+    0.477,
+    78
+   ]
+  },
+  "guitar": {
+   "muscriptor": [
+    0.2866,
+    84
+   ],
+   "rocky": [
+    0.3601,
+    84
+   ]
+  },
+  "bass": {
+   "muscriptor": [
+    0.6851,
+    89
+   ],
+   "rocky": [
+    0.6687,
+    89
+   ]
+  },
+  "drums": {
+   "muscriptor": [
+    0.4409,
+    89
+   ],
+   "rocky": [
+    0.4587,
+    89
+   ]
+  },
+  "downbeat_f": {
+   "before": [
+    0.9762,
+    89
+   ],
+   "after": [
+    0.9414,
+    89
+   ]
+  },
+  "downbeat_songs": {
+   "better": 18,
+   "same": 60,
+   "worse": 11
+  },
+  "out_of_range": {
+   "guitar": [
+    636,
+    239376
+   ],
+   "bass": [
+    66,
+    60265
+   ],
+   "keyboard": [
+    0,
+    160937
+   ]
+  }
+ },
+ "live_gt_or_bs80": {
+  "multi_all": {
+   "muscriptor": [
+    0.195,
+    80
+   ],
+   "rocky": [
+    0.2226,
+    80
+   ]
+  },
+  "multi_four": {
+   "muscriptor": [
+    0.225,
+    80
+   ],
+   "rocky": [
+    0.2559,
+    80
+   ]
+  },
+  "keyboard": {
+   "muscriptor": [
+    0.1591,
+    69
+   ],
+   "rocky": [
+    0.4692,
+    69
+   ]
+  },
+  "guitar": {
+   "muscriptor": [
+    0.2958,
+    80
+   ],
+   "rocky": [
+    0.3632,
+    80
+   ]
+  },
+  "bass": {
+   "muscriptor": [
+    0.6923,
+    80
+   ],
+   "rocky": [
+    0.6697,
+    80
+   ]
+  },
+  "drums": {
+   "muscriptor": [
+    0.4516,
+    80
+   ],
+   "rocky": [
+    0.4687,
+    80
+   ]
+  },
+  "downbeat_f": {
+   "before": [
+    0.9748,
+    80
+   ],
+   "after": [
+    0.9356,
+    80
+   ]
+  },
+  "downbeat_songs": {
+   "better": 16,
+   "same": 53,
+   "worse": 11
+  },
+  "out_of_range": {
+   "guitar": [
+    561,
+    226167
+   ],
+   "bass": [
+    60,
+    53723
+   ],
+   "keyboard": [
+    0,
+    140272
+   ]
+  }
+ },
+ "live_gt_bs_dr17": {
+  "multi_all": {
+   "muscriptor": [
+    0.2298,
+    17
+   ],
+   "rocky": [
+    0.2564,
+    17
+   ]
+  },
+  "multi_four": {
+   "muscriptor": [
+    0.2596,
+    17
+   ],
+   "rocky": [
+    0.2911,
+    17
+   ]
+  },
+  "keyboard": {
+   "muscriptor": [
+    0.2148,
+    14
+   ],
+   "rocky": [
+    0.4822,
+    14
+   ]
+  },
+  "guitar": {
+   "muscriptor": [
+    0.3956,
+    17
+   ],
+   "rocky": [
+    0.4494,
+    17
+   ]
+  },
+  "bass": {
+   "muscriptor": [
+    0.7913,
+    17
+   ],
+   "rocky": [
+    0.6094,
+    17
+   ]
+  },
+  "drums": {
+   "muscriptor": [
+    0.5232,
+    17
+   ],
+   "rocky": [
+    0.5549,
+    17
+   ]
+  },
+  "downbeat_f": {
+   "before": [
+    0.9051,
+    17
+   ],
+   "after": [
+    0.8448,
+    17
+   ]
+  },
+  "downbeat_songs": {
+   "better": 5,
+   "same": 7,
+   "worse": 5
+  },
+  "out_of_range": {
+   "guitar": [
+    401,
+    45685
+   ],
+   "bass": [
+    60,
+    10667
+   ],
+   "keyboard": [
+    0,
+    23410
+   ]
+  }
+ },
+ "align_methods": {
+  "beat_fix": 89
+ }
+}
+=== PER_SONG_CSV ===
+song,align_method,base_bass,base_drums,base_guitar,base_keyboard,base_multi_all,base_multi_four,db_after,db_before,generated,meter,notes_bass,notes_guitar,notes_keyboard,oor_bass,oor_guitar,oor_keyboard,original_parts,rocky_bass,rocky_drums,rocky_guitar,rocky_keyboard,rocky_multi_all,rocky_multi_four
+RWC_P001,beat_fix,0.8383458646616542,0.5066273932253315,0.2778753292361721,0.17635532331809275,0.24941724941724944,0.33037675970380015,1.0,1.0,,4/4,1033,1045,2414,0,0,0,bass|drums|guitar|piano,0.9472665699080792,0.5578388362964674,0.5905587668593449,0.2897196261682243,0.27888497276513935,0.39712153518123666
+RWC_P002,beat_fix,0.3129973474801061,0.30124223602484473,0.017648585517778356,0.27340823970037453,0.06354515050167224,0.07112014224028448,1.0,0.9943502824858756,guitar,4/4,459,1863,1107,0,0,0,bass|drums|guitar|piano,0.4688546550569324,0.36197121674662014,0.10123784261715298,0.5273885350318471,0.15434878587196468,0.1785425101214575
+RWC_P003,beat_fix,0.9268722466960353,0.18540910923014914,,0.4225792057117358,0.16422121896162528,0.21536181773277355,0.993939393939394,0.993939393939394,guitar,4/4,557,470,1810,0,0,0,bass|drums|piano,0.9649595687331537,0.19925373134328359,,0.41043890865954924,0.23328990880849784,0.2674825174825175
+RWC_P004,beat_fix,0.6942615239887112,0.23336214347450304,0.20285794340151306,0.0,0.13565829467285234,0.1555083244775062,1.0,1.0,guitar,4/4,518,2243,1219,0,0,0,bass|drums|guitar|piano,0.6769945778466304,0.2858805275407293,0.2904056664520283,0.22464022464022465,0.18771428571428575,0.2101273988066441
+RWC_P005,beat_fix,0.4709997085397843,0.43132670952659263,0.22792568473472513,0.0,0.22471173288157822,0.27700676476741753,1.0,1.0,,4/4,1126,1432,2347,0,0,0,bass|drums|guitar|piano,0.6525301204819276,0.4414312617702448,0.3362503314770618,0.28780300115429014,0.26519837079499164,0.3262160454832596
+RWC_P006,beat_fix,0.906441717791411,0.6118087095912371,0.2281698873617857,0.0,0.17520299812617116,0.2024780524251292,0.6767676767676768,0.99,,4/4,635,3542,2507,0,0,0,bass|drums|guitar|piano,0.839809134287662,0.32888673296143583,0.38611713665943603,0.6603340976089093,0.12919784235253176,0.14809688581314878
+RWC_P007,beat_fix,0.7580582524271845,0.44141784529422035,0.23294994330147412,0.34554199038105815,0.20395600416421494,0.2592851321457678,0.9826989619377162,0.9826989619377162,guitar,4/4,1325,2541,3384,0,0,0,bass|drums|guitar|piano,0.8966565349544072,0.47563083304528164,0.37365389431505136,0.6201150565364015,0.25575846563274296,0.32019252807701126
+RWC_P008,beat_fix,0.8918692372170998,0.49682606855691913,0.6211343022620479,0.0,0.35962185962185955,0.3732300293881913,0.9894736842105264,0.9894736842105264,,4/4,578,3864,2246,0,0,0,bass|drums|guitar|piano,0.9691085613415711,0.5935806586077532,0.5649365628604383,0.779705117085863,0.4967579882002453,0.5111216843106934
+RWC_P009,beat_fix,0.8269394714407502,0.3951134380453752,0.4919472913616398,0.016194331983805668,0.14591194968553461,0.16091767002928736,1.0,0.9565217391304348,,4/4,576,2977,1037,0,0,0,bass|drums|guitar|piano,0.7047353760445682,0.37661454792658056,0.5296432318992655,0.6531645569620254,0.3087591732309971,0.34103961125018406
+RWC_P010,beat_fix,0.35524568393094286,0.3553403007902116,0.13790689534476724,0.04306864064602961,0.11852029211061894,0.1355020836133889,1.0,0.9952153110047847,,4/4,941,1760,2303,0,0,0,bass|drums|guitar|piano,0.591564335290977,0.3752747252747253,0.1418978102189781,0.4341438703140831,0.15055852355512384,0.16965919100210042
+RWC_P011,beat_fix,0.457293035479632,0.4909620991253644,0.12768330080847504,0.06114398422090729,0.13685098180942057,0.16419386745796238,1.0,0.9948717948717948,guitar,4/4,442,1943,493,0,0,0,bass|drums|guitar|piano,0.45674740484429066,0.5398487492728331,0.29813264649066323,0.21647058823529414,0.19175991861648015,0.22678340749246448
+RWC_P012,beat_fix,0.6905725853094273,0.7290848686197523,0.4855222337125129,0.0,0.38115749944775784,0.3970317533364013,0.9894736842105263,0.9947643979057591,,4/4,859,3592,758,0,0,0,bass|drums|guitar|piano,0.6727688787185355,0.7930825242718447,0.5160865475070555,0.9212867898699522,0.4407281001137657,0.45217391304347826
+RWC_P013,beat_fix,0.9605792437650844,0.6515624999999999,0.31203566121842496,0.6210197710718003,0.21169371279458532,0.2304424778761062,1.0,1.0,,4/4,628,1495,2011,0,0,0,bass|drums|guitar|piano,0.9716139497161395,0.6783439490445858,0.4757443961191034,0.7319477180201415,0.24780997304582209,0.2594509253574248
+RWC_P014,beat_fix,0.5012165450121655,0.5254515599343185,0.2332205803809863,0.08865860679332181,0.14532282122309823,0.16187164084729688,1.0,1.0,,4/4,822,4667,1930,0,0,0,bass|drums|guitar|piano,0.4453474197480699,0.5241897604509159,0.1116707439919413,0.7351231663437587,0.14378523489932887,0.15346334124182628
+RWC_P015,beat_fix,0.12173913043478261,0.3755274261603375,0.09902475618904726,,0.11639185257032007,0.17331288343558282,1.0,1.0,guitar,4/4,198,1494,3197,0,102,0,bass|drums|guitar|piano,0.18030050083472454,0.27793605571383345,0.08577154308617235,,0.08697608157756617,0.12779959664579132
+RWC_P016,beat_fix,0.4002186987424823,0.5523985727500991,0.12276131553239986,0.35151933701657456,0.18530544438571322,0.20283992404854287,1.0,1.0,guitar,4/4,841,3649,3242,0,0,0,bass|drums|guitar|piano,0.36271342870327644,0.4428864200194154,0.1753939201018622,0.5325936199722606,0.171869821700802,0.1915553259024138
+RWC_P017,beat_fix,0.8973913043478261,0.48998014081964253,0.485838779956427,0.0,0.17562362435803375,0.19626311748144357,0.994535519125683,0.9891304347826086,,4/4,576,5399,1604,0,0,0,bass|drums|guitar|piano,0.7100271002710027,0.5432937181663836,0.45941807044410415,0.42209250112258645,0.2188666991394707,0.24545454545454543
+RWC_P018,beat_fix,0.9249471458773785,0.347327091513138,0.46998654104979815,0.0,0.12081784386617102,0.1287159056083359,1.0,1.0,,4/4,922,1837,1941,0,0,0,bass|drums|guitar|piano,0.9216539717083788,0.31088082901554404,0.4692964619764131,0.5298061242978801,0.09864309442035922,0.10977292685986702
+RWC_P019,beat_fix,0.6552171095268956,0.2971061093247588,0.11697600724309644,0.0,0.08712788510346063,0.1270384866275277,0.9966996699669968,0.9966996699669968,,4/4,1383,2616,5483,0,0,0,bass|drums|guitar|piano,0.8629474363108676,0.30882714531595773,0.12731394030978466,0.6862815884476534,0.1632043042893439,0.23843400244687118
+RWC_P020,beat_fix,0.8709055876685935,0.5257567711099309,0.15314632297194844,0.4417879417879419,0.2697848456501403,0.32384739654529643,0.996078431372549,1.0,,4/4,462,1087,1652,0,0,0,bass|drums|guitar|piano,0.9890590809628008,0.5228480340063762,0.5333974050937049,0.513413992635455,0.23728813559322035,0.3036951501154735
+RWC_P021,beat_fix,0.8841743119266054,0.4927748308029999,0.16614279299506063,0.0,0.18104175453395194,0.26403618215845287,1.0,0.9952153110047847,,4/4,821,4109,2862,0,0,0,bass|drums|guitar|piano,0.8201511335012595,0.3902521008403361,0.15859030837004404,0.06543385490753913,0.12817315042040472,0.1607087024491923
+RWC_P022,beat_fix,0.5119047619047619,0.29685063922669164,0.057091882247992866,0.09469480889903023,0.1583554163655344,0.19707879037235135,0.48214285714285715,0.9866666666666667,,4/4,672,1900,1711,0,0,0,bass|drums|guitar|piano,0.8294524858401509,0.148124191461837,0.23830447143964853,0.19253604749787956,0.136357253194776,0.17840117345067838
+RWC_P023,beat_fix,0.7248908296943233,0.3801522709372539,0.20017059994313335,0.24315196998123825,0.17397298042459336,0.2057007527700245,1.0,0.9952606635071091,guitar,4/4,858,3064,2533,0,0,0,bass|drums|guitar|piano,0.8366576819407009,0.5186041137046452,0.3965330444203683,0.63335935467083,0.23449742556525632,0.28852459016393445
+RWC_P024,beat_fix,0.5982339955849889,0.1872037914691943,,0.0,0.06677343846248614,0.08963200488624218,1.0,1.0,guitar,4/4,863,2052,3512,6,33,0,bass|drums|guitar|piano,0.6375496313102667,0.24596959926301243,,0.6990008326394671,0.1491026231017027,0.17262969588550986
+RWC_P025,beat_fix,0.7200538358008075,0.3993827160493827,0.33371298405466965,0.19729043183742592,0.17399954089830902,0.21528301886792453,1.0,0.9952606635071091,guitar,4/4,613,3027,1862,0,0,0,bass|drums|guitar|piano,0.6678004535147393,0.08321539767902632,0.6609820640987945,0.41254393079210594,0.17337671140029823,0.20811486649995967
+RWC_P026,beat_fix,0.5818181818181818,0.7451202263083451,0.29199062075774407,,0.2961288499576151,0.31482310792655616,1.0,1.0,piano,4/4,836,1915,788,0,0,0,bass|drums|guitar,0.4491228070175438,0.7734775184974387,0.2429586088660299,,0.26960033421529034,0.27979942693409743
+RWC_P027,beat_fix,0.31094339622641515,0.3215258855585831,0.05836415947390053,0.31551724137931036,0.14124809741248096,0.16932246685318086,0.9968253968253968,0.9968253968253968,guitar,4/4,364,1729,1394,0,0,0,bass|drums|guitar|piano,0.5277777777777778,0.24033067611455566,0.06503298774740811,0.6336910872608492,0.1335362760020294,0.14803410705826622
+RWC_P028,beat_fix,0.8078231292517007,0.031956352299298524,0.19359710057384474,0.004219409282700422,0.07420961675307512,0.0774320872997446,0.9953917050691244,0.9953917050691244,guitar,4/4,1033,3142,2323,0,0,0,bass|drums|guitar|piano,0.874675885911841,0.08969258589511754,0.20179973195481524,0.363914763302284,0.1254413495488427,0.13793483654005181
+RWC_P029,beat_fix,0.24643584521384926,0.1172093023255814,0.06469893742621015,0.0,0.04812215624277011,0.05351391526963416,0.9942857142857142,0.9942857142857142,,4/4,422,1911,1909,0,0,0,bass|drums|guitar|piano,0.32576505429417574,0.11311475409836064,0.10113027959547888,0.13007083065035413,0.0672998643147897,0.07345120022998419
+RWC_P030,beat_fix,0.5781990521327015,0.7465528562048589,0.11375387797311272,0.0,0.2826512730646325,0.38723735408560317,0.9938650306748467,0.9878048780487805,guitar,4/4,130,1423,1746,0,0,0,bass|drums|guitar|piano,0.7244701348747591,0.6344873501997337,0.3782894736842105,0.8353200883002209,0.30000964041260963,0.4006282124500286
+RWC_P031,beat_fix,0.21544151641239018,0.36160076226774657,0.12381574648807579,0.0,0.12949640287769787,0.1507271925958572,0.9922480620155039,0.9884169884169884,guitar,4/4,1030,2580,1316,0,42,0,bass|drums|guitar|piano,0.15304461087593618,0.2942863445841606,0.18853211009174312,0.15428900402993667,0.11912575072750912,0.14276330194876288
+RWC_P032,beat_fix,0.9536494405966968,0.5442372070779532,0.48042010502625654,0.0,0.44554455445544555,0.4734570238546005,0.996078431372549,0.996078431372549,piano,4/4,925,2250,1157,0,0,0,bass|drums|guitar,0.9598262757871878,0.43458159963014337,0.41486258252725317,0.0,0.39543057996485065,0.41619814617839235
+RWC_P033,beat_fix,0.834825870646766,0.5969976905311779,0.29828674481514883,,0.300185666542889,0.3247118613304293,1.0,0.9879518072289156,,4/4,1001,1497,2017,0,0,0,bass|drums|guitar|piano,0.668411214953271,0.5814950980392156,0.39183318853171156,,0.27883516040083395,0.3150568664063826
+RWC_P034,beat_fix,0.7952249770431589,0.1726078799249531,0.20591913297207168,0.6083601286173633,0.18115942028985507,0.20655052264808363,0.176,0.8339483394833949,,9/8,525,990,1538,0,203,0,bass|drums|guitar|piano,0.7213647441104792,0.19917012448132781,0.5182829888712243,0.6344827586206897,0.2551107846737667,0.2897378694924707
+RWC_P035,beat_fix,0.7986254295532647,0.46126760563380276,0.42153186930905195,0.0,0.29111134431734703,0.3166527992392726,1.0,0.9844961240310077,,4/4,729,1304,1217,0,0,0,bass|drums|guitar|piano,0.6881578947368421,0.5827338129496402,0.38450704225352117,0.059940059940059943,0.29090118491140343,0.3350939687999018
+RWC_P036,beat_fix,0.6757349714787186,0.3454459650778669,0.44905466048701537,0.0,0.2238466252297995,0.24641358446374548,0.9911504424778761,0.979591836734694,,4/4,1030,4026,1544,0,0,0,bass|drums|guitar|piano,0.5333333333333333,0.3465634075508228,0.532426477631957,0.00920245398773006,0.22734589527506865,0.25601282736504544
+RWC_P037,beat_fix,0.7294011706438541,0.34395604395604396,0.5208957352731421,0.0,0.3192804174677286,0.3520823728292608,0.26634382566585957,0.6594360086767896,,3/4,1067,2154,1133,0,0,0,bass|drums|guitar|piano,0.6790697674418605,0.40567066521264994,0.5190958690568979,0.03726708074534161,0.33942087355044787,0.36846929422548114
+RWC_P038,beat_fix,0.7456914670029424,0.5859506113641813,0.30460662525879917,0.42679127725856697,0.259203519333179,0.2793985348926873,0.07604562737642585,0.15602836879432624,,4/4,965,2291,1265,0,0,0,bass|drums|guitar|piano,0.7238259370960792,0.6837356742257985,0.4780843019184988,0.5598480050664978,0.30887752031297017,0.33509443930788535
+RWC_P039,beat_fix,0.7252475247524751,0.4729206963249517,0.3947038327526132,0.0,0.13022778876437413,0.1499208164701742,0.9761904761904762,0.9704142011834319,,4/4,386,3715,1657,0,0,0,bass|drums|guitar|piano,0.530426884650318,0.49924962481240626,0.4022876612314431,0.4787901143489487,0.15630179875989933,0.1829068358400456
+RWC_P040,beat_fix,0.7328348062542488,0.4687868080094229,0.30852312749471705,0.5459427207637232,0.22255248002972317,0.24887133182844245,1.0,0.995433789954338,,4/4,654,2141,2004,0,0,0,bass|drums|guitar|piano,0.48507816200852666,0.475738781466618,0.30517836593785963,0.34135033323674296,0.20268509601767404,0.235752810449022
+RWC_P041,beat_fix,0.006030150753768845,0.6680057388809182,0.59299543180335,,0.3196065355118372,0.3509532845396223,1.0,1.0,guitar,4/4,987,3983,332,0,0,0,bass|drums|guitar|piano,0.2550082488805091,0.7327901095813432,0.6507650765076507,,0.32894338480169544,0.36578219111183463
+RWC_P042,beat_fix,0.420010422094841,0.13971448630938452,0.1885706454707414,0.0830564784053156,0.10468517935100591,0.12221870716018138,1.0,1.0,guitar,4/4,793,4395,2098,0,0,0,bass|drums|guitar|piano,0.41246797608881297,0.21223345680248273,0.3394722374931281,0.5177238805970149,0.15095657573052892,0.17580800882718034
+RWC_P043,beat_fix,0.939639079029247,0.6846806610093792,0.37933606863110775,0.017064846416382253,0.3585094327044863,0.4261827403122276,0.6051660516605166,0.9820788530465949,guitar,4/4,804,2242,1532,0,0,0,bass|drums|guitar|piano,0.975670617592015,0.708865895719213,0.40248594258656406,0.5403830141548709,0.39445758702264283,0.47478274993908876
+RWC_P044,beat_fix,0.5114908662345315,0.20917014020462293,0.1958967571144937,0.05518394648829431,0.10938399539435809,0.1266098313078179,1.0,1.0,,4/4,928,2124,2817,0,0,0,bass|drums|guitar|piano,0.44173573866406635,0.3607361963190184,0.2601279317697228,0.5809476801579466,0.1967168262653899,0.21448422429295405
+RWC_P045,beat_fix,0.7887049659201557,0.4889103182256509,0.4219077568134172,,0.24180293145810386,0.26609522034845806,1.0,1.0,,4/4,501,3280,681,0,0,0,bass|drums|guitar|piano,0.5733137829912024,0.5330143540669857,0.502542764678687,,0.30605971896955503,0.3339135939230891
+RWC_P046,beat_fix,0.005917159763313609,0.27775131014768933,0.00785299198994817,0.0,0.06367022090709658,0.08739544274588983,1.0,1.0,guitar,4/4,681,4397,1719,0,0,0,bass|drums|guitar|piano,0.5652680652680653,0.4662837694107637,0.46329526916802616,0.36479999999999996,0.3089753040914117,0.33184466019417475
+RWC_P047,beat_fix,0.7758420441347271,0.6952946550936501,0.5236239649293716,0.0,0.13776223776223775,0.1461498554806196,1.0,1.0,,4/4,439,3825,1452,0,0,0,bass|drums|guitar|piano,0.7163198247535598,0.7407067462138595,0.4559086531847572,0.4509151414309484,0.15493152579886568,0.16095081262977015
+RWC_P048,beat_fix,0.24820143884892085,0.08454919566030676,0.04742939898624186,0.0746268656716418,0.027403595999306238,0.037573021773765265,0.9946524064171123,0.9946524064171123,guitar,4/4,525,2922,1984,0,0,0,bass|drums|guitar|piano,0.7845394736842105,0.1644524236983842,0.17886918296195242,0.2603619381202569,0.07589285714285715,0.09030876316259148
+RWC_P049,beat_fix,0.8347943358057991,0.14442013129102846,0.3255748738081885,0.24581005586592178,0.09530102790014686,0.10707314034140467,0.9954751131221719,0.9954751131221719,,4/4,704,2580,3052,0,0,0,bass|drums|guitar|piano,0.8881664499349804,0.14983025273481704,0.46899336602249786,0.6997398091934085,0.11826245167159427,0.13334788302051506
+RWC_P050,beat_fix,0.6180180180180181,0.6414445399828032,0.32147122044423215,0.18318965517241378,0.21972084646555606,0.2863907761993,1.0,1.0,guitar,4/4,548,4461,1331,0,0,0,bass|drums|guitar|piano,0.41221374045801523,0.6391463072170739,0.35025469875285437,0.5940752602081666,0.22069585312620363,0.2824849296718017
+RWC_P051,beat_fix,0.8352112676056337,0.7352880869386919,0.484964934191565,0.0,0.23391987275077045,0.24985166405955014,0.993421052631579,0.9967213114754099,,4/4,763,5401,1947,0,0,0,bass|drums|guitar|piano,0.6380434782608696,0.7202479338842976,0.47615062761506277,0.5807860262008733,0.26067501309087454,0.2755225080385852
+RWC_P052,beat_fix,0.7357142857142858,0.2540834845735027,0.4122998963491881,0.0,0.1397525215763752,0.1658827578295285,1.0,1.0,,4/4,625,2777,3045,0,0,0,bass|drums|guitar|piano,0.8685199098422239,0.27457927369353413,0.3778307508939213,0.6385141054844927,0.19581304771178187,0.22577466330887988
+RWC_P053,beat_fix,0.5921325051759834,0.18859315589353612,0.31015700096123033,0.39700582201275303,0.08268861793649811,0.09322493224932249,0.9912280701754386,0.9956331877729258,guitar,4/4,460,5691,2094,0,0,0,bass|drums|guitar|piano,0.7101604278074868,0.25866528711846876,0.28412751305120515,0.062088923967376995,0.10470752989335344,0.1124680488497586
+RWC_P054,beat_fix,0.8366370471633628,0.626471432672983,0.39393000929080213,0.10719131614654004,0.16618394799510847,0.1896257182792359,0.9954751131221719,0.9954751131221719,,4/4,796,6398,1625,0,0,0,bass|drums|guitar|piano,0.9086357947434294,0.6585183337490645,0.35477661837706415,0.37187789084181316,0.1768885022473539,0.19945515730997276
+RWC_P055,beat_fix,0.6563981042654028,0.6115618661257606,0.398813056379822,0.6123627960716349,0.12735639008460736,0.13694520427071386,0.9861111111111112,0.9861111111111112,,4/4,418,3041,1899,0,0,0,bass|drums|guitar|piano,0.40901771336553944,0.7779960707269155,0.4328358208955224,0.7132530120481928,0.16403508771929823,0.18993283743771214
+RWC_P056,beat_fix,0.4256816182937555,0.24172661870503598,0.2355365179200781,,0.11349445383089696,0.12325669053901245,1.0,1.0,piano,4/4,540,5043,1098,0,0,0,bass|drums|guitar,0.534804753820034,0.1535051907150356,0.2675449971471549,,0.1117890312521185,0.1229073372373407
+RWC_P057,beat_fix,0.8527777777777777,0.4487836107554418,,0.0,0.18019514220469174,0.22710428798305982,0.9589041095890412,0.9333333333333332,guitar,4/4,382,436,1239,0,0,0,bass|drums|piano,0.7572383073496659,0.47650803273719305,,0.6510416666666666,0.23873653281096965,0.30118443316412863
+RWC_P058,beat_fix,0.9765572672471534,0.03402889245585875,,0.379658770912705,0.0612001733102253,0.07692307692307691,1.0,1.0,guitar,4/4,730,1319,3724,0,0,0,bass|drums|piano,0.9711215580926797,0.3091655266757866,,0.5522344747533372,0.16474188135425918,0.20240902428143523
+RWC_P059,beat_fix,0.7309352517985612,0.22853053435114506,0.2701247859065329,0.26697892271662765,0.12127392532161907,0.12973334447880966,0.9935483870967742,0.9871794871794872,guitar,4/4,261,3486,1354,0,0,0,bass|drums|guitar|piano,0.6205250596658711,0.43631159272132486,0.1878852284803401,0.4208405296488198,0.18493289269575774,0.1995973540408398
+RWC_P060,beat_fix,0.8073555166374782,0.3924343798250129,0.36556962025316464,,0.2222505741260526,0.24085180942112003,1.0,1.0,guitar,4/4,522,2705,219,0,50,0,bass|drums|guitar|piano,0.668693009118541,0.20795825179386826,0.39441535776614317,,0.18540992448759439,0.19487968662562954
+RWC_P061,beat_fix,0.9401114206128133,0.790105314719569,0.1884651749133312,,0.3200302915562287,0.47599775154581225,1.0,1.0,guitar,4/4,664,2647,2124,0,0,0,bass|drums|guitar|piano,0.7900786448880822,0.8196387687611296,0.3391304347826087,,0.33318668426455494,0.45557122708039494
+RWC_P062,beat_fix,0.9757225433526012,0.6749698674166331,0.05929139551699204,0.1752577319587629,0.2606668221030543,0.3075233388248215,1.0,1.0,,4/4,449,2213,1279,0,0,0,bass|drums|guitar|piano,0.9566210045662101,0.5201262825572217,0.045379537953795374,0.5775681341719077,0.2308345720959864,0.2810643244639628
+RWC_P063,beat_fix,0.819672131147541,0.6628119293974436,0.15938303341902313,,0.265934065934066,0.338038364096996,0.9919354838709677,0.9919354838709677,guitar,4/4,952,2446,1573,0,0,0,bass|drums|guitar|piano,0.8079922027290447,0.5388513513513513,0.3295057413879181,,0.22939432443879712,0.30277485072005617
+RWC_P064,beat_fix,0.5893719806763285,0.4644859813084112,0.35828829627004516,0.0,0.23246240923903722,0.24784787357060264,0.9913793103448276,0.9957081545064378,,4/4,498,3968,1462,0,0,0,bass|drums|guitar|piano,0.5018076644974693,0.6405005688282139,0.2837337384863735,0.1762820512820513,0.21840533088235295,0.25321622958931217
+RWC_P065,beat_fix,0.9055690072639226,0.4760935910478128,0.4176470588235294,0.0,0.22931291214635183,0.28157894736842104,0.9857142857142858,0.9857142857142858,guitar,4/4,274,1070,1068,0,0,0,bass|drums|guitar|piano,0.16833484986351227,0.48007590132827327,0.6984402079722704,0.9139344262295082,0.26469356414909956,0.323679727427598
+RWC_P066,beat_fix,0.953125,0.7332123411978221,0.1928679055750879,0.7264285714285713,0.3337242026266416,0.37895342150661304,0.9896907216494846,0.9603960396039605,guitar,4/4,256,1312,1517,0,8,0,bass|drums|guitar|piano,0.6456043956043956,0.7286729857819905,0.5429815016322089,0.8574721475220899,0.36747134845159724,0.4404258422050459
+RWC_P067,beat_fix,0.8623853211009175,0.6333615580016935,0.15584415584415584,0.7737384698860553,0.32044198895027626,0.4188502945358521,0.9943502824858756,0.9411764705882353,,4/4,222,412,1138,0,0,0,bass|drums|guitar|piano,0.5990491283676703,0.7595581988105352,0.2976190476190476,0.8196185286103542,0.37329918360813197,0.48474787300269767
+RWC_P068,beat_fix,0.8215892053973014,0.7405582922824302,0.5007027955645791,0.5696101829753382,0.24272979687271665,0.2663893510815308,0.926605504587156,0.9561403508771931,guitar,4/4,332,2793,1804,0,0,0,bass|drums|guitar|piano,0.6575052854122622,0.7811682650392328,0.5562593144560357,0.8958093041138023,0.27536344554147557,0.316352930680703
+RWC_P069,beat_fix,0.891280947255113,0.4784360543202507,0.1735807860262009,0.3914780292942743,0.2809967708523731,0.32972686691382314,0.9497206703910613,0.9417989417989419,guitar,8/4,438,2309,1869,0,0,0,bass|drums|guitar|piano,0.7227310574521232,0.4928550597841937,0.37062694838933147,0.33524206142634044,0.26831115438710373,0.325804706518799
+RWC_P070,beat_fix,0.756420233463035,0.8035647976234682,0.5493562231759657,0.0,0.21463889114047172,0.23991354466858789,0.98989898989899,0.9949748743718593,guitar,4/4,630,2432,1649,0,143,0,bass|drums|guitar|piano,0.5095541401273885,0.808818214672931,0.3524864725586189,0.41598546775658496,0.2484531940538369,0.26631272478164064
+RWC_P081,beat_fix,0.8505997818974919,0.24895977808599165,0.3505430242272348,0.0,0.11616403382798787,0.13241379310344828,0.993939393939394,0.993939393939394,guitar,4/4,423,2301,1488,0,0,0,bass|drums|guitar|piano,0.631578947368421,0.4030864197530864,0.45690259285213736,0.8373702422145327,0.28866132383496584,0.3395374051319118
+RWC_P082,beat_fix,0.7141316073354909,0.6888567293777136,0.31950718685831625,0.0,0.21664873587950512,0.2428033157498116,1.0,0.99581589958159,,4/4,405,1783,2899,0,0,0,bass|drums|guitar|piano,0.6584615384615384,0.5856041131105398,0.3020616168635627,0.18701929564161382,0.15385386388693995,0.1809196649189417
+RWC_P083,beat_fix,0.5533428165007112,0.19137849360492656,0.0,0.3418383031048263,0.11644803229061554,0.14096065652908518,0.0,1.0,guitar,4/4,491,1027,1659,0,0,0,bass|drums|guitar|piano,0.8328816621499548,0.433852140077821,0.40747842761265585,0.6514929025942242,0.22164614387556708,0.25045527584359933
+RWC_P084,beat_fix,0.8694539249146757,0.3961070559610705,0.2971334068357222,0.0462287104622871,0.26179673321234115,0.32171680117388113,0.9967845659163987,0.9935897435897436,,4/4,1141,2009,1716,0,0,0,bass|drums|guitar|piano,0.8567662565905098,0.4885823025689819,0.3209340211783872,0.2022592791823561,0.2729504842449871,0.3368823822991183
+RWC_P085,beat_fix,0.7046632124352331,0.1804081632653061,0.1752433936022253,0.27321620652563644,0.06352504638218924,0.09273127753303964,1.0,0.9937888198757764,guitar,4/4,588,2382,1350,0,0,0,bass|drums|guitar|piano,0.9377104377104377,0.2743274659581535,0.39280616614330577,0.38773006134969323,0.10749302225721033,0.13836601951315658
+RWC_P086,beat_fix,0.7898477157360406,0.7086007702182285,0.47344090710859144,0.0,0.194464905819215,0.23060640019922796,1.0,0.993939393939394,,4/4,522,3662,1101,0,0,0,bass|drums|guitar|piano,0.9142857142857144,0.517175572519084,0.4977192093258997,0.7051926298157455,0.22658719875615443,0.2667963762388278
+RWC_P087,beat_fix,0.8745874587458745,0.3278258589037504,0.21691772885283894,0.41204250295159384,0.19675324675324676,0.20502493287303414,1.0,0.9951219512195122,guitar,4/4,277,1481,1294,0,0,0,bass|drums|guitar|piano,0.6740467404674046,0.3433173923986912,0.29687500000000006,0.8291194420226679,0.3037456106125634,0.3440111420612813
+RWC_P088,beat_fix,0.6592356687898089,0.31404289761230275,0.37663687383080435,0.0,0.2055970742566386,0.22477183833116035,0.9327731092436976,0.9711934156378601,,4/4,560,2117,815,0,0,0,bass|drums|guitar|piano,0.6152671755725192,0.32642191363895756,0.34630981346309814,0.006066734074823053,0.19361952366950896,0.21684817424727737
+RWC_P089,beat_fix,0.7879464285714286,0.4442112626792585,0.27177545110269546,0.029112081513828242,0.10955152345087299,0.12275334608030593,1.0,0.99581589958159,,4/4,885,3308,2213,0,0,0,bass|drums|guitar|piano,0.992117117117117,0.46792452830188674,0.5844969763606377,0.5819785064756132,0.13271620989131,0.1327113702623907
+RWC_P090,beat_fix,0.837902837902838,0.6925303995367689,0.5308473866135959,0.0,0.2881481481481482,0.3263642806520199,1.0,0.9964412811387899,,4/4,1008,4725,2377,0,0,0,bass|drums|guitar|piano,0.5095872603184921,0.8355015900549293,0.4919804741980474,0.4845127171996978,0.3486238532110091,0.37517630465444285
+RWC_P091,beat_fix,0.8815733219324497,0.4930050363738108,0.18140794223826714,0.40746791131855314,0.2250472651411435,0.28065087804092154,1.0,0.9955156950672646,guitar,4/4,1050,1688,2453,0,0,0,bass|drums|guitar|piano,0.98093422306959,0.39748244977003144,0.16636528028933092,0.5417057169634489,0.2256146159033781,0.2598722415795587
+RWC_P092,beat_fix,0.0009242144177449167,0.2835192069392813,0.02187441071091835,0.22974231605091588,0.08054885020963028,0.09658357671670176,1.0,0.9957805907172996,guitar,4/4,907,1612,2696,0,0,0,bass|drums|guitar|piano,0.0,0.40215608155612836,0.09709401709401709,0.6818617123156483,0.21688633694375573,0.24012116205424755
+RWC_P093,beat_fix,0.2790294627383016,0.2261460101867572,0.21136147254839732,,0.08669790915645277,0.09479857705989808,1.0,1.0,piano,4/4,680,3540,886,0,0,0,bass|drums|guitar,0.2271186440677966,0.23380185121700375,0.26390830304724633,,0.0910134470318137,0.09644455704754665
+RWC_P094,beat_fix,0.9100877192982456,0.44762305427008836,0.4702369102130201,0.0,0.2251233552631579,0.2536377617413936,1.0,1.0,,4/4,448,2321,542,0,0,0,bass|drums|guitar|piano,0.92152466367713,0.46803652968036524,0.3794967381174278,0.1591695501730104,0.18164723580293343,0.2092871157619359
+RWC_P095,beat_fix,0.7304832713754646,0.24118895966029724,0.3058456742010912,,0.17935544138253154,0.1972374568352631,0.983388704318937,0.964169381107492,piano,4/4,548,2722,1160,60,39,0,bass|drums|guitar,0.6335944299390776,0.290752688172043,0.34920634920634924,,0.2001088534107402,0.2103978978978979
+RWC_P096,beat_fix,0.5742323520101297,0.338070511068598,,0.12186547925943285,0.13736263736263737,0.17042703592524447,1.0,1.0,guitar,4/4,1481,2230,2970,0,0,0,bass|drums|piano,0.7356698329511955,0.24336339387781022,,0.3374961925068535,0.12960650851826494,0.15836341756919373
+RWC_P097,beat_fix,0.5952170062001771,0.48339184445044553,0.23675934079758462,0.21915002560163852,0.14835832995541143,0.17062576354011133,1.0,0.9945945945945946,,4/4,672,3014,1686,0,0,0,bass|drums|guitar|piano,0.6828380836870831,0.7180435676120017,0.33414257338335906,0.48717948717948717,0.2359082419424357,0.2834546392343401
+RWC_P098,beat_fix,0.9273972602739726,0.500605571255551,0.41354581673306773,0.0,0.2925237191650854,0.3103254319003616,1.0,1.0,guitar,4/4,696,4521,1305,0,16,0,bass|drums|guitar|piano,0.5972155544887181,0.4078463424601553,0.22750623807426976,0.005985463873450192,0.1520663460868353,0.15933343078497297
+RWC_P100,beat_fix,0.6884681583476764,0.7630522088353414,0.5585444804107602,0.15805211448099102,0.23330662393162394,0.24256261242562613,0.9893617021276596,0.9893617021276596,,4/4,556,4089,1429,0,0,0,bass|drums|guitar|piano,0.5168682367918523,0.7557100297914598,0.526829268292683,0.7139152981849612,0.3086124401913875,0.31814766750904994
+
+=== CHORD_SAMPLE ===
+-- keyboard_audio_chord.json
+{
+  "raw_sha256": "cb650136dda66225cb50e35fca2a9a22856bf8470728e2a2642049c2169871ea",
+  "aligned_sha256": "a32968a3697d74adb36e6b1db12ca1efe351a87d9d73baf6f2179dbc21af666c",
+  "audio_sha256": "4af710b47f9fea7755b3c58c93662ddc2516eb6de41535baecb3f4a782f112a5",
+  "output": {
+    "notes_out": 2414,
+    "max_simultaneous_notes": 8,
+    "sha256": "c772f060aa0682043c74f34bdf27defdb9fb906f3c5e43b42e091931989c6417",
+    "output": "/work/rwc-iter5/runs/RWC_P001/out/keyboard_audio_chord.mid"
+  },
+  "candidate_notes": 2755,
+  "kept_by_label": {
+    "piano_merged": 1001,
+    "synth_strings": 65,
+    "brass_section": 419,
+    "organ": 811,
+    "synth_lead": 118
+  },
+  "reduction": {
+    "new_notes_dropped": 336,
+    "held_notes_truncated": 8,
+    "reattacked_held_notes": 55
+  },
+  "coverage": {
+    "raw_duration_seconds": 207.1683,
+    "instruments": {
+      "acoustic_piano": {
+        "raw_notes": 1179,
+        "sounding_seconds": 109.8729,
+        "coverage_fraction": 0.530356
+      },
+      "electric_piano": {
+        "raw_notes": 0,
+        "sounding_seconds": 0.0,
+        "coverage_fraction": 0.0
+      },
+      "organ": {
+        "raw_notes": 909,
+        "sounding_seconds": 80.2573,
+        "coverage_fraction": 0.387401
+      },
+      "synth_strings": {
+        "raw_notes": 123,
+        "sounding_seconds": 40.2542,
+        "coverage_fraction": 0.194307
+      },
+      "synth_lead": {
+        "raw_notes": 141,
+        "sounding_seconds": 21.8896,
+        "coverage_fraction": 0.105661
+      },
+      "synth_pad": {
+        "raw_notes": 22,
+        "sounding_seconds": 3.5896,
+        "coverage_fraction": 0.017327
+      },
+      "brass_section": {
+        "raw_notes": 486,
+        "sounding_seconds": 49.2781,
+        "coverage_fraction": 0.237865
+      }
+    }
+  },
+  "isolated_filter": {
+    "notes_removed_by_label": {},
+    "onsets_removed_by_label": {}
+  },
+  "per_instrument_cleaning": {
+    "source_notes": 2819,
+    "duplicates_merged": 23,
+    "reattacks_merged": 179,
+    "repeated_by_label": {
+      "acoustic_piano": 709,
+      "organ": 640,
+      "synth_strings": 37,
+      "synth_lead": 75,
+      "synth_pad": 9,
+      "brass_section": 386
+    }
+  },
+  "selected_source_notes": {
+    "piano_merged": 1065,
+    "synth_strings": 135,
+    "brass_section": 500,
+    "organ": 891,
+    "synth_lead": 143,
+    "synth_pad": 22
+  },
+  "riff_cells_by_label": {
+    "piano_merged": 38,
+    "organ": 24,
+    "brass_section": 15,
+    "synth_strings": 2,
+    "synth_lead": 7
+  },
+  "c
+-- keyboard_chord_chart.txt
+001	Abm
+002	F#
+003	Emaj7
+004	-
+005	F#maj7
+006	Ebmaj7
+007	Ab5
+008	E
+009	-
+010	Eb
+011	Abm
+012	E
+013	-
+014	Ab5
+015	Ebm7
+016	-
+017	-
+018	Ab5
+019	-
+020	Fm7
+021	-
+022	C5
+023	Cm7
+024	C5
+025	-
+026	C5
+027	Cm7
+028	Bb7
+029	-
+030	C5
+031	-
+032	-
+033	-
+034	-
+035	Eb
+036	G
+037	Ebmaj7
+038	Abm
+039	E
+040	-
+041	Eb
+042	Abm
+043	E
+044	-
+045	Abm
+046	-
+047	-
+048	-
+049	C5
+050	Cm7
+051	C5
+052	-
+053	C5
+054	Cm7
+055	-
+056	-
+057	C5
+058	-
+059	-
+060	-
+061	Abmaj7
+062	-
+063	-
+064	Ebmaj7
+065	Abm
+066	E
+067	-
+068	Eb
+069	Abm
+070	E
+071	-
+072	Abm7
+073	-
+074	Eb7
+075	-
+076	F#
+077	-
+078	F#
+079	Bbm7
+080	-
+081	-
+082	-
+083	Eb
+084	Eb
+085	-
+086	Eb
+087	G
+088	-
+089	Abmaj7
+090	-
+091	-
+092	Ebmaj7
+093	Abm
+094	E
+095	B
+096	Eb
+097	Abm
+098	E
+099	-
+100	Abm
+101	E
+102	-
+103	Eb
+104	Ab5
+105	E
+106	-
+107	Ab5
+108	Ab5
+109	-
+110	Ab5
+111	Abm
+112	-
+113	Fm7
+114	Ebm7
+115	-
+

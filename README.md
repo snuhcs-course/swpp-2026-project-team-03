@@ -23,6 +23,7 @@ sharing, progress, transposition and measure-based playback support rehearsal.
 | `ml/beat_align/`, `experiments/beat-fix/` | Beat/downbeat alignment and beat/bar repairs | [ML source map](ml/README.md) |
 | `ml/guitar_tab/` | Lead/rhythm, repeated-phrase correction, bass TAB and playability | [Guitar/bass](ml/guitar_tab/README.md) |
 | `ml/midigpt/`, `ml/gp5_to_pdf/` | Missing-part generation adapter and local TAB publication | [Generation](ml/midigpt/README.md) |
+| `eval/`, `ml/eval/` | AI evaluation sets, scoring scripts and logs (no audio) | [Evaluation set](eval/README.md), [RWC-P final run](ml/eval/rwc_iter5/README.md) |
 
 ```text
 Android / iOS -> HTTPS API -> persisted job -> GPU music processing

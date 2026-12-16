@@ -1,6 +1,6 @@
-# 박자 보정 실험 (beat-fix)
+# 박자·마디 보정 (beat-fix)
 
-`ml/beat_align/align.py` 위에 얹어서 MuScriptor 채보의 박·마디선·음 위치를 다듬는 실험 코드입니다. 아직 파이프라인에는 들어가 있지 않습니다.
+`ml/beat_align/align.py` 위에 얹어서 MuScriptor 채보의 박·마디선·음 위치를 다듬는 코드입니다. 실험으로 시작해서 폴더 이름이 `experiments/`로 남아 있지만, 지금은 통합 파이프라인의 align 단계에서 씁니다 (PR #63). `unified.py --beat-fix auto`(기본값)는 이 모듈이 `beat_fix/`로 설치돼 있으면 쓰고, 없거나 `--beat-fix off`이면 `align.py`만 씁니다.
 
 - `beat_fix.py`: 박·마디 보정과 건반 음 보정 (옵션으로 하나씩 켬)
 - `run_song.py`: 곡 하나의 모든 악기를 최종 설정으로 처리 (건반은 `beat_fix.py` 전체, 기타·베이스 등은 같은 박·마디선에 정렬)

@@ -1,5 +1,9 @@
 # Android Emulator에서 Iteration 3 기능 확인
 
+> **Historical (Iteration 3, 2026-11-08).** Branch names below (`feat/score-key-transpose`, `feat/gp5-alphatab-pipeline`) are from that date; build from `main` with [app/README.md](../app/README.md) instead. The current setup is in [README.md](README.md) and
+> [deploy/README.md](deploy/README.md). Do not run these steps unchanged.
+
+
 2026-11-08 기준: 앱·서버 변경은 `feat/score-key-transpose`(PR #13, 취소 기능 PR #12 위에 쌓인 브랜치)에 있고, GP5 PDF의 로컬 alphaTab 통합은 `feat/gp5-alphatab-pipeline`(PR #14)에 있다. SGS 공유 볼륨의 `publish_scores.py`와 `convert.js`는 PR #14와 해시가 같고, `rocky-api`는 PR #13의 서버 코드로 실행 중이다. 배포 상태가 바뀌면 먼저 버전을 다시 확인한다.
 
 ## 준비

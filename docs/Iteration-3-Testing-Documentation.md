@@ -1,5 +1,10 @@
 # ROCKY Iteration 3 — Unified Pipeline Testing Documentation
 
+> **Historical (Iteration 3, 2026-11-05).** This record describes the repository *before* the final
+> source integration, when the modules lived on separate branches. Its branch names, commits and
+> counts apply to that date only. The complete source is now on `main`; start from the
+> [repository README](../README.md) and [source integration guide](SOURCE_INTEGRATION.md).
+
 검증일: 2026-11-05 · 범위: Python 오케스트레이션, 연결 모듈의 파일 계약, SGS Pod 형식, 보관된 결과물
 
 ## 1. 기준과 범위

@@ -1,0 +1,33 @@
+MuseScore3 3.2.3
+python ok
+convert </work/rwc-iter5/piano-read/RWC_P007/old.mscx>...
+	to </work/rwc-iter5/piano-png/RWC_P007/old.png>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P007/new.mscx>...
+	to </work/rwc-iter5/piano-png/RWC_P007/new.png>
+... success!
+RWC_P007 ['new-1.png', 'new-2.png', 'new-3.png', 'new-4.png', 'new-5.png', 'new-6.png', 'new-7.png', 'new-8.png', 'new-9.png', 'old-01.png', 'old-02.png', 'old-03.png', 'old-04.png', 'old-05.png', 'old-06.png', 'old-07.png', 'old-08.png', 'old-09.png', 'old-10.png', 'old-11.png', 'old-12.png', 'old-13.png']
+convert </work/rwc-iter5/piano-read/RWC_P002/old.mscx>...
+	to </work/rwc-iter5/piano-png/RWC_P002/old.png>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P002/new.mscx>...
+	to </work/rwc-iter5/piano-png/RWC_P002/new.png>
+... success!
+RWC_P002 ['new-1.png', 'new-2.png', 'new-3.png', 'old-1.png', 'old-2.png', 'old-3.png']
+convert </work/rwc-iter5/piano-read/RWC_P028/old.mscx>...
+	to </work/rwc-iter5/piano-png/RWC_P028/old.png>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P028/new.mscx>...
+	to </work/rwc-iter5/piano-png/RWC_P028/new.png>
+... success!
+RWC_P028 ['new-1.png', 'new-2.png', 'new-3.png', 'new-4.png', 'new-5.png', 'new-6.png', 'new-7.png', 'new-8.png', 'old-01.png', 'old-02.png', 'old-03.png', 'old-04.png', 'old-05.png', 'old-06.png', 'old-07.png', 'old-08.png', 'old-09.png', 'old-10.png', 'old-11.png']
+convert </work/rwc-iter5/piano-read/RWC_P057/old.mscx>...
+	to </work/rwc-iter5/piano-png/RWC_P057/old.png>
+... success!
+convert </work/rwc-iter5/piano-read/RWC_P057/new.mscx>...
+	to </work/rwc-iter5/piano-png/RWC_P057/new.png>
+... success!
+RWC_P057 ['new-1.png', 'new-2.png', 'new-3.png', 'old-1.png', 'old-2.png', 'old-3.png', 'old-4.png', 'old-5.png']
+=== PITCH HIST ===
+{"songs": 89, "hist": {"guitar": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 491, 145, 2118, 2367, 1336, 4528, 1109, 7227, 1971, 6438, 6968, 2996, 10970, 2630, 10174, 5446, 5412, 16128, 4346, 14654, 5383, 13098, 14926, 6151, 15116, 4949, 16491, 9249, 7317, 10204, 3743, 6821, 2719, 3615, 3041, 1343, 1816, 1584, 1145, 608, 335, 754, 570, 263, 179, 186, 316, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "bass": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 58, 8, 2757, 2820, 2453, 5303, 2651, 6597, 2826, 4260, 5513, 2777, 5604, 2706, 3463, 2442, 1091, 2146, 661, 1234, 486, 549, 687, 269, 412, 141, 141, 62, 49, 32, 31, 13, 3, 2, 5, 0, 13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "piano": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 3, 8, 15, 58, 62, 104, 46, 131, 80, 179, 414, 619, 437, 628, 879, 1266, 995, 1669, 989, 2229, 825, 1213, 1412, 1100, 1721, 1271, 1638, 2481, 1704, 4668, 3054, 6575, 4515, 6304, 8353, 4854, 9039, 5004, 9525, 6280, 5672, 7948, 3704, 6836, 3790, 4224, 4955, 2660, 4928, 2313, 3584, 2333, 2246, 3115, 1115, 1681, 962, 1534, 1139, 371, 805, 488, 672, 314, 201, 348, 130, 187, 68, 82, 85, 8, 49, 17, 11, 3, 1, 3, 1, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}}
+READY for kubectl cp (pod stays up 30 min)

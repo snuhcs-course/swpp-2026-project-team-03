@@ -1,0 +1,106 @@
+Flag --oidc-use-pkce has been deprecated, use --oidc-pkce-method instead. For the most providers, you don't need to set the flag.
+imports ok
+RWC_P001 {'song': 'RWC_P001', 'bars': 115, 'written': 71, 'root_ok': 60, 'majmin_n': 53, 'majmin_ok': 45, 'no_ref': 1}
+RWC_P002 {'song': 'RWC_P002', 'bars': 91, 'written': 70, 'root_ok': 38, 'majmin_n': 58, 'majmin_ok': 31, 'no_ref': 5}
+RWC_P003 {'song': 'RWC_P003', 'bars': 85, 'written': 55, 'root_ok': 45, 'majmin_n': 51, 'majmin_ok': 42, 'no_ref': 0}
+RWC_P004 {'song': 'RWC_P004', 'bars': 86, 'written': 53, 'root_ok': 19, 'majmin_n': 38, 'majmin_ok': 16, 'no_ref': 0}
+RWC_P005 {'song': 'RWC_P005', 'bars': 125, 'written': 99, 'root_ok': 84, 'majmin_n': 79, 'majmin_ok': 71, 'no_ref': 0}
+RWC_P006 {'song': 'RWC_P006', 'bars': 102, 'written': 74, 'root_ok': 47, 'majmin_n': 61, 'majmin_ok': 35, 'no_ref': 2}
+RWC_P007 {'song': 'RWC_P007', 'bars': 147, 'written': 127, 'root_ok': 115, 'majmin_n': 124, 'majmin_ok': 113, 'no_ref': 1}
+RWC_P008 {'song': 'RWC_P008', 'bars': 100, 'written': 92, 'root_ok': 89, 'majmin_n': 73, 'majmin_ok': 71, 'no_ref': 1}
+RWC_P009 {'song': 'RWC_P009', 'bars': 79, 'written': 47, 'root_ok': 39, 'majmin_n': 40, 'majmin_ok': 34, 'no_ref': 0}
+RWC_P010 {'song': 'RWC_P010', 'bars': 108, 'written': 92, 'root_ok': 84, 'majmin_n': 87, 'majmin_ok': 80, 'no_ref': 0}
+RWC_P011 {'song': 'RWC_P011', 'bars': 99, 'written': 61, 'root_ok': 39, 'majmin_n': 45, 'majmin_ok': 36, 'no_ref': 0}
+RWC_P012 {'song': 'RWC_P012', 'bars': 100, 'written': 89, 'root_ok': 78, 'majmin_n': 81, 'majmin_ok': 71, 'no_ref': 0}
+RWC_P013 {'song': 'RWC_P013', 'bars': 93, 'written': 55, 'root_ok': 46, 'majmin_n': 54, 'majmin_ok': 46, 'no_ref': 0}
+RWC_P014 {'song': 'RWC_P014', 'bars': 85, 'written': 66, 'root_ok': 48, 'majmin_n': 55, 'majmin_ok': 44, 'no_ref': 1}
+RWC_P015 {'song': 'RWC_P015', 'bars': 87, 'written': 31, 'root_ok': 5, 'majmin_n': 25, 'majmin_ok': 5, 'no_ref': 1}
+RWC_P016 {'song': 'RWC_P016', 'bars': 131, 'written': 94, 'root_ok': 78, 'majmin_n': 82, 'majmin_ok': 68, 'no_ref': 3}
+RWC_P017 {'song': 'RWC_P017', 'bars': 96, 'written': 71, 'root_ok': 62, 'majmin_n': 67, 'majmin_ok': 61, 'no_ref': 1}
+RWC_P018 {'song': 'RWC_P018', 'bars': 117, 'written': 95, 'root_ok': 78, 'majmin_n': 88, 'majmin_ok': 76, 'no_ref': 1}
+RWC_P019 {'song': 'RWC_P019', 'bars': 154, 'written': 90, 'root_ok': 55, 'majmin_n': 88, 'majmin_ok': 53, 'no_ref': 0}
+RWC_P020 {'song': 'RWC_P020', 'bars': 132, 'written': 101, 'root_ok': 77, 'majmin_n': 92, 'majmin_ok': 71, 'no_ref': 0}
+RWC_P021 {'song': 'RWC_P021', 'bars': 109, 'written': 88, 'root_ok': 65, 'majmin_n': 75, 'majmin_ok': 55, 'no_ref': 2}
+RWC_P022 {'song': 'RWC_P022', 'bars': 116, 'written': 80, 'root_ok': 45, 'majmin_n': 71, 'majmin_ok': 41, 'no_ref': 2}
+RWC_P023 {'song': 'RWC_P023', 'bars': 108, 'written': 66, 'root_ok': 59, 'majmin_n': 56, 'majmin_ok': 49, 'no_ref': 0}
+RWC_P024 {'song': 'RWC_P024', 'bars': 128, 'written': 102, 'root_ok': 89, 'majmin_n': 93, 'majmin_ok': 81, 'no_ref': 1}
+RWC_P025 {'song': 'RWC_P025', 'bars': 108, 'written': 78, 'root_ok': 38, 'majmin_n': 75, 'majmin_ok': 37, 'no_ref': 0}
+RWC_P026 {'song': 'RWC_P026', 'bars': 0, 'written': 0, 'root_ok': 0, 'majmin_n': 0, 'majmin_ok': 0, 'no_ref': 0}
+RWC_P027 {'song': 'RWC_P027', 'bars': 162, 'written': 122, 'root_ok': 70, 'majmin_n': 95, 'majmin_ok': 56, 'no_ref': 4}
+RWC_P028 {'song': 'RWC_P028', 'bars': 111, 'written': 86, 'root_ok': 36, 'majmin_n': 78, 'majmin_ok': 30, 'no_ref': 1}
+RWC_P029 {'song': 'RWC_P029', 'bars': 91, 'written': 77, 'root_ok': 59, 'majmin_n': 56, 'majmin_ok': 45, 'no_ref': 0}
+RWC_P030 {'song': 'RWC_P030', 'bars': 84, 'written': 57, 'root_ok': 25, 'majmin_n': 44, 'majmin_ok': 24, 'no_ref': 0}
+RWC_P031 {'song': 'RWC_P031', 'bars': 133, 'written': 43, 'root_ok': 16, 'majmin_n': 40, 'majmin_ok': 2, 'no_ref': 0}
+RWC_P032 {'song': 'RWC_P032', 'bars': 0, 'written': 0, 'root_ok': 0, 'majmin_n': 0, 'majmin_ok': 0, 'no_ref': 0}
+RWC_P033 {'song': 'RWC_P033', 'bars': 124, 'written': 86, 'root_ok': 66, 'majmin_n': 73, 'majmin_ok': 63, 'no_ref': 1}
+RWC_P034 {'song': 'RWC_P034', 'bars': 140, 'written': 96, 'root_ok': 80, 'majmin_n': 85, 'majmin_ok': 75, 'no_ref': 0}
+RWC_P035 {'song': 'RWC_P035', 'bars': 132, 'written': 114, 'root_ok': 99, 'majmin_n': 77, 'majmin_ok': 72, 'no_ref': 0}
+RWC_P036 {'song': 'RWC_P036', 'bars': 173, 'written': 130, 'root_ok': 120, 'majmin_n': 121, 'majmin_ok': 111, 'no_ref': 0}
+RWC_P037 {'song': 'RWC_P037', 'bars': 239, 'written': 180, 'root_ok': 134, 'majmin_n': 162, 'majmin_ok': 116, 'no_ref': 0}
+RWC_P038 {'song': 'RWC_P038', 'bars': 131, 'written': 84, 'root_ok': 55, 'majmin_n': 74, 'majmin_ok': 49, 'no_ref': 0}
+RWC_P039 {'song': 'RWC_P039', 'bars': 86, 'written': 73, 'root_ok': 52, 'majmin_n': 52, 'majmin_ok': 43, 'no_ref': 0}
+RWC_P040 {'song': 'RWC_P040', 'bars': 112, 'written': 90, 'root_ok': 71, 'majmin_n': 82, 'majmin_ok': 65, 'no_ref': 0}
+RWC_P041 {'song': 'RWC_P041', 'bars': 122, 'written': 76, 'root_ok': 45, 'majmin_n': 7, 'majmin_ok': 2, 'no_ref': 0}
+RWC_P042 {'song': 'RWC_P042', 'bars': 127, 'written': 94, 'root_ok': 66, 'majmin_n': 81, 'majmin_ok': 53, 'no_ref': 0}
+RWC_P043 {'song': 'RWC_P043', 'bars': 136, 'written': 101, 'root_ok': 72, 'majmin_n': 88, 'majmin_ok': 61, 'no_ref': 0}
+RWC_P044 {'song': 'RWC_P044', 'bars': 125, 'written': 101, 'root_ok': 87, 'majmin_n': 83, 'majmin_ok': 72, 'no_ref': 2}
+RWC_P045 {'song': 'RWC_P045', 'bars': 66, 'written': 33, 'root_ok': 23, 'majmin_n': 21, 'majmin_ok': 17, 'no_ref': 0}
+RWC_P046 {'song': 'RWC_P046', 'bars': 136, 'written': 118, 'root_ok': 105, 'majmin_n': 94, 'majmin_ok': 87, 'no_ref': 1}
+RWC_P047 {'song': 'RWC_P047', 'bars': 81, 'written': 41, 'root_ok': 31, 'majmin_n': 38, 'majmin_ok': 30, 'no_ref': 0}
+RWC_P048 {'song': 'RWC_P048', 'bars': 97, 'written': 67, 'root_ok': 43, 'majmin_n': 56, 'majmin_ok': 34, 'no_ref': 1}
+RWC_P049 {'song': 'RWC_P049', 'bars': 113, 'written': 70, 'root_ok': 40, 'majmin_n': 62, 'majmin_ok': 40, 'no_ref': 1}
+RWC_P050 {'song': 'RWC_P050', 'bars': 181, 'written': 143, 'root_ok': 96, 'majmin_n': 109, 'majmin_ok': 71, 'no_ref': 2}
+RWC_P051 {'song': 'RWC_P051', 'bars': 155, 'written': 139, 'root_ok': 126, 'majmin_n': 121, 'majmin_ok': 113, 'no_ref': 1}
+RWC_P052 {'song': 'RWC_P052', 'bars': 130, 'written': 70, 'root_ok': 34, 'majmin_n': 67, 'majmin_ok': 32, 'no_ref': 0}
+RWC_P053 {'song': 'RWC_P053', 'bars': 117, 'written': 104, 'root_ok': 72, 'majmin_n': 91, 'majmin_ok': 67, 'no_ref': 0}
+RWC_P054 {'song': 'RWC_P054', 'bars': 114, 'written': 92, 'root_ok': 82, 'majmin_n': 92, 'majmin_ok': 82, 'no_ref': 0}
+RWC_P055 {'song': 'RWC_P055', 'bars': 75, 'written': 58, 'root_ok': 42, 'majmin_n': 53, 'majmin_ok': 40, 'no_ref': 0}
+RWC_P056 {'song': 'RWC_P056', 'bars': 0, 'written': 0, 'root_ok': 0, 'majmin_n': 0, 'majmin_ok': 0, 'no_ref': 0}
+RWC_P057 {'song': 'RWC_P057', 'bars': 74, 'written': 62, 'root_ok': 51, 'majmin_n': 59, 'majmin_ok': 49, 'no_ref': 0}
+RWC_P058 {'song': 'RWC_P058', 'bars': 109, 'written': 78, 'root_ok': 68, 'majmin_n': 55, 'majmin_ok': 47, 'no_ref': 1}
+RWC_P059 {'song': 'RWC_P059', 'bars': 82, 'written': 53, 'root_ok': 38, 'majmin_n': 49, 'majmin_ok': 34, 'no_ref': 0}
+RWC_P060 {'song': 'RWC_P060', 'bars': 147, 'written': 52, 'root_ok': 19, 'majmin_n': 26, 'majmin_ok': 8, 'no_ref': 0}
+RWC_P061 {'song': 'RWC_P061', 'bars': 138, 'written': 83, 'root_ok': 47, 'majmin_n': 78, 'majmin_ok': 47, 'no_ref': 0}
+RWC_P062 {'song': 'RWC_P062', 'bars': 64, 'written': 44, 'root_ok': 12, 'majmin_n': 43, 'majmin_ok': 12, 'no_ref': 0}
+RWC_P063 {'song': 'RWC_P063', 'bars': 128, 'written': 94, 'root_ok': 59, 'majmin_n': 57, 'majmin_ok': 31, 'no_ref': 0}
+RWC_P064 {'song': 'RWC_P064', 'bars': 121, 'written': 86, 'root_ok': 47, 'majmin_n': 71, 'majmin_ok': 36, 'no_ref': 0}
+RWC_P065 {'song': 'RWC_P065', 'bars': 72, 'written': 45, 'root_ok': 21, 'majmin_n': 41, 'majmin_ok': 20, 'no_ref': 0}
+RWC_P066 {'song': 'RWC_P066', 'bars': 99, 'written': 59, 'root_ok': 34, 'majmin_n': 43, 'majmin_ok': 20, 'no_ref': 1}
+RWC_P067 {'song': 'RWC_P067', 'bars': 90, 'written': 50, 'root_ok': 30, 'majmin_n': 48, 'majmin_ok': 29, 'no_ref': 0}
+RWC_P068 {'song': 'RWC_P068', 'bars': 111, 'written': 63, 'root_ok': 39, 'majmin_n': 51, 'majmin_ok': 28, 'no_ref': 0}
+RWC_P069 {'song': 'RWC_P069', 'bars': 92, 'written': 51, 'root_ok': 41, 'majmin_n': 42, 'majmin_ok': 34, 'no_ref': 0}
+RWC_P070 {'song': 'RWC_P070', 'bars': 102, 'written': 70, 'root_ok': 59, 'majmin_n': 55, 'majmin_ok': 45, 'no_ref': 0}
+RWC_P081 {'song': 'RWC_P081', 'bars': 85, 'written': 48, 'root_ok': 28, 'majmin_n': 46, 'majmin_ok': 26, 'no_ref': 0}
+RWC_P082 {'song': 'RWC_P082', 'bars': 120, 'written': 88, 'root_ok': 77, 'majmin_n': 60, 'majmin_ok': 53, 'no_ref': 0}
+RWC_P083 {'song': 'RWC_P083', 'bars': 126, 'written': 75, 'root_ok': 42, 'majmin_n': 69, 'majmin_ok': 29, 'no_ref': 1}
+RWC_P084 {'song': 'RWC_P084', 'bars': 158, 'written': 126, 'root_ok': 82, 'majmin_n': 56, 'majmin_ok': 45, 'no_ref': 1}
+RWC_P085 {'song': 'RWC_P085', 'bars': 85, 'written': 58, 'root_ok': 49, 'majmin_n': 50, 'majmin_ok': 42, 'no_ref': 0}
+RWC_P086 {'song': 'RWC_P086', 'bars': 84, 'written': 68, 'root_ok': 46, 'majmin_n': 46, 'majmin_ok': 32, 'no_ref': 0}
+RWC_P087 {'song': 'RWC_P087', 'bars': 108, 'written': 88, 'root_ok': 66, 'majmin_n': 65, 'majmin_ok': 55, 'no_ref': 0}
+RWC_P088 {'song': 'RWC_P088', 'bars': 121, 'written': 69, 'root_ok': 43, 'majmin_n': 54, 'majmin_ok': 34, 'no_ref': 1}
+RWC_P089 {'song': 'RWC_P089', 'bars': 122, 'written': 90, 'root_ok': 82, 'majmin_n': 75, 'majmin_ok': 69, 'no_ref': 1}
+RWC_P090 {'song': 'RWC_P090', 'bars': 147, 'written': 100, 'root_ok': 56, 'majmin_n': 43, 'majmin_ok': 29, 'no_ref': 0}
+RWC_P091 {'song': 'RWC_P091', 'bars': 114, 'written': 89, 'root_ok': 72, 'majmin_n': 51, 'majmin_ok': 36, 'no_ref': 0}
+RWC_P092 {'song': 'RWC_P092', 'bars': 121, 'written': 76, 'root_ok': 61, 'majmin_n': 67, 'majmin_ok': 52, 'no_ref': 0}
+RWC_P093 {'song': 'RWC_P093', 'bars': 0, 'written': 0, 'root_ok': 0, 'majmin_n': 0, 'majmin_ok': 0, 'no_ref': 0}
+RWC_P094 {'song': 'RWC_P094', 'bars': 71, 'written': 53, 'root_ok': 23, 'majmin_n': 41, 'majmin_ok': 13, 'no_ref': 0}
+RWC_P095 {'song': 'RWC_P095', 'bars': 0, 'written': 0, 'root_ok': 0, 'majmin_n': 0, 'majmin_ok': 0, 'no_ref': 0}
+RWC_P096 {'song': 'RWC_P096', 'bars': 149, 'written': 119, 'root_ok': 114, 'majmin_n': 108, 'majmin_ok': 85, 'no_ref': 1}
+RWC_P097 {'song': 'RWC_P097', 'bars': 94, 'written': 70, 'root_ok': 56, 'majmin_n': 63, 'majmin_ok': 46, 'no_ref': 1}
+RWC_P098 {'song': 'RWC_P098', 'bars': 93, 'written': 86, 'root_ok': 58, 'majmin_n': 63, 'majmin_ok': 58, 'no_ref': 0}
+RWC_P100 {'song': 'RWC_P100', 'bars': 96, 'written': 76, 'root_ok': 49, 'majmin_n': 46, 'majmin_ok': 37, 'no_ref': 0}
+=== CHORD SUMMARY ===
+{
+ "songs_with_chart": 84,
+ "totals": {
+  "bars": 9517,
+  "written": 6761,
+  "root_ok": 4898,
+  "majmin_n": 5534,
+  "majmin_ok": 4065,
+  "no_ref": 44
+ },
+ "written_share": 0.7104,
+ "root_accuracy": 0.7292,
+ "majmin_accuracy": 0.7346
+}

@@ -76,5 +76,4 @@ outputs/
 *.pth
 *.onnx
 *.safetensors
-/ml/midigpt/results/
 /ml/guitar_tab/results/
